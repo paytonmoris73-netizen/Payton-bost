@@ -1,11 +1,14 @@
 import Icon from "../components/Icon";
 import { LogoMark } from "../components/Logo";
 import { WEEK_PLAN, workoutById } from "../data";
+import { hasPremium } from "../payments";
+import { planSlot, planWeek } from "../premium";
 import { computeStreak, fmtDay, greeting, useToday } from "../lib";
-import { useApp, useNav } from "../store";
+import { findWorkout, useApp, useNav } from "../store";
 
 export default function Home() {
-  const { name, logs, dailyActiveGoal, meals, calorieGoal } = useApp();
+  const { name, logs, dailyActiveGoal, meals, calorieGoal, trainingPlan } = useApp();
+  const subscription = useApp((s) => s.subscription);
   const go = useNav((s) => s.go);
   const startSession = useNav((s) => s.startSession);
 
@@ -18,7 +21,13 @@ export default function Home() {
   const streak = computeStreak(logs.map((l) => l.date));
 
   // Weekday of the (midnight-aware) "today" key, so the plan rolls over with it.
-  const planned = workoutById(WEEK_PLAN[new Date(`${today}T00:00:00`).getDay()])!;
+  const premium = hasPremium(subscription, today);
+  const activePlan = premium && trainingPlan && !planWeek(trainingPlan, today).done ? trainingPlan : null;
+  const planId = activePlan ? planSlot(activePlan, today) : null;
+  const rest = activePlan !== null && planId === null;
+  const planned =
+    (planId ? (findWorkout(planId) ?? workoutById(planId)) : undefined) ??
+    workoutById(rest ? "mobility-flow" : WEEK_PLAN[new Date(`${today}T00:00:00`).getDay()])!;
   const doneToday = todayLogs.some((l) => l.workoutId === planned.id);
   const recent = [...logs].reverse().slice(0, 3);
   const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -40,7 +49,7 @@ export default function Home() {
 
       <section className="card p-6">
         <div className="flex items-center justify-between">
-          <p className="eyebrow">Today's session</p>
+          <p className="eyebrow">{rest ? "Rest day · optional recovery" : activePlan ? "Today's session · your plan" : "Today's session"}</p>
           {doneToday && (
             <span className="flex items-center gap-1 text-[11px] font-medium text-lime-luna">
               <Icon name="check" size={13} /> Completed
@@ -71,6 +80,16 @@ export default function Home() {
           <LinkRow icon="trophy" title="Leaderboard" note="This week's standings" onClick={() => go("profile", "leaderboard")} />
         </ul>
       </section>
+
+      {!premium && (
+        <section className="card p-5">
+          <p className="eyebrow !text-moon">Lunor Premium</p>
+          <p className="mt-2 text-sm text-white/60">Adaptive training plans, nutrition targets and challenges.</p>
+          <button onClick={() => go("profile", "premium")} className="btn-ghost mt-4 w-full !py-2.5">
+            See Premium
+          </button>
+        </section>
+      )}
 
       <section>
         <p className="eyebrow mb-3">Recent activity</p>

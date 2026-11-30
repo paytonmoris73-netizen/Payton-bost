@@ -7,6 +7,7 @@ import { PREMIUM_FEATURES, RIVALS } from "../data";
 import { daysAgo, dayKey, fmtDay, fmtNum, pointsFor, topPrs, useToday } from "../lib";
 import { PLANS, fmtMoney, hasPremium, planById, type PlanId } from "../payments";
 import Checkout from "./Checkout";
+import Perks from "./Perks";
 import { useApp, useNav } from "../store";
 import type { ProfileSection } from "../types";
 
@@ -346,6 +347,7 @@ function Premium() {
 
   return (
     <>
+      {active && <Perks />}
       <div className="card relative overflow-hidden p-6">
         <p className="eyebrow !text-moon">Membership</p>
         <h2 className="display mt-2 text-[36px]">

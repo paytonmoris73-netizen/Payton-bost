@@ -4,6 +4,7 @@ import type { ChatMessage, Measurement, Meal, ProfileSection, Tab, Workout, Work
 import type { BackupData } from "./backup";
 import { WORKOUTS } from "./data";
 import { uid } from "./lib";
+import type { NutritionPlan, TrainingPlan } from "./premium";
 import { addPeriod, planById, type CardBrand, type Payment, type PlanId, type Subscription } from "./payments";
 
 /* ---------- persisted app data ---------- */
@@ -25,6 +26,11 @@ interface DataState {
   coachChat: ChatMessage[];
   customWorkouts: Workout[];
   water: Record<string, number>; // glasses per day
+  /** Premium perks. */
+  trainingPlan: TrainingPlan | null;
+  nutritionPlan: NutritionPlan | null;
+  /** Challenge id -> the day you joined. */
+  challenges: Record<string, string>;
 
   finishOnboarding: (name: string) => void;
   logWorkout: (l: Omit<WorkoutLog, "id">) => void;
@@ -46,6 +52,10 @@ interface DataState {
   /** Bill any renewals that came due while the app was closed; ends canceled plans. */
   renewIfDue: (today: string) => void;
   setCalorieGoal: (n: number) => void;
+  setTrainingPlan: (p: TrainingPlan | null) => void;
+  setNutritionPlan: (p: NutritionPlan | null) => void;
+  joinChallenge: (id: string, today: string) => void;
+  leaveChallenge: (id: string) => void;
   reset: () => void;
 }
 
@@ -65,6 +75,9 @@ const initialData = () => ({
   coachChat: [] as ChatMessage[],
   customWorkouts: [] as Workout[],
   water: {} as Record<string, number>,
+  trainingPlan: null as TrainingPlan | null,
+  nutritionPlan: null as NutritionPlan | null,
+  challenges: {} as Record<string, string>,
 });
 
 export const useApp = create<DataState>()(
@@ -117,6 +130,14 @@ export const useApp = create<DataState>()(
           return { subscription: { ...sub, renewsOn: next }, payments: [...charges, ...s.payments] };
         }),
       setCalorieGoal: (n) => set({ calorieGoal: n }),
+      setTrainingPlan: (p) => set({ trainingPlan: p }),
+      setNutritionPlan: (p) => set({ nutritionPlan: p }),
+      joinChallenge: (id, today) => set((s) => ({ challenges: { ...s.challenges, [id]: today } })),
+      leaveChallenge: (id) =>
+        set((s) => {
+          const { [id]: _removed, ...rest } = s.challenges;
+          return { challenges: rest };
+        }),
       reset: () => {
         set(initialData());
         useNav.setState({ tab: "home", section: "progress", sessionId: null, detailId: null });
@@ -124,7 +145,7 @@ export const useApp = create<DataState>()(
     }),
     {
       name: "apex-fitness-v1",
-      version: 2,
+      version: 3,
       // v0 shipped made-up sample measurements; drop exactly those so only real entries remain.
       migrate: (persisted, version) => {
         const s = (persisted ?? {}) as Partial<DataState>;
@@ -137,6 +158,12 @@ export const useApp = create<DataState>()(
           delete (s as { premium?: unknown }).premium;
           s.subscription ??= null;
           s.payments ??= [];
+        }
+        // v3 added Premium perks.
+        if (version < 3) {
+          s.trainingPlan ??= null;
+          s.nutritionPlan ??= null;
+          s.challenges ??= {};
         }
         return s as DataState;
       },

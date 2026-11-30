@@ -1,4 +1,5 @@
 import { PLANS, type CardBrand, type Payment, type PlanId, type Subscription } from "./payments";
+import type { Activity, NutritionGoal, NutritionPlan, PlanGoal, TrainingPlan } from "./premium";
 import type { Category, Level, Lift, Meal, Measurement, Workout, WorkoutLog } from "./types";
 
 export interface BackupData {
@@ -15,6 +16,9 @@ export interface BackupData {
   measurements: Measurement[];
   water: Record<string, number>;
   customWorkouts: Workout[];
+  trainingPlan: TrainingPlan | null;
+  nutritionPlan: NutritionPlan | null;
+  challenges: Record<string, string>;
 }
 
 export function exportBackup(s: BackupData): string {
@@ -32,6 +36,9 @@ export function exportBackup(s: BackupData): string {
     measurements: s.measurements,
     water: s.water,
     customWorkouts: s.customWorkouts,
+    trainingPlan: s.trainingPlan,
+    nutritionPlan: s.nutritionPlan,
+    challenges: s.challenges,
   };
   return JSON.stringify({ app: "apex-fitness", version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
 }
@@ -135,6 +142,44 @@ function payment(v: unknown): Payment {
   return { id: str(v.id, "payment id"), date: date(v.date, "payment date"), amount: num(v.amount, "payment amount", 0, 10000), plan: plan(v.plan), brand: brand(v.brand), last4: last4(v.last4) };
 }
 
+const pick = <T extends string>(v: unknown, options: readonly T[], what: string): T => options.find((o) => o === v) ?? bad(what);
+
+function trainingPlan(v: unknown): TrainingPlan | null {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) return bad("training plan");
+  const schedule = list(v.schedule, "plan schedule", 7);
+  if (schedule.length !== 7) bad("plan schedule");
+  return {
+    goal: pick<PlanGoal>(v.goal, ["strength", "fat-loss", "general"], "plan goal"),
+    days: num(v.days, "plan days", 3, 6),
+    level: pick<Level>(v.level, LEVELS, "plan level"),
+    startedOn: date(v.startedOn, "plan start"),
+    schedule: schedule.map((x) => (x === null ? null : str(x, "plan workout", 80))),
+  };
+}
+
+function nutritionPlan(v: unknown): NutritionPlan | null {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) return bad("nutrition plan");
+  return {
+    goal: pick<NutritionGoal>(v.goal, ["lose", "maintain", "gain"], "nutrition goal"),
+    activity: pick<Activity>(v.activity, ["light", "moderate", "high"], "activity"),
+    weight: num(v.weight, "plan weight", 50, 1000),
+    calories: num(v.calories, "plan calories", 500, 10000),
+    protein: num(v.protein, "plan protein", 0, 1000),
+    carbs: num(v.carbs, "plan carbs", 0, 2000),
+    fat: num(v.fat, "plan fat", 0, 1000),
+  };
+}
+
+function challengesIn(v: unknown): Record<string, string> {
+  if (v === undefined || v === null) return {};
+  if (!isObj(v)) return bad("challenges");
+  const out: Record<string, string> = {};
+  for (const [k, d] of Object.entries(v)) out[str(k, "challenge id")] = date(d, "challenge start");
+  return out;
+}
+
 export function parseBackup(text: string): BackupData {
   if (text.length > 50_000_000) bad("file too large");
   let raw: unknown;
@@ -164,5 +209,9 @@ export function parseBackup(text: string): BackupData {
     measurements: list(d.measurements, "measurements", 5000).map(measurement),
     water: waterOut,
     customWorkouts: list(d.customWorkouts, "custom workouts", 5000).map(workout),
+    // Older backups (before Premium perks) have none of these.
+    trainingPlan: trainingPlan(d.trainingPlan),
+    nutritionPlan: nutritionPlan(d.nutritionPlan),
+    challenges: challengesIn(d.challenges),
   };
 }
