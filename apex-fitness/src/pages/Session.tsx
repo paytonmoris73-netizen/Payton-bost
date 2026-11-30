@@ -93,7 +93,7 @@ export default function Session() {
     const k = `${s.phase}-${s.ex}-${s.set}`;
     if (k !== cue.current) {
       cue.current = k;
-      navigator.vibrate?.(s.phase === "done" ? [120, 80, 120] : 120);
+      if (useApp.getState().haptics) navigator.vibrate?.(s.phase === "done" ? [120, 80, 120] : 120);
     }
   }, [s.phase, s.ex, s.set]);
 

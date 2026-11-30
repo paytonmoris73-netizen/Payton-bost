@@ -6,7 +6,7 @@ export default {
       colors: {
         ink: { DEFAULT: "#0a090d", 1: "#111016", 2: "#17161d", 3: "#201e27" },
         line: "rgba(255,255,255,0.07)",
-        luna: { DEFAULT: "#c9bbe8", dark: "#9a88c9", light: "#e2d9f5" },
+        luna: { DEFAULT: "rgb(var(--luna) / <alpha-value>)", dark: "rgb(var(--luna-dark) / <alpha-value>)", light: "rgb(var(--luna-light) / <alpha-value>)" },
         lime: { luna: "#9fd3b4" },
         moon: { DEFAULT: "#e6dcc8", dark: "#b9a98a" },
       },

@@ -14,8 +14,12 @@
   --surface-hi: #18151e;
   --ivory: #f3eee6;
   --ivory-dim: rgba(243, 238, 230, 0.58);
-  --lilac: #c9bbe8;
-  --lilac-hi: #e2d9f5;
+  /* Theme accent: set at runtime from the chosen theme (App.tsx) as space-separated RGB. */
+  --luna: 201 187 232;
+  --luna-light: 226 217 245;
+  --luna-dark: 154 136 201;
+  --lilac: rgb(var(--luna));
+  --lilac-hi: rgb(var(--luna-light));
   --amber: #e6c9a0; /* warm light */
   --hairline: rgba(255, 255, 255, 0.075);
   --edge-hi: rgba(246, 228, 205, 0.1); /* warm highlight along the top edge of glass */
@@ -97,7 +101,7 @@ body::before {
   pointer-events: none;
   opacity: var(--glow-opacity);
   background:
-    radial-gradient(900px 420px at 50% -180px, rgba(201, 187, 232, 0.1), transparent 70%),
+    radial-gradient(900px 420px at 50% -180px, rgb(var(--luna) / 0.1), transparent 70%),
     radial-gradient(700px 360px at 85% 110%, rgba(230, 201, 160, 0.055), transparent 70%);
   contain: strict;
 }
@@ -224,8 +228,8 @@ html {
     transition: border-color var(--t-ui) var(--ease-out), box-shadow var(--t-ui) var(--ease-out);
   }
   .input:focus {
-    border-color: rgba(201, 187, 232, 0.75);
-    box-shadow: 0 0 0 3px rgba(201, 187, 232, 0.12);
+    border-color: rgb(var(--luna) / 0.75);
+    box-shadow: 0 0 0 3px rgb(var(--luna) / 0.14);
   }
 
   .gloss-tile {
@@ -266,7 +270,7 @@ html {
   }
 
   .glow-fill {
-    background: linear-gradient(90deg, #b9a8de, var(--lilac));
+    background: linear-gradient(90deg, rgb(var(--luna-dark)), var(--lilac));
   }
 
   .eyebrow {

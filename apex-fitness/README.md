@@ -13,7 +13,12 @@
 - **AI Coach** — chat with a coach that sees your workouts, meals and progress; it can suggest a workout and start it in one tap. Uses Claude via a server function, with a built-in offline coach as fallback
 - **Settings** — edit your name and calorie / macro / active-minute goals, **export and import a JSON backup** (imports are validated), reset
 - **Installable (PWA)** — add to your home screen and use it offline (production builds)
-- **Premium (simulated payments, test mode)** — monthly ($9.99) or yearly ($79.99) plans, a full checkout with card validation (number checksum, expiry, CVC, ZIP), processing, declines, a billing history, cancel / resume, and automatic renewals when a billing date passes. **No real payment provider is connected and no money moves**; only the card brand and last 4 digits are stored. Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0000 0000 9995` has insufficient funds. The listed Premium perks themselves aren't built yet
+- **Premium (simulated payments, test mode)** — monthly ($9.99) or yearly ($79.99) plans, a full checkout with card validation (number checksum, expiry, CVC, ZIP), processing, declines, a billing history, cancel / resume, and automatic renewals when a billing date passes. **No real payment provider is connected and no money moves**; only the card brand and last 4 digits are stored. Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0000 0000 9995` has insufficient funds
+  - **Adaptive training plans** — a 4-week programme (Foundation, Build, Peak, Deload) built from your goal, experience and how often you've really been training. Your weekly schedule drives the "Today's session" card on Home, including rest days. Rule-based and on-device
+  - **Nutrition plans** — calorie and macro targets from your goal, activity and weight, a per-meal breakdown, and one tap to apply them as your daily goals. These are estimates, not medical advice
+  - **Exclusive challenges** — five timed challenges (consistency, strength, active minutes, hydration, protein) that track progress from your real logs
+  - **Ad-free** — free accounts see a Premium promo card on Home; Premium removes it
+  - **Priority support** — a topic + message form flagged `[Priority]`. Set `VITE_SUPPORT_EMAIL` to send via the user's email app; without it the form copies the message instead (no inbox is connected)
 
 Everything is stored locally in your browser (`localStorage`) — no account or server.
 

@@ -59,7 +59,21 @@ export interface Measurement {
 }
 
 export type Tab = "home" | "workouts" | "nutrition" | "coach" | "profile";
-export type ProfileSection = "progress" | "leaderboard" | "premium" | "settings";
+export type ProfileSection = "progress" | "rewards" | "journal" | "leaderboard" | "premium" | "settings";
+
+export interface JournalEntry {
+  id: string;
+  date: string; // one per day
+  mood: number; // 1-5
+  energy: number; // 1-5
+  rested: number; // 1-5
+  sleepHours?: number;
+  note: string;
+}
+
+export type ThemeId = "moon" | "ember" | "tide" | "sage" | "rose";
+export type TextScale = "normal" | "large" | "xl";
+export type WidgetId = "motivation" | "rings" | "challenges" | "week" | "upcoming" | "recent";
 
 export interface ChatMessage {
   id: string;
