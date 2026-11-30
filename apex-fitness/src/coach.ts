@@ -75,7 +75,7 @@ export async function askCoach(history: ChatMessage[], ctx: CoachContext): Promi
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ messages, context: ctx }),
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(15_000),
     });
     if (res.ok) {
       const data = (await res.json()) as { text?: string };

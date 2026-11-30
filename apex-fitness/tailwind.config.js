@@ -15,12 +15,12 @@ export default {
         serif: ["\"Cormorant Garamond\"", "Georgia", "serif"],
       },
       keyframes: {
-        fadeUp: { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "translateY(0)" } },
         pop: { "0%": { transform: "scale(0.9)", opacity: "0" }, "100%": { transform: "scale(1)", opacity: "1" } },
       },
       animation: {
-        "fade-up": "fadeUp 0.3s ease both",
-        pop: "pop 0.2s ease both",
+        // Kept for existing markup: now the shared screen entrance (see index.css tokens).
+        "fade-up": "screenIn var(--t-screen) var(--ease-out) both",
+        pop: "pop var(--t-ui) var(--ease-spring) both",
       },
     },
   },

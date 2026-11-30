@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import Icon from "../components/Icon";
 import { WORKOUTS } from "../data";
 import { useApp, useNav } from "../store";
+import { confirmAsk, useUi } from "../ui";
 import type { Category, Exercise, Workout } from "../types";
 import WorkoutBuilder from "./WorkoutBuilder";
 
@@ -17,8 +18,16 @@ export default function Workouts() {
   const custom = useApp((s) => s.customWorkouts);
   const addCustom = useApp((s) => s.addCustomWorkout);
   const deleteCustom = useApp((s) => s.deleteCustomWorkout);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("For You");
+  // Filter lives in a tiny UI store so it survives switching tabs.
+  const filter = useUi((s) => s.trainFilter) as (typeof FILTERS)[number];
+  const setFilter = (f: (typeof FILTERS)[number]) => useUi.getState().set({ trainFilter: f });
   const [building, setBuilding] = useState(false);
+
+  const { mine, featured, rest } = useMemo(() => {
+    const match = (w: Workout) => filter === "For You" || w.category === filter;
+    const [featured, ...rest] = WORKOUTS.filter(match);
+    return { mine: custom.filter(match), featured, rest };
+  }, [filter, custom]);
 
   if (building) {
     return (
@@ -42,8 +51,8 @@ export default function Workouts() {
         onStart={() => startSession(detail.id)}
         onDelete={
           detail.custom
-            ? () => {
-                if (window.confirm(`Delete "${detail.name}"? This can't be undone.`)) {
+            ? async () => {
+                if (await confirmAsk({ title: `Delete "${detail.name}"?`, message: "This can't be undone.", confirm: "Delete", danger: true })) {
                   deleteCustom(detail.id);
                   openDetail(null);
                 }
@@ -53,11 +62,6 @@ export default function Workouts() {
       />
     );
   }
-
-  const match = (w: Workout) => filter === "For You" || w.category === filter;
-  const builtIn = WORKOUTS.filter(match);
-  const mine = custom.filter(match);
-  const [featured, ...rest] = builtIn;
 
   return (
     <div className="animate-fade-up pt-safe space-y-5 px-5">
@@ -84,7 +88,7 @@ export default function Workouts() {
           <h2 className="eyebrow mb-3">Your workouts</h2>
           <ul className="space-y-2.5">
             {mine.map((w) => (
-              <Row key={w.id} w={w} onOpen={() => openDetail(w.id)} />
+              <Row key={w.id} w={w} onOpen={openDetail} />
             ))}
           </ul>
         </section>
@@ -108,9 +112,9 @@ export default function Workouts() {
 
       <section>
         <h2 className="eyebrow mb-3">{filter === "For You" ? "Library" : filter}</h2>
-        <ul className="space-y-2.5">
+        <ul className="space-y-2.5 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
           {rest.map((w) => (
-            <Row key={w.id} w={w} onOpen={() => openDetail(w.id)} />
+            <Row key={w.id} w={w} onOpen={openDetail} />
           ))}
         </ul>
       </section>
@@ -118,10 +122,10 @@ export default function Workouts() {
   );
 }
 
-function Row({ w, onOpen }: { w: Workout; onOpen: () => void }) {
+const Row = memo(function Row({ w, onOpen }: { w: Workout; onOpen: (id: string) => void }) {
   return (
-    <li>
-      <button onClick={onOpen} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[0.98]">
+    <li className="lazy-row">
+      <button onClick={() => onOpen(w.id)} className="card flex w-full items-center gap-3 p-3 text-left">
         <span className="gloss-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
           <Icon name={iconFor(w)} size={24} />
         </span>
@@ -135,7 +139,7 @@ function Row({ w, onOpen }: { w: Workout; onOpen: () => void }) {
       </button>
     </li>
   );
-}
+});
 
 function Detail({ w, onBack, onStart, onDelete }: { w: Workout; onBack: () => void; onStart: () => void; onDelete?: () => void }) {
   return (

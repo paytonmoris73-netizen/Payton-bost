@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { debouncedStorage } from "./storage";
 import type { ChatMessage, Measurement, Meal, ProfileSection, Tab, Workout, WorkoutLog } from "./types";
 import type { BackupData } from "./backup";
 import { WORKOUTS } from "./data";
@@ -124,6 +125,7 @@ export const useApp = create<DataState>()(
     }),
     {
       name: "apex-fitness-v1",
+      storage: debouncedStorage<DataState>(),
       version: 2,
       // v0 shipped made-up sample measurements; drop exactly those so only real entries remain.
       migrate: (persisted, version) => {

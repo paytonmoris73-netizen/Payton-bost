@@ -3,6 +3,7 @@ import Icon from "../components/Icon";
 import Ring from "../components/Ring";
 import { dayKey, fmtTime, lastWeight, topPrs } from "../lib";
 import { findWorkout, useApp, useNav } from "../store";
+import { confirmAsk } from "../ui";
 import type { Lift, Workout, WorkoutLog } from "../types";
 
 interface S {
@@ -153,20 +154,25 @@ interface RunningProps {
 function Running({ w, s, setS, weights, setWeights, logged, setLogged, prior, end, logWorkout }: RunningProps) {
   const minutes = Math.min(600, Math.max(1, Math.round(s.elapsed / 60)));
   const calories = Math.round(minutes * w.kcalPerMin);
+  const loggedRef = useRef(false);
 
   // Log once when finished (guarded so StrictMode / re-renders can't double-log).
   useEffect(() => {
-    if (s.phase === "done" && !logged) {
+    if (s.phase === "done" && !logged && !loggedRef.current) {
+      loggedRef.current = true;
       setLogged(true);
       logWorkout({ workoutId: w.id, name: w.name, date: dayKey(), minutes, calories, ...(s.lifts.length ? { lifts: s.lifts } : {}) });
     }
   }, [s.phase, s.lifts, logged, logWorkout, w.id, w.name, minutes, calories]);
 
-  const quit = () => {
-    if (s.setsDone > 0 && !window.confirm("End this workout? The sets you've finished will be saved.")) return;
-    if (s.setsDone === 0 && s.elapsed >= 30 && !window.confirm("End this workout? Nothing has been completed yet, so nothing will be saved.")) return;
+  // In-app dialog (not window.confirm): the workout clock and screen stay live behind it.
+  const quit = async () => {
+    if (s.setsDone > 0 && !(await confirmAsk({ title: "End this workout?", message: "The sets you've finished will be saved.", confirm: "End workout", cancel: "Keep going" }))) return;
+    if (s.setsDone === 0 && s.elapsed >= 30 && !(await confirmAsk({ title: "End this workout?", message: "Nothing has been completed yet, so nothing will be saved.", confirm: "End workout", cancel: "Keep going", danger: true }))) return;
+    if (loggedRef.current) return;
     // Save partial progress only if something was actually completed.
     if (s.setsDone > 0 && !logged) {
+      loggedRef.current = true;
       logWorkout({ workoutId: w.id, name: w.name, date: dayKey(), minutes, calories, ...(s.lifts.length ? { lifts: s.lifts } : {}) });
     }
     end();
@@ -253,17 +259,20 @@ function Running({ w, s, setS, weights, setWeights, logged, setLogged, prior, en
         aria-valuemax={100}
         aria-valuenow={Math.round(overall * 100)}
       >
-        <div className="glow-fill h-full rounded-full transition-all" style={{ width: `${overall * 100}%` }} />
+        <div
+          className="glow-fill h-full origin-left rounded-full transition-transform duration-500 [transition-timing-function:var(--ease-out)]"
+          style={{ transform: `scaleX(${overall})` }}
+        />
       </div>
       <p className="mt-2 text-center text-xs text-white/50">
         Exercise {s.ex + 1} of {w.exercises.length}
       </p>
 
       {s.phase === "rest" ? (
-        <div className="flex flex-1 flex-col items-center justify-center">
+        <div key={`rest-${s.ex}-${s.set}`} className="step-in flex flex-1 flex-col items-center justify-center">
           <p className="eyebrow">Rest</p>
           <div className="my-6">
-            <Ring value={s.rest} max={Math.max(e.rest, s.rest)} size={230}>
+            <Ring value={s.rest} max={Math.max(e.rest, s.rest)} size={230} glide={!s.paused}>
               <span className="display text-[76px] tabular-nums">{s.rest}</span>
               <span className="eyebrow mt-3">seconds</span>
             </Ring>
@@ -285,14 +294,14 @@ function Running({ w, s, setS, weights, setWeights, logged, setLogged, prior, en
           {s.paused && <p className="eyebrow mt-4 !text-moon">Paused</p>}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
+        <div key={`work-${s.ex}-${s.set}`} className="step-in flex flex-1 flex-col items-center justify-center text-center">
           <p className="eyebrow">
             Set {s.set} of {e.sets}
           </p>
           <h1 className="display mt-4 break-words text-[44px]">{e.name}</h1>
           {timed && s.workLeft !== null ? (
             <div className="mt-6">
-              <Ring value={s.workLeft} max={Math.max(e.seconds ?? 0, s.workLeft)} size={210}>
+              <Ring value={s.workLeft} max={Math.max(e.seconds ?? 0, s.workLeft)} size={210} glide={!s.paused}>
                 <span className="display text-[68px] tabular-nums">{s.workLeft}</span>
                 <span className="eyebrow mt-3">seconds left</span>
               </Ring>
@@ -366,7 +375,7 @@ function Shell({ children }: { children: ReactNode }) {
       aria-label="Workout in progress"
       className="fixed inset-0 z-[60] flex justify-center bg-[#0a090d]"
     >
-      <div className="flex w-full max-w-[430px] flex-col overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+      <div className="flex w-full max-w-[430px] md:max-w-[520px] flex-col overflow-y-auto px-5 pb-[calc(env(safe-area-inset-bottom)+2rem)] pt-[calc(env(safe-area-inset-top)+1.5rem)]">
         {children}
       </div>
     </div>

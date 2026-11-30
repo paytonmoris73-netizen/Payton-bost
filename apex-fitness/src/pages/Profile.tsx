@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useShallow } from "zustand/react/shallow";
 import Icon from "../components/Icon";
 import LineChart from "../components/LineChart";
 import Modal from "../components/Modal";
@@ -9,6 +10,8 @@ import { PLANS, fmtMoney, hasPremium, planById, type PlanId } from "../payments"
 import Checkout from "./Checkout";
 import { useApp, useNav } from "../store";
 import type { ProfileSection } from "../types";
+import { getDisplay, setMotionPref, setQualityPref, subscribeDisplay, type QualityPref } from "../perf";
+import { confirmAsk, notify, useUi } from "../ui";
 
 const SECTIONS: { id: ProfileSection; label: string }[] = [
   { id: "progress", label: "Progress" },
@@ -66,8 +69,11 @@ const RANGES = [
 ] as const;
 
 function Progress() {
-  const { measurements, logs, addMeasurement, deleteLog } = useApp();
-  const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("3M");
+  const { measurements, logs, addMeasurement, deleteLog } = useApp(
+    useShallow((s) => ({ measurements: s.measurements, logs: s.logs, addMeasurement: s.addMeasurement, deleteLog: s.deleteLog })),
+  );
+  const range = useUi((s) => s.progressRange) as (typeof RANGES)[number]["id"];
+  const setRange = (r: string) => useUi.getState().set({ progressRange: r });
   const [open, setOpen] = useState(false);
 
   const days = RANGES.find((r) => r.id === range)!.days;
@@ -83,11 +89,13 @@ function Progress() {
   const delta = (k: "weight" | "bodyFat" | "muscle") => (hasDelta ? +(last![k] - first![k]).toFixed(1) : 0);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-  // Minutes active per day, last 7 days.
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = daysAgo(6 - i);
-    return { d, label: new Date(d + "T00:00").toLocaleDateString("en-US", { weekday: "narrow" }), min: logs.filter((l) => l.date === d).reduce((s, l) => s + l.minutes, 0) };
-  });
+  // Minutes active per day, last 7 days (one pass over the history, not seven).
+  const week = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, i) => daysAgo(6 - i));
+    const totals = new Map(days.map((d) => [d, 0]));
+    for (const l of logs) if (totals.has(l.date)) totals.set(l.date, totals.get(l.date)! + l.minutes);
+    return days.map((d) => ({ d, label: new Date(d + "T00:00").toLocaleDateString("en-US", { weekday: "narrow" }), min: totals.get(d)! }));
+  }, [logs]);
   const maxMin = Math.max(30, ...week.map((w) => w.min));
   const prs = useMemo(() => topPrs(logs, 5), [logs]);
   const history = useMemo(() => [...logs].reverse().slice(0, 10), [logs]);
@@ -129,8 +137,8 @@ function Progress() {
             <div key={w.d} className="flex h-full flex-1 flex-col items-center gap-1">
               <div className="flex w-full flex-1 items-end">
                 <div
-                  className={`w-full rounded-t-md ${w.min ? "glow-fill" : "bg-white/10"}`}
-                  style={{ height: `${Math.max(6, (w.min / maxMin) * 100)}%` }}
+                  className={`h-full w-full origin-bottom rounded-t-md transition-transform duration-500 [transition-timing-function:var(--ease-out)] ${w.min ? "glow-fill" : "bg-white/10"}`}
+                  style={{ transform: `scaleY(${Math.max(0.06, w.min / maxMin)})` }}
                   title={`${w.min} min`}
                 />
               </div>
@@ -179,7 +187,7 @@ function Progress() {
         ) : (
           <ul className="space-y-2">
             {history.map((l) => (
-              <li key={l.id} className="card flex items-center gap-3 p-3">
+              <li key={l.id} className="card lazy-row flex items-center gap-3 p-3">
                 <div className="flex-1">
                   <p className="text-sm font-medium">{l.name}</p>
                   <p className="text-xs text-white/50">
@@ -187,7 +195,7 @@ function Progress() {
                   </p>
                 </div>
                 <button
-                  onClick={() => window.confirm(`Delete this ${l.name} entry?`) && deleteLog(l.id)}
+                  onClick={async () => (await confirmAsk({ title: `Delete this ${l.name} entry?`, confirm: "Delete", danger: true })) && deleteLog(l.id)}
                   aria-label={`Delete ${l.name} on ${l.date}`}
                   className="p-2 text-white/30 hover:text-white"
                 >
@@ -365,8 +373,8 @@ function Premium() {
             </div>
             {sub.status === "active" ? (
               <button
-                onClick={() =>
-                  window.confirm(`Cancel Premium? You'll keep it until ${longDate(sub.renewsOn)} and won't be charged again.`) && cancel()
+                onClick={async () =>
+                  (await confirmAsk({ title: "Cancel Premium?", message: `You'll keep it until ${longDate(sub.renewsOn)} and won't be charged again.`, confirm: "Cancel subscription", cancel: "Keep Premium", danger: true })) && cancel()
                 }
                 className="btn-ghost mt-5 w-full"
               >
@@ -469,7 +477,7 @@ const FIELDS = [
 ] as const;
 
 function Settings() {
-  const app = useApp();
+  const app = useApp.getState();
   const [name, setName] = useState(app.name);
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(FIELDS.map((f) => [f.key, String(app[f.key])])));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -488,7 +496,7 @@ function Settings() {
   };
 
   const download = () => {
-    const blob = new Blob([exportBackup(app)], { type: "application/json" });
+    const blob = new Blob([exportBackup(useApp.getState())], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -504,7 +512,7 @@ function Settings() {
     if (!file) return;
     try {
       const data = parseBackup(await file.text());
-      if (!window.confirm(`Replace everything on this device with the backup? (${data.logs.length} workouts, ${data.meals.length} meals)`)) {
+      if (!(await confirmAsk({ title: "Replace everything on this device?", message: `The backup has ${data.logs.length} workouts and ${data.meals.length} meals. This overwrites what is here now.`, confirm: "Replace", danger: true }))) {
         if (fileRef.current) fileRef.current.value = "";
         return;
       }
@@ -551,6 +559,8 @@ function Settings() {
         </button>
       </section>
 
+      <DisplaySettings />
+
       <section className="card space-y-3 p-4">
         <h2 className="eyebrow">Your data</h2>
         <p className="text-xs text-white/50">
@@ -566,7 +576,7 @@ function Settings() {
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
         <button
-          onClick={() => window.confirm("Erase all your workouts, meals and measurements on this device?") && app.reset()}
+          onClick={async () => (await confirmAsk({ title: "Erase all data?", message: "Your workouts, meals and measurements on this device will be deleted.", confirm: "Erase", danger: true })) && app.reset()}
           className="mx-auto block pt-1 text-xs text-white/30 underline"
         >
           Reset all data
@@ -579,5 +589,58 @@ function Settings() {
         </p>
       )}
     </div>
+  );
+}
+
+/* ---------------- Display (quality + motion) ---------------- */
+
+const QUALITY: { id: QualityPref; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "high", label: "High" },
+  { id: "balanced", label: "Balanced" },
+  { id: "performance", label: "Light" },
+];
+
+function DisplaySettings() {
+  const d = useSyncExternalStore(subscribeDisplay, getDisplay, getDisplay);
+  const tierName = d.tier === "performance" ? "Light" : d.tier[0].toUpperCase() + d.tier.slice(1);
+  return (
+    <section className="card space-y-3 p-4" aria-labelledby="disp">
+      <h2 id="disp" className="eyebrow">Display</h2>
+      <div>
+        <p className="mb-2 text-xs font-semibold text-white/60">Visual quality</p>
+        <div className="flex gap-1.5" role="radiogroup" aria-label="Visual quality">
+          {QUALITY.map((q) => (
+            <button
+              key={q.id}
+              role="radio"
+              aria-checked={d.quality === q.id}
+              onClick={() => {
+                setQualityPref(q.id);
+                notify(q.id === "auto" ? "Quality adapts to your device automatically." : `Visual quality set to ${q.label}.`, "success");
+              }}
+              className={`chip flex-1 !px-1 ${d.quality === q.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-white/40">
+          {d.quality === "auto" ? `Adapting to this device. Currently ${tierName}.` : "Fixed by you."} Lighter settings keep the same look with cheaper effects, for smoother scrolling on slower devices.
+        </p>
+      </div>
+      <label className="flex items-center justify-between gap-3 text-sm">
+        <span>
+          Reduce motion
+          <span className="block text-[11px] text-white/40">Also follows your device setting.</span>
+        </span>
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-[#c9bbe8]"
+          checked={d.motion === "reduce"}
+          onChange={(e) => setMotionPref(e.target.checked ? "reduce" : "auto")}
+        />
+      </label>
+    </section>
   );
 }

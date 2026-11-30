@@ -1,3 +1,5 @@
+import { memo, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import Icon from "../components/Icon";
 import { LogoMark } from "../components/Logo";
 import { WEEK_PLAN, workoutById } from "../data";
@@ -5,22 +7,31 @@ import { computeStreak, fmtDay, greeting, useToday } from "../lib";
 import { useApp, useNav } from "../store";
 
 export default function Home() {
-  const { name, logs, dailyActiveGoal, meals, calorieGoal } = useApp();
+  // Select only what this screen reads, so unrelated changes (water, chat, billing) don't re-render it.
+  const { name, logs, dailyActiveGoal, meals, calorieGoal } = useApp(
+    useShallow((s) => ({ name: s.name, logs: s.logs, dailyActiveGoal: s.dailyActiveGoal, meals: s.meals, calorieGoal: s.calorieGoal })),
+  );
   const go = useNav((s) => s.go);
   const startSession = useNav((s) => s.startSession);
 
   const today = useToday();
-  const todayLogs = logs.filter((l) => l.date === today);
-  const burned = todayLogs.reduce((s, l) => s + l.calories, 0);
-  const active = todayLogs.reduce((s, l) => s + l.minutes, 0);
+  // Derived from the whole history, so computed once per change instead of on every render.
+  const { todayLogs, burned, active, streak, recent } = useMemo(() => {
+    const t = logs.filter((l) => l.date === today);
+    return {
+      todayLogs: t,
+      burned: t.reduce((s, l) => s + l.calories, 0),
+      active: t.reduce((s, l) => s + l.minutes, 0),
+      streak: computeStreak(logs.map((l) => l.date)),
+      recent: logs.slice(-3).reverse(),
+    };
+  }, [logs, today]);
   const goalPct = dailyActiveGoal > 0 ? Math.min(100, Math.round((active / dailyActiveGoal) * 100)) : 0;
-  const eaten = meals.filter((m) => m.date === today).reduce((s, m) => s + m.calories, 0);
-  const streak = computeStreak(logs.map((l) => l.date));
+  const eaten = useMemo(() => meals.filter((m) => m.date === today).reduce((s, m) => s + m.calories, 0), [meals, today]);
 
   // Weekday of the (midnight-aware) "today" key, so the plan rolls over with it.
   const planned = workoutById(WEEK_PLAN[new Date(`${today}T00:00:00`).getDay()])!;
   const doneToday = todayLogs.some((l) => l.workoutId === planned.id);
-  const recent = [...logs].reverse().slice(0, 3);
   const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 
   return (
@@ -38,6 +49,8 @@ export default function Home() {
         </h1>
       </header>
 
+      <div className="space-y-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-8 lg:space-y-6">
       <section className="card p-6">
         <div className="flex items-center justify-between">
           <p className="eyebrow">Today's session</p>
@@ -61,7 +74,9 @@ export default function Home() {
         <Stat value={String(active)} label="active min" />
         <Stat value={`${goalPct}%`} label={`of ${dailyActiveGoal} min goal`} />
       </section>
+      </div>
 
+      <div className="space-y-8 lg:space-y-6">
       <section>
         <p className="eyebrow mb-3">Explore</p>
         <ul className="card divide-y divide-white/[0.07] overflow-hidden">
@@ -79,7 +94,7 @@ export default function Home() {
         ) : (
           <ul className="card divide-y divide-white/[0.07] overflow-hidden">
             {recent.map((l) => (
-              <li key={l.id} className="flex items-center justify-between px-5 py-4">
+              <li key={l.id} className="lazy-row flex items-center justify-between px-5 py-4">
                 <div>
                   <p className="text-sm font-medium">{l.name}</p>
                   <p className="mt-0.5 text-xs text-white/45">
@@ -92,11 +107,14 @@ export default function Home() {
           </ul>
         )}
       </section>
+      </div>
+      </div>
     </div>
   );
 }
 
-function Stat({ value, label }: { value: string; label: string }) {
+const Stat = memo(StatBase);
+function StatBase({ value, label }: { value: string; label: string }) {
   return (
     <div className="px-2 text-center">
       <div className="display text-[30px] tabular-nums">{value}</div>
@@ -108,7 +126,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 function LinkRow({ icon, title, note, onClick }: { icon: string; title: string; note: string; onClick: () => void }) {
   return (
     <li>
-      <button onClick={onClick} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-white/[0.02]">
+      <button onClick={onClick} className="flex w-full items-center gap-4 px-5 py-4 text-left transition-[background-color,transform] duration-150 active:scale-[0.99] active:bg-white/[0.04]">
         <Icon name={icon} size={19} className="text-luna" />
         <span className="flex-1">
           <span className="block text-sm font-medium">{title}</span>

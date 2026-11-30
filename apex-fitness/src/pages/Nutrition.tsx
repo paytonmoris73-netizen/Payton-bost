@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import Ring from "../components/Ring";
@@ -10,12 +11,14 @@ import { useApp } from "../store";
 const num = (v: string, max = 2000) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
 
 export default function Nutrition() {
-  const { meals, calorieGoal, proteinGoal, carbGoal, fatGoal, addMeal, removeMeal, addWater } = useApp();
+  const { meals, calorieGoal, proteinGoal, carbGoal, fatGoal, addMeal, removeMeal, addWater } = useApp(
+    useShallow((s) => ({ meals: s.meals, calorieGoal: s.calorieGoal, proteinGoal: s.proteinGoal, carbGoal: s.carbGoal, fatGoal: s.fatGoal, addMeal: s.addMeal, removeMeal: s.removeMeal, addWater: s.addWater })),
+  );
   const today = useToday();
   const glasses = useApp((s) => s.water[today] ?? 0);
   const [open, setOpen] = useState(false);
 
-  const todays = meals.filter((m) => m.date === today);
+  const todays = useMemo(() => meals.filter((m) => m.date === today), [meals, today]);
   const sum = (k: "calories" | "protein" | "carbs" | "fat") => todays.reduce((s, m) => s + m[k], 0);
   const cals = sum("calories");
   const remaining = calorieGoal - cals;
@@ -35,7 +38,7 @@ export default function Nutrition() {
         </p>
       </section>
 
-      <section className="grid grid-cols-3 gap-3">
+      <section className="grid grid-cols-3 gap-3 lg:gap-6">
         <Macro label="Protein" value={sum("protein")} goal={proteinGoal} color="#e3b5a4" />
         <Macro label="Carbs" value={sum("carbs")} goal={carbGoal} color="#9cb8e0" />
         <Macro label="Fats" value={sum("fat")} goal={fatGoal} color="#9fd3b4" />
@@ -56,7 +59,7 @@ export default function Nutrition() {
             {Array.from({ length: WATER_GOAL }, (_, i) => (
               <div
                 key={i}
-                className={`h-6 flex-1 rounded-md transition ${i < glasses ? "bg-[#9cb8e0]" : "bg-white/10"}`}
+                className={`h-6 flex-1 rounded-md transition-colors duration-200 ${i < glasses ? "bg-[#9cb8e0]" : "bg-white/10"}`}
               />
             ))}
           </div>
@@ -73,7 +76,7 @@ export default function Nutrition() {
         ) : (
           <ul className="space-y-2">
             {todays.map((m) => (
-              <li key={m.id} className="card flex items-center gap-3 p-3">
+              <li key={m.id} className="card lazy-row flex items-center gap-3 p-3">
                 <div className="flex-1">
                   <p className="text-sm font-medium">{m.name}</p>
                   <p className="text-xs text-white/50">
@@ -114,7 +117,10 @@ function Macro({ label, value, goal, color }: { label: string; value: number; go
       <div className="display text-[28px] tabular-nums">{value}g</div>
       <div className="text-xs text-white/50">{label}</div>
       <div className="mx-auto mt-2 h-1 w-14 overflow-hidden rounded-full bg-ink-3">
-        <div className="h-full" style={{ width: `${pct}%`, background: color }} />
+        <div
+          className="h-full origin-left transition-transform duration-500 [transition-timing-function:var(--ease-out)]"
+          style={{ transform: `scaleX(${pct / 100})`, background: color }}
+        />
       </div>
       <div className="mt-1 text-[10px] text-white/35">of {goal}g</div>
     </div>

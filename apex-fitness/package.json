@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "node --experimental-strip-types tests/perf-engine.test.ts",
+    "test:perf": "node tests/perf-check.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",
