@@ -12,6 +12,7 @@ import { THEMES } from "../themes";
 import Checkout from "./Checkout";
 import Journal from "./Journal";
 import Rewards from "./Rewards";
+import Perks from "./Perks";
 import { useApp, useNav } from "../store";
 import type { ProfileSection, WidgetId } from "../types";
 
@@ -366,6 +367,7 @@ function Premium() {
 
   return (
     <>
+      {active && <Perks />}
       <div className="card relative overflow-hidden p-6">
         <p className="eyebrow !text-moon">Membership</p>
         <h2 className="display mt-2 text-[36px]">

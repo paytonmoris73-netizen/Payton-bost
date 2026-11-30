@@ -173,7 +173,7 @@ export const RIVALS: Rival[] = [
 ];
 
 export const PREMIUM_FEATURES = [
-  "Advanced AI training plans",
+  "Adaptive training plans",
   "Detailed nutrition plans",
   "Exclusive challenges",
   "Ad-free experience",

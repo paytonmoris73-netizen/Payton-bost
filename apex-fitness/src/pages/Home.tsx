@@ -2,15 +2,18 @@ import Icon from "../components/Icon";
 import { LogoMark } from "../components/Logo";
 import Rings from "../components/Rings";
 import { WEEK_PLAN, WORKOUTS, workoutById } from "../data";
+import { hasPremium } from "../payments";
+import { planSlot, planWeek } from "../premium";
 import { dailyChallenges, levelInfo, quoteForToday, totalXp, trainedDays, weeklyChallenge, type Challenge, type ChallengeCtx } from "../gamify";
 import { computeStreak, daysAgo, dayKey, fmtDay, greeting, useToday } from "../lib";
-import { useApp, useNav } from "../store";
+import { findWorkout, useApp, useNav } from "../store";
 import type { WidgetId } from "../types";
 
 const planFor = (key: string) => workoutById(WEEK_PLAN[new Date(`${key}T00:00:00`).getDay()])!;
 
 export default function Home() {
-  const { name, logs, dailyActiveGoal, meals, journal, water, bonusXp, widgetOrder, hiddenWidgets } = useApp();
+  const { name, logs, dailyActiveGoal, meals, journal, water, bonusXp, widgetOrder, hiddenWidgets, trainingPlan } = useApp();
+  const subscription = useApp((s) => s.subscription);
   const startSession = useNav((s) => s.startSession);
   const go = useNav((s) => s.go);
 
@@ -19,7 +22,12 @@ export default function Home() {
   const active = todayLogs.reduce((s, l) => s + l.minutes, 0);
   const streak = computeStreak(logs.map((l) => l.date));
   const lv = levelInfo(totalXp(logs, bonusXp));
-  const planned = planFor(today);
+  const premium = hasPremium(subscription, today);
+  const activePlan = premium && trainingPlan && !planWeek(trainingPlan, today).done ? trainingPlan : null;
+  const planId = activePlan ? planSlot(activePlan, today) : null;
+  const rest = activePlan !== null && planId === null;
+  const planned =
+    (planId ? (findWorkout(planId) ?? workoutById(planId)) : undefined) ?? workoutById(rest ? "mobility-flow" : WEEK_PLAN[new Date(`${today}T00:00:00`).getDay()])!;
   const doneToday = todayLogs.some((l) => l.workoutId === planned.id);
   const quick = [...WORKOUTS].sort((a, b) => a.minutes - b.minutes)[0];
   const dateLine = new Date(`${today}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -142,7 +150,7 @@ export default function Home() {
 
       <section className="card p-6">
         <div className="flex items-center justify-between">
-          <p className="eyebrow">Today's session</p>
+          <p className="eyebrow">{rest ? "Rest day · optional recovery" : activePlan ? "Today's session · your plan" : "Today's session"}</p>
           {doneToday && (
             <span className="flex items-center gap-1 text-[11px] font-medium text-lime-luna">
               <Icon name="check" size={13} /> Completed
@@ -164,6 +172,16 @@ export default function Home() {
       </section>
 
       {widgetOrder.filter((id) => !hiddenWidgets.includes(id)).map((id) => widgets[id])}
+
+      {!premium && (
+        <section className="card p-5">
+          <p className="eyebrow !text-moon">Lunor Premium</p>
+          <p className="mt-2 text-sm text-white/60">Adaptive training plans, nutrition targets and challenges.</p>
+          <button onClick={() => go("profile", "premium")} className="btn-ghost mt-4 w-full !py-2.5">
+            See Premium
+          </button>
+        </section>
+      )}
     </div>
   );
 }
