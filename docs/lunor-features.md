@@ -17,19 +17,19 @@ Lunor stores everything in the browser (no accounts, no server), so features tha
 | 9 | Upcoming schedule | Done |
 | 10 | Custom widgets | Done (show/hide, reorder) |
 | 11 | Workout player | Done |
-| 12 | Exercise demos | Planned (written guides exist) |
+| 12 | Exercise demos | Done (animated form guides for most exercises, not video) |
 | 13 | Step-by-step instructions | Done (32 exercises) |
 | 14-15 | Workout and rest timers | Done |
-| 16 | Skip/replace exercises | Planned |
+| 16 | Skip/replace exercises | Done |
 | 17 | Pause/resume | Done |
 | 18 | Difficulty selector | Partial (level filter) |
-| 19 | Audio coaching | Planned |
+| 19 | Audio coaching | Done (browser speech synthesis) |
 | 20 | Completion screen | Done |
 | 21 | Exercise library | Done |
 | 22-29 | Categories, beginner/strength/cardio/flexibility, home, equipment workouts | Partial (3 categories, 8 workouts) |
 | 27 | Sports training | Planned |
 | 30 | Custom workout builder | Done |
-| 31-35, 40 | AI assistant, generator, explainer, modifications, suggestions, Ask Lunar | Partial (Coach chat) |
+| 31-35, 40 | AI assistant, generator, explainer, modifications, suggestions, Ask Lunar | Done (library-based tools; open chat uses Claude when deployed) |
 | 36 | Fitness profile | Partial (name, goals) |
 | 37 | Custom goals | Done (calories, macros, active minutes) |
 | 38 | Adaptive plans | Planned |
@@ -49,7 +49,8 @@ Lunor stores everything in the browser (no accounts, no server), so features tha
 | 56 | Shop | Planned |
 | 57, 95 | Themes | Done (5, unlocked by level) |
 | 59 | Mystery rewards | Planned |
-| 61-70 | Community, follows, friends, comments, groups, DMs, moderation | Needs backend |
+| 61-68 | Feed, profiles, friends, likes, comments, sharing, challenges, groups | Partial (local preview with sample people) |
+| 69-70 | Direct messages, moderation | Needs backend |
 | 71 | Workout calendar | Partial |
 | 72, 79, 89 | Reminders and notifications | Needs native app / push service |
 | 73-74 | Rest day planner, templates | Planned |

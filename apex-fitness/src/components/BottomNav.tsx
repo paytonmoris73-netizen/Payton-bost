@@ -6,6 +6,7 @@ const ITEMS: { tab: Tab; label: string; icon: string }[] = [
   { tab: "home", label: "Today", icon: "home" },
   { tab: "workouts", label: "Train", icon: "dumbbell" },
   { tab: "nutrition", label: "Nutrition", icon: "apple" },
+  { tab: "community", label: "Social", icon: "users" },
   { tab: "coach", label: "Coach", icon: "message" },
   { tab: "profile", label: "Profile", icon: "user" },
 ];
@@ -26,7 +27,7 @@ export default function BottomNav() {
               <button
                 onClick={() => go(it.tab)}
                 aria-current={active ? "page" : undefined}
-                className={`flex w-full flex-col items-center gap-1.5 pb-2.5 pt-3 text-[10px] font-medium uppercase tracking-[0.12em] transition-colors ${
+                className={`flex w-full flex-col items-center gap-1.5 pb-2.5 pt-3 text-[9px] font-medium uppercase tracking-[0.08em] transition-colors ${
                   active ? "text-[#f2eee8]" : "text-white/35 hover:text-white/60"
                 }`}
               >

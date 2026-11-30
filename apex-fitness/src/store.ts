@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ChatMessage, JournalEntry, Measurement, Meal, ProfileSection, Tab, TextScale, ThemeId, WidgetId, Workout, WorkoutLog } from "./types";
+import type { ChatMessage, JournalEntry, Measurement, Meal, MyGroup, Post, PostComment, ProfileSection, Tab, TextScale, ThemeId, WidgetId, Workout, WorkoutLog } from "./types";
 import type { BackupData } from "./backup";
 import { WORKOUTS } from "./data";
 import { uid } from "./lib";
@@ -43,12 +43,35 @@ interface DataState {
   nutritionPlan: NutritionPlan | null;
   /** Challenge id -> the day you joined. */
   challenges: Record<string, string>;
+  voice: boolean;
+  lastLevelSeen: number;
+  /** Community (local preview): friend ids, liked post ids, comments, own posts, groups, challenges. */
+  friends: string[];
+  likes: string[];
+  comments: Record<string, PostComment[]>;
+  myPosts: Post[];
+  joinedGroups: string[];
+  myGroups: MyGroup[];
+  commChallenges: Record<string, string>;
+
+  toggleFriend: (id: string) => void;
+  toggleLike: (postId: string) => void;
+  addComment: (postId: string, text: string, date: string) => void;
+  deleteComment: (postId: string, id: string) => void;
+  sharePost: (p: Omit<Post, "id">) => void;
+  deletePost: (id: string) => void;
+  toggleGroup: (id: string) => void;
+  createGroup: (name: string, blurb: string) => void;
+  deleteGroup: (id: string) => void;
+  joinCommChallenge: (id: string, today: string) => void;
+  leaveCommChallenge: (id: string) => void;
+  setLastLevelSeen: (n: number) => void;
 
   saveJournal: (e: Omit<JournalEntry, "id">) => void;
   deleteJournal: (id: string) => void;
   claimChallenge: (key: string, xp: number) => void;
   markAchievementsSeen: (ids: string[]) => void;
-  setPref: (p: Partial<Pick<DataState, "theme" | "textScale" | "reduceMotion" | "haptics">>) => void;
+  setPref: (p: Partial<Pick<DataState, "theme" | "textScale" | "reduceMotion" | "haptics" | "voice">>) => void;
   toggleWidget: (id: WidgetId) => void;
   moveWidget: (id: WidgetId, dir: -1 | 1) => void;
   finishOnboarding: (name: string) => void;
@@ -104,6 +127,15 @@ const initialData = () => ({
   haptics: true,
   widgetOrder: ["motivation", "rings", "challenges", "week", "upcoming", "recent"] as WidgetId[],
   hiddenWidgets: [] as WidgetId[],
+  voice: false,
+  lastLevelSeen: 0,
+  friends: [] as string[],
+  likes: [] as string[],
+  comments: {} as Record<string, PostComment[]>,
+  myPosts: [] as Post[],
+  joinedGroups: [] as string[],
+  myGroups: [] as MyGroup[],
+  commChallenges: {} as Record<string, string>,
   trainingPlan: null as TrainingPlan | null,
   nutritionPlan: null as NutritionPlan | null,
   challenges: {} as Record<string, string>,
@@ -139,6 +171,31 @@ export const useApp = create<DataState>()(
         set((s) => (s.claimed.includes(key) ? {} : { claimed: [...s.claimed.slice(-200), key], bonusXp: s.bonusXp + xp })),
       markAchievementsSeen: (ids) => set((s) => ({ seenAchievements: [...new Set([...s.seenAchievements, ...ids])] })),
       setPref: (p) => set(p),
+      toggleFriend: (id) => set((s) => ({ friends: s.friends.includes(id) ? s.friends.filter((f) => f !== id) : [...s.friends, id] })),
+      toggleLike: (postId) => set((s) => ({ likes: s.likes.includes(postId) ? s.likes.filter((l) => l !== postId) : [...s.likes, postId] })),
+      addComment: (postId, text, date) => {
+        const t = text.trim().slice(0, 300);
+        if (!t) return;
+        set((s) => ({ comments: { ...s.comments, [postId]: [...(s.comments[postId] ?? []), { id: uid(), text: t, date }].slice(-50) } }));
+      },
+      deleteComment: (postId, id) => set((s) => ({ comments: { ...s.comments, [postId]: (s.comments[postId] ?? []).filter((c) => c.id !== id) } })),
+      sharePost: (p) =>
+        set((s) => (p.logId && s.myPosts.some((x) => x.logId === p.logId) ? {} : { myPosts: [{ ...p, id: uid() }, ...s.myPosts].slice(0, 200) })),
+      deletePost: (id) => set((s) => ({ myPosts: s.myPosts.filter((p) => p.id !== id) })),
+      toggleGroup: (id) => set((s) => ({ joinedGroups: s.joinedGroups.includes(id) ? s.joinedGroups.filter((g) => g !== id) : [...s.joinedGroups, id] })),
+      createGroup: (name, blurb) => {
+        const n = name.trim().slice(0, 30);
+        if (!n) return;
+        set((s) => ({ myGroups: [...s.myGroups, { id: uid(), name: n, blurb: blurb.trim().slice(0, 80) }].slice(0, 20) }));
+      },
+      deleteGroup: (id) => set((s) => ({ myGroups: s.myGroups.filter((g) => g.id !== id) })),
+      joinCommChallenge: (id, today) => set((s) => ({ commChallenges: { ...s.commChallenges, [id]: today } })),
+      leaveCommChallenge: (id) =>
+        set((s) => {
+          const { [id]: _gone, ...rest } = s.commChallenges;
+          return { commChallenges: rest };
+        }),
+      setLastLevelSeen: (n) => set({ lastLevelSeen: n }),
       toggleWidget: (id) =>
         set((s) => ({ hiddenWidgets: s.hiddenWidgets.includes(id) ? s.hiddenWidgets.filter((w) => w !== id) : [...s.hiddenWidgets, id] })),
       moveWidget: (id, dir) =>

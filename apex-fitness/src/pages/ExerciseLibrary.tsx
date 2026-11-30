@@ -3,6 +3,7 @@ import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { EXERCISE_LIBRARY } from "../data";
 import { EXERCISE_INFO } from "../exerciseInfo";
+import { alternativesFor } from "../lunarAi";
 
 const GROUPS = ["All", ...Array.from(new Set(EXERCISE_LIBRARY.map((e) => e.group)))];
 
@@ -28,6 +29,7 @@ export function ExerciseModal({ name, onClose }: { name: string; onClose: () => 
               </li>
             ))}
           </ol>
+          <Alternatives name={name} />
           <p className="rounded-xl bg-white/[0.04] p-3 text-xs text-white/60">
             <span className="font-medium text-white/80">Tip: </span>
             {info.tip}
@@ -36,6 +38,21 @@ export function ExerciseModal({ name, onClose }: { name: string; onClose: () => 
         </div>
       )}
     </Modal>
+  );
+}
+
+function Alternatives({ name }: { name: string }) {
+  const a = alternativesFor(name);
+  if (!a.easier && !a.harder && a.similar.length === 0) return null;
+  return (
+    <div>
+      <p className="eyebrow mb-2">Alternatives</p>
+      <ul className="space-y-1.5 text-sm text-white/70">
+        {a.easier && <li>Easier: {a.easier}</li>}
+        {a.harder && <li>Harder: {a.harder}</li>}
+        {a.similar.length > 0 && <li>Similar: {a.similar.join(", ")}</li>}
+      </ul>
+    </div>
   );
 }
 

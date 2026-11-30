@@ -11,6 +11,11 @@
 - **Progress** — range filters (1W–All), weight trend chart, muscle / body-fat deltas, 7-day activity bars, log measurements, personal records, and workout history (with delete)
 - **Leaderboards** — Friends / Global / Weekly. Your points (100 per workout + 5 per active minute) are real; the other athletes are sample data
 - **AI Coach** — chat with a coach that sees your workouts, meals and progress; it can suggest a workout and start it in one tap. Uses Claude via a server function, with a built-in offline coach as fallback
+- **Lunar Workout Player** — animated side-view form guides, spoken coaching (browser speech, toggle in the player), written steps, swap or skip an exercise mid-session, smooth transitions, and a completion screen with XP and sharing
+- **Lunar AI** — build a routine for your time, focus, level and equipment; ask in chat how to do an exercise or for easier, harder or similar options (these answers come from the app's own exercise library and work offline)
+- **Lunar Rewards** — XP, levels (moon phases), 17 badges, daily and weekly challenges, five themes unlocked by level, and confetti for level-ups and badges
+- **Lunar Community (local preview)** — friends, feed with likes and comments, workout sharing, groups and community challenges. The people, posts and groups are **sample profiles**; real friends and shared groups need accounts and a server, which this app doesn't have
+- **Journal, calendar and recap** — daily check-ins (mood, energy, sleep, notes), a monthly calendar, weekly recap, accessibility settings and a customizable home screen
 - **Settings** — edit your name and calorie / macro / active-minute goals, **export and import a JSON backup** (imports are validated), reset
 - **Installable (PWA)** — add to your home screen and use it offline (production builds)
 - **Premium (simulated payments, test mode)** — monthly ($9.99) or yearly ($79.99) plans, a full checkout with card validation (number checksum, expiry, CVC, ZIP), processing, declines, a billing history, cancel / resume, and automatic renewals when a billing date passes. **No real payment provider is connected and no money moves**; only the card brand and last 4 digits are stored. Test cards: `4242 4242 4242 4242` succeeds, `4000 0000 0000 0002` is declined, `4000 0000 0000 9995` has insufficient funds
@@ -34,6 +39,15 @@ Without the key — or under plain `npm run dev`, where `/api` doesn't run — t
 ## Tech
 
 React 18 · TypeScript (strict) · Vite · Tailwind CSS · Zustand · Anthropic SDK (server function)
+
+## Tests
+
+```bash
+cd apex-fitness
+npm test
+```
+
+Unit tests cover the routine generator, exercise lookup, challenges, levels, community data and backup round-trips.
 
 ## Run it
 

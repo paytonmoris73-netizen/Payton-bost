@@ -220,6 +220,20 @@ export const EXERCISE_LIBRARY: LibExercise[] = [
   { name: "Mountain Climbers", group: "Cardio", timed: true },
   { name: "High Knees", group: "Cardio", timed: true },
   { name: "Fast Run", group: "Cardio", timed: true },
+  { name: "Goblet Squat", group: "Legs" },
+  { name: "Bulgarian Split Squat", group: "Legs" },
+  { name: "Leg Curl", group: "Legs" },
+  { name: "Dumbbell Row", group: "Back" },
+  { name: "Jump Squats", group: "Cardio", timed: true },
+  { name: "Skater Hops", group: "Cardio", timed: true },
+  { name: "Bird Dog", group: "Core" },
+  { name: "Warm-Up Jog", group: "Cardio", timed: true },
+  { name: "Cool-Down Walk", group: "Cardio", timed: true },
+  { name: "Cat-Cow", group: "Mobility" },
+  { name: "World's Greatest Stretch", group: "Mobility" },
+  { name: "90/90 Hip Switch", group: "Mobility" },
+  { name: "Thread the Needle", group: "Mobility" },
+  { name: "Deep Squat Hold", group: "Mobility", timed: true },
 ];
 
 export const WATER_GOAL = 8; // glasses

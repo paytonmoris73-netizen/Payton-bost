@@ -8,6 +8,10 @@
   --luna-light: 226 217 245;
   --luna-dark: 154 136 201;
 }
+@keyframes confetti {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--drift), 105vh, 0) rotate(540deg); opacity: 0; }
+}
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {
@@ -143,7 +147,7 @@ button:disabled {
 
   /* Bars and sheets: solid, blurred, hairline edge. */
   .glass-bar {
-    background-color: rgba(14, 13, 18, 0.94);
+    background-color: rgb(14, 13, 18);
     border: 1px solid rgba(255, 255, 255, 0.08);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     backdrop-filter: blur(20px) saturate(140%);
@@ -175,4 +179,21 @@ button:disabled {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Readable secondary text: the faintest greys were below 4.5:1 on the dark surfaces. */
+.text-white\/40,
+.text-white\/45,
+.text-white\/50 {
+  color: rgba(242, 238, 232, 0.66);
+}
+.text-white\/60 {
+  color: rgba(242, 238, 232, 0.72);
+}
+.text-white\/30,
+.text-white\/35 {
+  color: rgba(242, 238, 232, 0.55);
+}
+.eyebrow {
+  color: rgba(242, 238, 232, 0.62);
 }
