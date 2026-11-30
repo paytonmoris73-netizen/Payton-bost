@@ -4,6 +4,16 @@
 
 :root {
   color-scheme: dark;
+  --luna: 201 187 232;
+  --luna-light: 226 217 245;
+  --luna-dark: 154 136 201;
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 html,
@@ -31,7 +41,7 @@ body::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(900px 420px at 50% -180px, rgba(201, 187, 232, 0.09), transparent 70%);
+  background: radial-gradient(900px 420px at 50% -180px, rgb(var(--luna) / 0.09), transparent 70%);
 }
 
 button {
@@ -42,7 +52,7 @@ button:disabled {
   cursor: not-allowed;
 }
 :focus-visible {
-  outline: 1.5px solid #c9bbe8;
+  outline: 1.5px solid rgb(var(--luna));
   outline-offset: 2px;
 }
 .pt-safe {
@@ -116,14 +126,14 @@ button:disabled {
     border: 1px solid rgba(255, 255, 255, 0.1);
   }
   .input:focus {
-    border-color: rgba(201, 187, 232, 0.7);
+    border-color: rgb(var(--luna) / 0.7);
   }
 
   /* Icon holder: a faint outlined square, icon in the accent colour. */
   .gloss-tile {
     background-color: rgba(255, 255, 255, 0.035);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #c9bbe8 !important;
+    color: rgb(var(--luna)) !important;
   }
 
   /* Accent text (names, key numbers). */
@@ -140,7 +150,7 @@ button:disabled {
   }
 
   .glow-fill {
-    background-color: #c9bbe8;
+    background-color: rgb(var(--luna));
   }
 
   /* Editorial section label: small caps, wide tracking. */

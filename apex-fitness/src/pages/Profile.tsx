@@ -6,12 +6,19 @@ import { exportBackup, parseBackup } from "../backup";
 import { PREMIUM_FEATURES, RIVALS } from "../data";
 import { daysAgo, dayKey, fmtDay, fmtNum, pointsFor, topPrs, useToday } from "../lib";
 import { PLANS, fmtMoney, hasPremium, planById, type PlanId } from "../payments";
+import Calendar from "../components/Calendar";
+import { levelInfo, totalXp, weeklyRecap } from "../gamify";
+import { THEMES } from "../themes";
 import Checkout from "./Checkout";
+import Journal from "./Journal";
+import Rewards from "./Rewards";
 import { useApp, useNav } from "../store";
-import type { ProfileSection } from "../types";
+import type { ProfileSection, WidgetId } from "../types";
 
 const SECTIONS: { id: ProfileSection; label: string }[] = [
   { id: "progress", label: "Progress" },
+  { id: "rewards", label: "Rewards" },
+  { id: "journal", label: "Journal" },
   { id: "leaderboard", label: "Leaderboard" },
   { id: "premium", label: "Premium" },
   { id: "settings", label: "Settings" },
@@ -35,12 +42,12 @@ export default function Profile() {
         </div>
       </header>
 
-      <div className="flex gap-1.5">
+      <div className="no-scrollbar -mx-6 flex gap-1.5 overflow-x-auto px-6">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
             onClick={() => go("profile", s.id)}
-            className={`chip flex-1 !px-1 ${section === s.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
+            className={`chip shrink-0 ${section === s.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
           >
             {s.label}
           </button>
@@ -48,6 +55,8 @@ export default function Profile() {
       </div>
 
       {section === "progress" && <Progress />}
+      {section === "rewards" && <Rewards />}
+      {section === "journal" && <Journal />}
       {section === "leaderboard" && <Leaderboard />}
       {section === "premium" && <Premium />}
       {section === "settings" && <Settings />}
@@ -66,7 +75,7 @@ const RANGES = [
 ] as const;
 
 function Progress() {
-  const { measurements, logs, addMeasurement, deleteLog } = useApp();
+  const { measurements, logs, addMeasurement, deleteLog, journal } = useApp();
   const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("3M");
   const [open, setOpen] = useState(false);
 
@@ -121,6 +130,17 @@ function Progress() {
           <LineChart values={inRange.map((m) => m.weight)} />
         )}
       </div>
+
+      <section className="card space-y-2 p-5">
+        <p className="eyebrow">Weekly recap</p>
+        {weeklyRecap(logs, journal).map((line, n) => (
+          <p key={n} className={n === 0 ? "text-sm text-white/85" : "text-sm text-white/55"}>
+            {line}
+          </p>
+        ))}
+      </section>
+
+      <Calendar logs={logs} />
 
       <div className="card p-4">
         <p className="mb-3 text-xs font-semibold text-white/50">Active minutes · last 7 days</p>
@@ -520,6 +540,8 @@ function Settings() {
 
   return (
     <div className="space-y-5">
+      <Appearance />
+
       <section className="card space-y-3 p-4">
         <h2 className="eyebrow">Profile &amp; goals</h2>
         <label className="block text-xs font-semibold text-white/60">
@@ -579,5 +601,89 @@ function Settings() {
         </p>
       )}
     </div>
+  );
+}
+
+const WIDGET_LABELS: Record<WidgetId, string> = {
+  motivation: "Daily thought",
+  rings: "Activity rings",
+  challenges: "Challenges",
+  week: "This week",
+  upcoming: "Coming up",
+  recent: "Recent activity",
+};
+
+function Toggle({ label, note, on, onChange }: { label: string; note?: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 py-2 text-left">
+      <span>
+        <span className="block text-sm">{label}</span>
+        {note && <span className="block text-xs text-white/40">{note}</span>}
+      </span>
+      <span className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${on ? "bg-luna" : "bg-white/15"}`}>
+        <span className={`h-5 w-5 rounded-full bg-black transition-transform ${on ? "translate-x-4" : ""}`} style={on ? undefined : { background: "#f2eee8" }} />
+      </span>
+    </button>
+  );
+}
+
+function Appearance() {
+  const { textScale, reduceMotion, haptics, theme, widgetOrder, hiddenWidgets, setPref, toggleWidget, moveWidget, logs, bonusXp } = useApp();
+  const level = levelInfo(totalXp(logs, bonusXp)).level;
+  return (
+    <>
+      <section className="card space-y-3 p-4">
+        <p className="eyebrow">Appearance</p>
+        <div className="flex flex-wrap gap-2">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              disabled={level < t.level}
+              onClick={() => setPref({ theme: t.id })}
+              aria-pressed={theme === t.id}
+              className={`chip flex items-center gap-2 ${theme === t.id ? "!border-luna" : ""} ${level < t.level ? "opacity-40" : ""}`}
+            >
+              <span className="h-3 w-3 rounded-full" style={{ background: `rgb(${t.luna})` }} />
+              {t.name}
+              {level < t.level && <Icon name="lock" size={11} />}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-white/35">Themes unlock as you level up.</p>
+      </section>
+
+      <section className="card space-y-1 p-4">
+        <p className="eyebrow mb-2">Accessibility</p>
+        <p className="text-xs text-white/55">Text size</p>
+        <div className="flex gap-2 pb-2" role="radiogroup" aria-label="Text size">
+          {(["normal", "large", "xl"] as const).map((t) => (
+            <button key={t} role="radio" aria-checked={textScale === t} onClick={() => setPref({ textScale: t })} className={`chip flex-1 ${textScale === t ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}>
+              {t === "normal" ? "Default" : t === "large" ? "Large" : "Largest"}
+            </button>
+          ))}
+        </div>
+        <Toggle label="Reduce motion" note="Turns off animations" on={reduceMotion} onChange={(v) => setPref({ reduceMotion: v })} />
+        <Toggle label="Haptic feedback" note="Vibrate on set changes, where supported" on={haptics} onChange={(v) => setPref({ haptics: v })} />
+      </section>
+
+      <section className="card p-4">
+        <p className="eyebrow mb-2">Home layout</p>
+        <ul className="divide-y divide-white/[0.07]">
+          {widgetOrder.map((id, n) => (
+            <li key={id} className="flex items-center gap-1 py-1.5">
+              <div className="flex-1">
+                <Toggle label={WIDGET_LABELS[id]} on={!hiddenWidgets.includes(id)} onChange={() => toggleWidget(id)} />
+              </div>
+              <button aria-label={`Move ${WIDGET_LABELS[id]} up`} disabled={n === 0} onClick={() => moveWidget(id, -1)} className="btn-ghost !p-2 disabled:opacity-30">
+                <Icon name="chevL" size={12} className="rotate-90" />
+              </button>
+              <button aria-label={`Move ${WIDGET_LABELS[id]} down`} disabled={n === widgetOrder.length - 1} onClick={() => moveWidget(id, 1)} className="btn-ghost !p-2 disabled:opacity-30">
+                <Icon name="chevR" size={12} className="rotate-90" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }

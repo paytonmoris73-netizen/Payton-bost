@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { ChatMessage, Measurement, Meal, ProfileSection, Tab, Workout, WorkoutLog } from "./types";
+import type { ChatMessage, JournalEntry, Measurement, Meal, ProfileSection, Tab, TextScale, ThemeId, WidgetId, Workout, WorkoutLog } from "./types";
 import type { BackupData } from "./backup";
 import { WORKOUTS } from "./data";
 import { uid } from "./lib";
@@ -25,7 +25,26 @@ interface DataState {
   coachChat: ChatMessage[];
   customWorkouts: Workout[];
   water: Record<string, number>; // glasses per day
+  journal: JournalEntry[];
+  /** Challenge keys already claimed, and the XP they paid out. */
+  claimed: string[];
+  bonusXp: number;
+  seenAchievements: string[];
+  theme: ThemeId;
+  textScale: TextScale;
+  reduceMotion: boolean;
+  haptics: boolean;
+  /** Home widgets in display order, and the ones the user hid. */
+  widgetOrder: WidgetId[];
+  hiddenWidgets: WidgetId[];
 
+  saveJournal: (e: Omit<JournalEntry, "id">) => void;
+  deleteJournal: (id: string) => void;
+  claimChallenge: (key: string, xp: number) => void;
+  markAchievementsSeen: (ids: string[]) => void;
+  setPref: (p: Partial<Pick<DataState, "theme" | "textScale" | "reduceMotion" | "haptics">>) => void;
+  toggleWidget: (id: WidgetId) => void;
+  moveWidget: (id: WidgetId, dir: -1 | 1) => void;
   finishOnboarding: (name: string) => void;
   logWorkout: (l: Omit<WorkoutLog, "id">) => void;
   addMeal: (m: Omit<Meal, "id">) => void;
@@ -65,6 +84,16 @@ const initialData = () => ({
   coachChat: [] as ChatMessage[],
   customWorkouts: [] as Workout[],
   water: {} as Record<string, number>,
+  journal: [] as JournalEntry[],
+  claimed: [] as string[],
+  bonusXp: 0,
+  seenAchievements: [] as string[],
+  theme: "moon" as ThemeId,
+  textScale: "normal" as TextScale,
+  reduceMotion: false,
+  haptics: true,
+  widgetOrder: ["motivation", "rings", "challenges", "week", "upcoming", "recent"] as WidgetId[],
+  hiddenWidgets: [] as WidgetId[],
 });
 
 export const useApp = create<DataState>()(
@@ -88,6 +117,26 @@ export const useApp = create<DataState>()(
       deleteCustomWorkout: (id) => set((s) => ({ customWorkouts: s.customWorkouts.filter((w) => w.id !== id) })),
       addWater: (date, delta) =>
         set((s) => ({ water: { ...s.water, [date]: Math.max(0, Math.min(30, (s.water[date] ?? 0) + delta)) } })),
+      saveJournal: (e) =>
+        set((s) => ({
+          journal: [...s.journal.filter((j) => j.date !== e.date), { ...e, id: uid() }].sort((a, b) => a.date.localeCompare(b.date)),
+        })),
+      deleteJournal: (id) => set((s) => ({ journal: s.journal.filter((j) => j.id !== id) })),
+      claimChallenge: (key, xp) =>
+        set((s) => (s.claimed.includes(key) ? {} : { claimed: [...s.claimed.slice(-200), key], bonusXp: s.bonusXp + xp })),
+      markAchievementsSeen: (ids) => set((s) => ({ seenAchievements: [...new Set([...s.seenAchievements, ...ids])] })),
+      setPref: (p) => set(p),
+      toggleWidget: (id) =>
+        set((s) => ({ hiddenWidgets: s.hiddenWidgets.includes(id) ? s.hiddenWidgets.filter((w) => w !== id) : [...s.hiddenWidgets, id] })),
+      moveWidget: (id, dir) =>
+        set((s) => {
+          const o = [...s.widgetOrder];
+          const i = o.indexOf(id);
+          const j = i + dir;
+          if (i < 0 || j < 0 || j >= o.length) return {};
+          [o[i], o[j]] = [o[j], o[i]];
+          return { widgetOrder: o };
+        }),
       restore: (d) => set({ ...d, onboarded: true }),
       addCoachMsg: (m) => set((s) => ({ coachChat: [...s.coachChat, { ...m, id: uid() }].slice(-40) })),
       clearCoach: () => set({ coachChat: [] }),
