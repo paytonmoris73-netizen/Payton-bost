@@ -129,7 +129,7 @@ export function Layout() {
         <nav ref={side.ref} className="relative flex flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar px-2 lg:px-0" aria-label="Main">
           <span aria-hidden className="nav-pill pointer-events-none absolute inset-x-2 top-0 rounded-[0.95rem] transition-transform duration-500 [transition-timing-function:var(--ease-spring)] lg:inset-x-0" style={side.style} />
           {nav.map((n) => (<div key={n.to} className="contents">
-            {GROUP_BEFORE[n.to] && <span className={`hidden px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-brown/80 lg:block ${n.to === "/" ? "" : "pt-3"}`}>{GROUP_BEFORE[n.to]}</span>}
+            {GROUP_BEFORE[n.to] && <span className={`hidden px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[0.12em] text-brown lg:block ${n.to === "/" ? "" : "pt-3"}`}>{GROUP_BEFORE[n.to]}</span>}
             <NavLink to={n.to} end={n.end} title={n.label} className={({ isActive }) => `press relative z-[1] flex items-center justify-center gap-3 rounded-[0.95rem] px-3 py-2.5 lg:py-2 text-sm font-medium transition-colors duration-300 lg:justify-start ${isActive ? "nav-on" : "text-charcoal/80 hover:bg-white/60"}`}>
               <Icon n={n.icon} /><span className="hidden lg:inline">{n.label}</span>
             </NavLink>
@@ -161,7 +161,7 @@ export function Layout() {
             n === null ? (
               <button key="c" onClick={() => setCreate(true)} className="press accent-sheen relative mx-auto grid h-12 w-12 place-items-center overflow-hidden rounded-full accent-fill" aria-label="Create" aria-expanded={create}><span className={`grid place-items-center transition-transform duration-500 [transition-timing-function:var(--ease-spring)] ${create ? "rotate-[135deg] scale-90" : ""}`}><Icon n="plus" size={24} /></span></button>
             ) : (
-              <NavLink key={n.to + idx} to={n.to} end={"end" in n} className={({ isActive }) => `press relative flex flex-col items-center gap-0.5 rounded-[1.5rem] py-1.5 text-[10.5px] font-semibold transition-colors duration-300 ${isActive ? "tab-on" : "text-charcoal/50"}`}><Icon n={n.i} size={22} />{n.l}</NavLink>
+              <NavLink key={n.to + idx} to={n.to} end={"end" in n} className={({ isActive }) => `press relative flex flex-col items-center gap-0.5 rounded-[1.5rem] py-1.5 text-[10.5px] font-semibold transition-colors duration-300 ${isActive ? "tab-on" : "text-charcoal/70"}`}><Icon n={n.i} size={22} />{n.l}</NavLink>
             ),
           )}
         </div>

@@ -16,7 +16,7 @@ const ROUTES = ['/', '/combiner', '/chef', '/discover', '/search?q=pasta', '/mar
     await p.goto(BASE + '/auth'); await p.click('text=Create account'); await p.fill('#n', 'Auditor'); await p.fill('#e', `a${vp}${scheme}@example.com`); await p.fill('#p', 'Password123!'); await p.fill('#y', '1990'); await p.check('input[type=checkbox]');
     await p.click('button:has-text("Create account")'); await p.waitForTimeout(1200);
     for (const r of ROUTES) {
-      route = r; await p.goto(BASE + r, { waitUntil: 'load' }); await p.waitForTimeout(450);
+      route = r; await p.goto(BASE + r, { waitUntil: 'load' }); await p.waitForTimeout(1300);
       const res = await p.evaluate(async (axeSrc) => {
         const out = {}; out.overflow = document.documentElement.scrollWidth - innerWidth;
         out.noAlt = [...document.images].filter((i) => !i.hasAttribute('alt')).length;
