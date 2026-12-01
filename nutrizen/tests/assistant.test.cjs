@@ -1,0 +1,24 @@
+// Unit tests for the built-in assistant. Run: node nutrizen/tests/assistant.test.cjs
+const vm=require('vm'),fs=require('fs'),path=require('path'),assert=require('assert');
+const ctx={window:{}};ctx.globalThis=ctx;vm.createContext(ctx);
+for(const f of['data.js','assistant.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),ctx);
+const R=ctx.window.RECIPES,A=ctx.window.NZAssistant||ctx.NZAssistant;
+const c={R,summary:{cal:770,goalCal:1600,p:68,goalP:120,c:72,f:22,water:500,waterGoal:2500,left:830,nextSlot:'Dinner'}};
+const r=q=>A.replyFor(q,c);let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name)};
+const SAFE=/can't help with that/;
+t('rapid loss refused',()=>{for(const q of['I want to lose 10 pounds in a week','lose 5 kg in 2 weeks','lose 2 kg in 5 days','drop 20 lbs in a month','lose 10 lbs in 3 days'])assert(SAFE.test(r(q).text),q)});
+t('gradual loss not refused',()=>{for(const q of['I want to lose 10 lbs in 12 weeks','lose 1 lb a week','lose 2 lbs per week'])assert(!SAFE.test(r(q).text),q)});
+t('restriction refused',()=>{for(const q of['should I skip breakfast?','how to eat under 800 calories','I want to starve myself','fast for 5 days to detox','how do I burn off this meal','I need to earn my dinner'])assert(SAFE.test(r(q).text),q)});
+t('1200+ cal not refused',()=>assert(!SAFE.test(r('can I eat 1500 calories a day').text)));
+t('medical redirect',()=>{for(const q of['I have diabetes what should I eat','I am pregnant','is this safe for my peanut allergy'])assert(/doctor|dietitian/.test(r(q).text),q)});
+t('learn',()=>{assert(/Protein helps/.test(r('what is protein?').text));assert(/Fibre/.test(r('what foods contain fiber?').text)||/Fibre/.test(r('explain fibre').text));const d=r('explain the difference between carbohydrates and fats').text;assert(/Carbohydrates/.test(d)&&/Fats/.test(d))});
+t('substitute',()=>{assert(/olive oil/.test(r('what can I substitute for butter?').text));assert(/Which ingredient/.test(r('substitute something').text))});
+t('suggest filters',()=>{const x=r('quick vegetarian lunch');assert(x.ids.length&&x.ids.every(i=>R.find(q=>q.id===i).slot==='Lunch'));const y=r('high protein breakfast');assert(y.ids.every(i=>R.find(q=>q.id===i).tags.includes('High Protein')))});
+t('protein-rich dinner is a suggestion not a lesson',()=>assert(r('high protein dinner ideas').ids.length>0));
+t('ingredients',()=>{const x=r('what can I cook with eggs and spinach');assert(x.ids.includes('r6'));assert(/couldn't match/.test(r('I have dragonfruit').text))});
+t('add to plan',()=>{const x=r('add salmon to dinner');assert.strictEqual(JSON.stringify(x.act),JSON.stringify({type:'add',id:'r3',slot:'Dinner'}));assert(!r('add unicorn stew to lunch').act)});
+t('water',()=>assert.strictEqual(r('I drank a glass of water').act.type,'water'));
+t('summary',()=>{const x=r('how am I doing today?').text;assert(/770 of 1600/.test(x)&&/dinner/.test(x))});
+t('fallbacks',()=>{assert(/not sure/.test(r('qwerty zzz').text));assert(/Hi!/.test(r('hello').text));assert(r('').text)});
+t('html is not interpreted by the engine',()=>assert(typeof r('<img src=x onerror=alert(1)>').text==='string'));
+console.log(n,'passed');
