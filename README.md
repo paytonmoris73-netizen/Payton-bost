@@ -1,6 +1,6 @@
 # CRUNCH
 
-Food-creation platform: **Food Combiner**, **AI Chef**, **Recipe Marketplace**, **Ingredient Shop**, **Community**, personal **Cookbook**, creator **Studio** and an **Admin** console.
+Food-creation platform: **Food Combiner**, **AI Chef**, **Recipe Marketplace**, **Ingredient Shop**, **Crunch Social** (Shorts, long-form Videos, Posts, Stories, Communities, DMs), **Challenges**, personal **Cookbook**, creator **Studio** and an **Admin** console.
 
 ```bash
 npm install

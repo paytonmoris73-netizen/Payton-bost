@@ -26,7 +26,17 @@ const Cookbook = lazy(() => import("./pages/Cookbook"));
 const Lists = lazy(() => import("./pages/Lists"));
 const Messages = lazy(() => import("./pages/Messages"));
 const Profile = lazy(() => import("./pages/Profile"));
-const CreatorPage = lazy(() => import("./pages/CreatorPage"));
+const SocialProfile = lazy(() => import("./social/pages/Profile"));
+const SocialHome = lazy(() => import("./social/pages/SocialHome"));
+const Watch = lazy(() => import("./social/pages/Videos"));
+const History = lazy(() => import("./social/pages/Videos").then((m) => ({ default: m.History })));
+const CommunityPage = lazy(() => import("./social/pages/Communities"));
+const Create = lazy(() => import("./social/pages/Create"));
+const SocialSearch = lazy(() => import("./social/pages/Search"));
+const Analytics = lazy(() => import("./social/pages/Profile").then((m) => ({ default: m.Analytics })));
+const Notifications = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.Notifications })));
+const PostPage = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.PostPage })));
+const SocialSettings = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.SocialSettings })));
 const Studio = lazy(() => import("./pages/Studio"));
 const RecipeEditor = lazy(() => import("./pages/RecipeEditor"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -56,7 +66,13 @@ const PRELOAD = [
   () => import("./pages/Lists"),
   () => import("./pages/Messages"),
   () => import("./pages/Profile"),
-  () => import("./pages/CreatorPage"),
+  () => import("./social/pages/Profile"),
+  () => import("./social/pages/SocialHome"),
+  () => import("./social/pages/Videos"),
+  () => import("./social/pages/Create"),
+  () => import("./social/pages/Search"),
+  () => import("./social/pages/Misc"),
+  () => import("./social/pages/Communities"),
   () => import("./pages/Studio"),
   () => import("./pages/RecipeEditor"),
   () => import("./pages/Settings"),
@@ -115,6 +131,18 @@ export function App() {
               <Route path="shop/:id" element={<Shop />} />
               <Route path="community" element={<Community />} />
               <Route path="bites" element={<Bites />} />
+              <Route path="social" element={<SocialHome />} />
+              {["following", "shorts", "videos", "posts", "trending", "communities"].map((t) => <Route key={t} path={`social/${t}`} element={<Navigate to={`/social?tab=${t}`} replace />} />)}
+              <Route path="social/watch/:id" element={<Watch />} />
+              <Route path="social/history" element={<History />} />
+              <Route path="social/p/:id" element={<PostPage />} />
+              <Route path="social/c/:id" element={<CommunityPage />} />
+              <Route path="social/create" element={<Navigate to="/social/create/post" replace />} />
+              <Route path="social/create/:kind" element={<Create />} />
+              <Route path="social/search" element={<SocialSearch />} />
+              <Route path="social/notifications" element={<Notifications />} />
+              <Route path="social/settings" element={<SocialSettings />} />
+              <Route path="social/analytics" element={<Analytics />} />
               <Route path="cookbook" element={<Cookbook />} />
               <Route path="saved" element={<Cookbook saved />} />
               <Route path="lists" element={<Lists />} />
@@ -123,7 +151,7 @@ export function App() {
               <Route path="creator/new" element={<RecipeEditor />} />
               <Route path="creator/edit/:id" element={<RecipeEditor />} />
               <Route path="creator/studio" element={<Studio />} />
-              <Route path="creator/:id" element={<CreatorPage />} />
+              <Route path="creator/:id" element={<SocialProfile />} />
               <Route path="settings" element={<Settings />} />
               <Route path="plus" element={<Plus />} />
               <Route path="safety" element={<Safety />} />
