@@ -2,10 +2,80 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================================================
+   Lunor design tokens: one set, used by every screen and every quality tier.
+   ========================================================================= */
 :root {
   color-scheme: dark;
+
+  /* Warm ink surfaces (a hint of plum/amber instead of pure grey) */
+  --bg: #0b0a0e;
+  --surface: #131118;
+  --surface-hi: #18151e;
+  --ivory: #f3eee6;
+  --ivory-dim: rgba(243, 238, 230, 0.58);
+  /* Theme accent: set at runtime from the chosen theme (App.tsx) as space-separated RGB. */
+  --luna: 201 187 232;
+  --luna-light: 226 217 245;
+  --luna-dark: 154 136 201;
+  --lilac: rgb(var(--luna));
+  --lilac-hi: rgb(var(--luna-light));
+  --amber: #e6c9a0; /* warm light */
+  --hairline: rgba(255, 255, 255, 0.075);
+  --edge-hi: rgba(246, 228, 205, 0.1); /* warm highlight along the top edge of glass */
+
+  /* Radii + spacing scale */
+  --r-card: 20px;
+  --r-ctl: 999px;
+
+  /* Motion: one vocabulary. Short for taps, medium for surfaces, long for screens. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --t-tap: 120ms;
+  --t-ui: 200ms;
+  --t-sheet: 280ms;
+  --t-screen: 220ms;
+
+  /* Layout */
+  --nav-h: 4.9rem;
+  --rail-w: 0px;
+  --shell-w: 430px;
+
+  /* Quality-dependent paint costs (overridden per tier below) */
+  --blur-bar: 18px;
+  --blur-scrim: 6px;
+  --shadow-card: 0 10px 30px -14px rgba(0, 0, 0, 0.7);
+  --glow-opacity: 1;
+}
+@keyframes confetti {
+  0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--drift), 105vh, 0) rotate(540deg); opacity: 0; }
 }
 
+/* ---- Quality tiers: same look, cheaper paint ---- */
+:root[data-quality="balanced"] {
+  --blur-bar: 10px;
+  --blur-scrim: 0px;
+  --shadow-card: 0 6px 16px -10px rgba(0, 0, 0, 0.6);
+}
+:root[data-quality="performance"] {
+  --blur-bar: 0px;
+  --blur-scrim: 0px;
+  --shadow-card: none;
+  --glow-opacity: 0.7;
+  --t-ui: 140ms;
+  --t-sheet: 200ms;
+  --t-screen: 150ms;
+}
+/* Reduced motion (OS setting or in-app switch): keep feedback, drop movement. */
+:root[data-motion="reduce"] {
+  --t-ui: 1ms;
+  --t-sheet: 1ms;
+  --t-screen: 1ms;
+}
+
+/* Fallback before JS sets the attribute: assume balanced. */
 html,
 body,
 #root {
@@ -14,36 +84,44 @@ body,
 
 body {
   margin: 0;
-  background-color: #0a090d;
+  background-color: var(--bg);
   min-height: 100dvh;
-  color: #f2eee8;
+  color: var(--ivory);
   font-family: Inter, system-ui, sans-serif;
   font-feature-settings: "cv11", "ss01";
   letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+  text-size-adjust: 100%;
 }
 
-/* A single, very soft wash of light at the top: depth without decoration. */
+/* Ambient light: ONE static layer (violet moonlight + a warm low glow). Never animated, composited once. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(900px 420px at 50% -180px, rgba(201, 187, 232, 0.09), transparent 70%);
+  opacity: var(--glow-opacity);
+  background:
+    radial-gradient(900px 420px at 50% -180px, rgb(var(--luna) / 0.1), transparent 70%),
+    radial-gradient(700px 360px at 85% 110%, rgba(230, 201, 160, 0.055), transparent 70%);
+  contain: strict;
 }
 
 button {
   font-family: inherit;
   cursor: pointer;
+  touch-action: manipulation; /* no 300ms tap delay, no double-tap zoom on controls */
 }
 button:disabled {
   cursor: not-allowed;
 }
 :focus-visible {
-  outline: 1.5px solid #c9bbe8;
+  outline: 2px solid var(--lilac);
   outline-offset: 2px;
+  border-radius: 8px;
 }
 .pt-safe {
   padding-top: calc(env(safe-area-inset-top) + 1.75rem);
@@ -52,57 +130,93 @@ button:disabled {
 ::-webkit-scrollbar {
   display: none;
 }
-
 .no-scrollbar {
   scrollbar-width: none;
 }
+html {
+  scrollbar-width: none;
+}
+
+/* Skip link for keyboard users */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--ivory);
+  color: #0b0a0f;
+  font-size: 13px;
+  font-weight: 500;
+  transition: top var(--t-ui) var(--ease-out);
+}
+.skip-link:focus {
+  top: 12px;
+}
 
 @layer components {
-  /* Surfaces: quiet, hairline-bordered panels. */
+  /* ---- Glass surface ---------------------------------------------------
+     Cheap by construction: a static gradient, a warm top-edge highlight and one soft shadow.
+     No backdrop-filter on cards; blur is reserved for the few bars/sheets that float over content. */
   .card {
     @apply relative rounded-[20px];
-    background-color: #121117;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.012) 42%, rgba(255, 255, 255, 0) 100%),
+      var(--surface);
+    border: 1px solid var(--hairline);
+    box-shadow: inset 0 1px 0 var(--edge-hi), var(--shadow-card);
+    transition: border-color var(--t-ui) var(--ease-out), background-color var(--t-ui) var(--ease-out), transform var(--t-tap) var(--ease-out);
   }
   button.card {
-    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+    transform: translateZ(0);
   }
-  button.card:hover {
-    border-color: rgba(255, 255, 255, 0.14);
-    background-color: #15141b;
+  button.card:active {
+    transform: scale(0.985);
   }
 
-  /* Primary action: ivory, quiet, confident. */
+  /* ---- Controls ---- */
   .btn-primary {
-    @apply relative inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition active:scale-[0.98];
-    background-color: #f2eee8;
+    @apply relative inline-flex select-none items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium;
+    min-height: 44px;
+    background: linear-gradient(180deg, #fbf8f2 0%, var(--ivory) 100%);
     color: #0b0a0f;
     letter-spacing: 0.01em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -8px rgba(230, 201, 160, 0.35);
+    transition: transform var(--t-tap) var(--ease-out), filter var(--t-ui) var(--ease-out), box-shadow var(--t-ui) var(--ease-out), opacity var(--t-ui);
   }
-  .btn-primary:hover:not(:disabled) {
-    background-color: #ffffff;
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.97);
+    filter: brightness(0.96);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition active:scale-[0.98];
-    color: #f2eee8;
-    background-color: transparent;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-medium;
+    min-height: 44px;
+    color: var(--ivory);
+    background-color: rgba(255, 255, 255, 0.015);
     border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: transform var(--t-tap) var(--ease-out), border-color var(--t-ui) var(--ease-out), background-color var(--t-ui) var(--ease-out), opacity var(--t-ui);
   }
-  .btn-ghost:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.28);
+  .btn-ghost:active:not(:disabled) {
+    transform: scale(0.97);
+    background-color: rgba(255, 255, 255, 0.06);
   }
 
-  /* Segmented / filter pills. Pages mark the selected one with bg-luna. */
+  /* Filter / segmented pills. Pages mark the selected one with bg-luna. */
   .chip {
-    @apply rounded-full px-4 py-2 text-xs font-medium transition;
+    @apply select-none rounded-full px-4 py-2 text-xs font-medium;
+    min-height: 36px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     letter-spacing: 0.01em;
+    transition: background-color var(--t-ui) var(--ease-out), color var(--t-ui) var(--ease-out), border-color var(--t-ui) var(--ease-out), transform var(--t-tap) var(--ease-out);
+  }
+  .chip:active {
+    transform: scale(0.96);
   }
   .chip.bg-luna {
-    background-color: #f2eee8 !important;
+    background-color: var(--ivory) !important;
     color: #0b0a0f !important;
-    border-color: #f2eee8;
+    border-color: var(--ivory);
   }
   .chip.bg-ink-2,
   .chip.bg-ink-3 {
@@ -110,59 +224,221 @@ button:disabled {
   }
 
   .input {
-    @apply w-full rounded-xl px-3.5 py-3 text-sm outline-none transition placeholder:text-white/25;
-    color: #f2eee8;
+    @apply w-full rounded-xl px-3.5 py-3 text-sm outline-none placeholder:text-white/30;
+    min-height: 44px;
+    color: var(--ivory);
     background-color: #0e0d12;
     border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: border-color var(--t-ui) var(--ease-out), box-shadow var(--t-ui) var(--ease-out);
   }
   .input:focus {
-    border-color: rgba(201, 187, 232, 0.7);
+    border-color: rgb(var(--luna) / 0.75);
+    box-shadow: 0 0 0 3px rgb(var(--luna) / 0.14);
   }
 
-  /* Icon holder: a faint outlined square, icon in the accent colour. */
   .gloss-tile {
-    background-color: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    color: #c9bbe8 !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 var(--edge-hi);
+    color: var(--lilac) !important;
   }
 
-  /* Accent text (names, key numbers). */
   .shine-text {
-    color: #e2d9f5;
+    color: var(--lilac-hi);
   }
 
-  /* Bars and sheets: solid, blurred, hairline edge. */
+  /* Floating bars and sheets: the only place that blurs, and only as much as the tier allows. */
   .glass-bar {
-    background-color: rgba(14, 13, 18, 0.94);
+    background-color: rgb(14, 13, 18);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
-    backdrop-filter: blur(20px) saturate(140%);
+    box-shadow: inset 0 1px 0 var(--edge-hi);
+    -webkit-backdrop-filter: blur(var(--blur-bar)) saturate(140%);
+    backdrop-filter: blur(var(--blur-bar)) saturate(140%);
+  }
+  :root[data-quality="performance"] .glass-bar {
+    background-color: #100e15;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .scrim {
+    background-color: rgba(4, 3, 6, 0.7);
+    -webkit-backdrop-filter: blur(var(--blur-scrim));
+    backdrop-filter: blur(var(--blur-scrim));
+  }
+  :root[data-quality="balanced"] .scrim,
+  :root[data-quality="performance"] .scrim {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: rgba(4, 3, 6, 0.78);
   }
 
   .glow-fill {
-    background-color: #c9bbe8;
+    background: linear-gradient(90deg, rgb(var(--luna-dark)), var(--lilac));
   }
 
-  /* Editorial section label: small caps, wide tracking. */
   .eyebrow {
     @apply text-[11px] font-medium uppercase;
     letter-spacing: 0.18em;
-    color: rgba(242, 238, 232, 0.45);
+    color: rgba(243, 238, 230, 0.5);
   }
   .display {
     font-family: "Cormorant Garamond", Georgia, serif;
     font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1.05;
-    /* Lining figures: the default old-style numerals make "0" read as "o". */
     font-feature-settings: "lnum" 1;
+  }
+
+  /* Nav: instant active state + a compositor-only press effect. A colour transition here measured ~20 ms of
+     extra style work per tab switch at 4x CPU throttle (the colour is inherited by every svg stroke), so none. */  .nav-btn:active .nav-icon {
+    transform: scale(0.88);
+  }
+  .nav-icon {
+    display: inline-flex;
+    transition: transform var(--t-tap) var(--ease-out);
+  }
+
+  /* ---- Skeletons: same shapes as the content, a single slow sheen ---- */
+  .skeleton {
+    border-radius: 12px;
+    background-color: rgba(255, 255, 255, 0.05);
+    position: relative;
+    overflow: hidden;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    animation: sheen 1.6s var(--ease-out) infinite;
+  }
+  :root[data-quality="performance"] .skeleton::after,
+  :root[data-motion="reduce"] .skeleton::after {
+    animation: none;
+  }
+
+  /* ---- Off-screen rendering skip for long, repeating rows ---- */
+  .lazy-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 72px;
+  }
+
+  /* ---- Screen + surface entrances (transform/opacity only) ---- */
+  .screen-in {
+    animation: screenIn var(--t-screen) var(--ease-out) both;
+  }
+  .sheet-in {
+    animation: sheetIn var(--t-sheet) var(--ease-out) both;
+  }
+  .sheet-out {
+    animation: sheetOut 200ms var(--ease-in) both;
+  }
+  .scrim-in {
+    animation: fadeIn var(--t-ui) linear both;
+  }
+  .scrim-out {
+    animation: fadeOut 200ms linear both;
+  }
+  .dialog-in {
+    animation: dialogIn var(--t-ui) var(--ease-out) both;
+  }
+  .msg-in {
+    animation: msgIn var(--t-ui) var(--ease-out) both;
+  }
+  .toast-in {
+    animation: toastIn var(--t-sheet) var(--ease-spring) both;
+  }
+  .step-in {
+    animation: stepIn var(--t-screen) var(--ease-out) both;
+  }
+
+  /* Hover polish only where hover exists (never sticks on touch). */
+  @media (hover: hover) and (pointer: fine) {
+    .card:is(button):hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background-color: var(--surface-hi);
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.04);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 22px -8px rgba(230, 201, 160, 0.45);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.3);
+      background-color: rgba(255, 255, 255, 0.04);
+    }
+    .chip:hover {
+      border-color: rgba(255, 255, 255, 0.2);
+    }
   }
 }
 
+@keyframes screenIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stepIn {
+  from { opacity: 0; transform: translate3d(10px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheetIn {
+  from { transform: translate3d(0, 24px, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sheetOut {
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(0, 24px, 0); opacity: 0; }
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes dialogIn {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes msgIn {
+  from { transform: translate3d(0, 6px, 0); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes toastIn {
+  from { transform: translate3d(0, -14px, 0) scale(0.97); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes sheen { to { transform: translateX(100%); } }
+
+/* ---- Responsive shell: bottom bar on phones/tablets, side rail on large screens ---- */
+@media (min-width: 768px) {
+  :root { --shell-w: 640px; }
+}
+@media (min-width: 1024px) {
+  :root { --rail-w: 104px; --nav-h: 0rem; --shell-w: 720px; }
+}
+
+/* Reduced motion: keep every state change visible, remove movement and loops. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
+    animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
+}
+/* In-app "Reduce motion": the blanket `*` override is injected by perf.ts only while it is on, because a universal
+   selector with an ancestor attribute is expensive for the style engine to match on every element. */
+
+/* Readable secondary text: the faintest greys were below 4.5:1 on the dark surfaces. */
+.text-white\/40,
+.text-white\/45,
+.text-white\/50 {
+  color: rgba(242, 238, 232, 0.66);
+}
+.text-white\/60 {
+  color: rgba(242, 238, 232, 0.72);
+}
+.text-white\/30,
+.text-white\/35 {
+  color: rgba(242, 238, 232, 0.55);
+}
+.eyebrow {
+  color: rgba(242, 238, 232, 0.62);
 }

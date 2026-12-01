@@ -3,6 +3,7 @@ import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import { EXERCISE_LIBRARY } from "../data";
 import { uid } from "../lib";
+import { confirmAsk } from "../ui";
 import type { Category, Exercise, Level, Workout } from "../types";
 
 const CATEGORIES: Category[] = ["Strength", "Cardio", "Mobility"];
@@ -44,8 +45,8 @@ export default function WorkoutBuilder({ onClose, onSave }: Props) {
     });
   };
 
-  const cancel = () => {
-    if ((name.trim() || items.length > 0) && !window.confirm("Discard this workout?")) return;
+  const cancel = async () => {
+    if ((name.trim() || items.length > 0) && !(await confirmAsk({ title: "Discard this workout?", message: "What you've entered won't be saved.", confirm: "Discard", danger: true }))) return;
     onClose();
   };
 

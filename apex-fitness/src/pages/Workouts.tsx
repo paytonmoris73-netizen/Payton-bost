@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import Icon from "../components/Icon";
 import { WORKOUTS } from "../data";
 import { useApp, useNav } from "../store";
-import type { Category, Exercise, Workout } from "../types";
+import { confirmAsk, useUi } from "../ui";
+import type { Category, Exercise, Level, Workout } from "../types";
+import ExerciseLibrary, { ExerciseModal } from "./ExerciseLibrary";
 import WorkoutBuilder from "./WorkoutBuilder";
 
 const FILTERS: ("For You" | Category)[] = ["For You", "Strength", "Cardio", "Mobility"];
@@ -17,8 +19,31 @@ export default function Workouts() {
   const custom = useApp((s) => s.customWorkouts);
   const addCustom = useApp((s) => s.addCustomWorkout);
   const deleteCustom = useApp((s) => s.deleteCustomWorkout);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("For You");
+  // Filter lives in a tiny UI store so it survives switching tabs.
+  const filter = useUi((s) => s.trainFilter) as (typeof FILTERS)[number];
+  const setFilter = (f: (typeof FILTERS)[number]) => useUi.getState().set({ trainFilter: f });
   const [building, setBuilding] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
+  const [q, setQ] = useState("");
+  const [level, setLevel] = useState<Level | "Any">("Any");
+  const [dur, setDur] = useState<"Any" | "short" | "mid" | "long">("Any");
+
+  // Filtering is memoised (hooks stay above the early returns below).
+  const { builtIn, mine, featured, rest, filtering } = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const durOk = (w: Workout) => dur === "Any" || (dur === "short" ? w.minutes <= 20 : dur === "mid" ? w.minutes > 20 && w.minutes <= 30 : w.minutes > 30);
+    const match = (w: Workout) =>
+      (filter === "For You" || w.category === filter) &&
+      (level === "Any" || w.level === level) &&
+      durOk(w) &&
+      (needle === "" || w.name.toLowerCase().includes(needle) || w.focus.toLowerCase().includes(needle));
+    const filtering = needle !== "" || level !== "Any" || dur !== "Any";
+    const builtIn = WORKOUTS.filter(match);
+    const [featured, ...restAll] = builtIn;
+    return { builtIn, mine: custom.filter(match), featured, rest: filtering ? builtIn : restAll, filtering };
+  }, [filter, level, dur, q, custom]);
+
+  if (browsing) return <ExerciseLibrary onBack={() => setBrowsing(false)} />;
 
   if (building) {
     return (
@@ -42,8 +67,8 @@ export default function Workouts() {
         onStart={() => startSession(detail.id)}
         onDelete={
           detail.custom
-            ? () => {
-                if (window.confirm(`Delete "${detail.name}"? This can't be undone.`)) {
+            ? async () => {
+                if (await confirmAsk({ title: `Delete "${detail.name}"?`, message: "This can't be undone.", confirm: "Delete", danger: true })) {
                   deleteCustom(detail.id);
                   openDetail(null);
                 }
@@ -53,11 +78,6 @@ export default function Workouts() {
       />
     );
   }
-
-  const match = (w: Workout) => filter === "For You" || w.category === filter;
-  const builtIn = WORKOUTS.filter(match);
-  const mine = custom.filter(match);
-  const [featured, ...rest] = builtIn;
 
   return (
     <div className="animate-fade-up pt-safe space-y-5 px-5">
@@ -75,22 +95,44 @@ export default function Workouts() {
         ))}
       </div>
 
-      <button onClick={() => setBuilding(true)} className="btn-ghost w-full">
-        <Icon name="plus" size={16} /> Create a workout
-      </button>
+      <input id="w-search" className="input" placeholder="Search workouts" aria-label="Search workouts" value={q} onChange={(e) => setQ(e.target.value)} />
+
+      <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" aria-label="Duration and level filters">
+        {([["Any", "Any length"], ["short", "Up to 20 min"], ["mid", "20–30 min"], ["long", "30+ min"]] as const).map(([v, label]) => (
+          <button key={v} onClick={() => setDur(v)} aria-pressed={dur === v} className={`chip shrink-0 ${dur === v ? "bg-luna text-black" : "bg-ink-2 text-white/70"}`}>
+            {label}
+          </button>
+        ))}
+        {(["Beginner", "Intermediate", "Advanced"] as const).map((l) => (
+          <button key={l} onClick={() => setLevel(level === l ? "Any" : l)} aria-pressed={level === l} className={`chip shrink-0 ${level === l ? "bg-luna text-black" : "bg-ink-2 text-white/70"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex gap-3">
+        <button onClick={() => setBuilding(true)} className="btn-ghost flex-1">
+          <Icon name="plus" size={16} /> Create
+        </button>
+        <button onClick={() => setBrowsing(true)} className="btn-ghost flex-1">
+          <Icon name="target" size={16} /> Exercises
+        </button>
+      </div>
+
+      {filtering && builtIn.length + mine.length === 0 && <p className="text-sm text-white/45">No workouts match these filters.</p>}
 
       {mine.length > 0 && (
         <section>
           <h2 className="eyebrow mb-3">Your workouts</h2>
           <ul className="space-y-2.5">
             {mine.map((w) => (
-              <Row key={w.id} w={w} onOpen={() => openDetail(w.id)} />
+              <Row key={w.id} w={w} onOpen={openDetail} />
             ))}
           </ul>
         </section>
       )}
 
-      {featured && (
+      {featured && !filtering && (
         <button
           onClick={() => openDetail(featured.id)}
           className="card relative block w-full overflow-hidden p-6 text-left"
@@ -108,9 +150,9 @@ export default function Workouts() {
 
       <section>
         <h2 className="eyebrow mb-3">{filter === "For You" ? "Library" : filter}</h2>
-        <ul className="space-y-2.5">
+        <ul className="space-y-2.5 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
           {rest.map((w) => (
-            <Row key={w.id} w={w} onOpen={() => openDetail(w.id)} />
+            <Row key={w.id} w={w} onOpen={openDetail} />
           ))}
         </ul>
       </section>
@@ -118,10 +160,10 @@ export default function Workouts() {
   );
 }
 
-function Row({ w, onOpen }: { w: Workout; onOpen: () => void }) {
+const Row = memo(function Row({ w, onOpen }: { w: Workout; onOpen: (id: string) => void }) {
   return (
-    <li>
-      <button onClick={onOpen} className="card flex w-full items-center gap-3 p-3 text-left transition active:scale-[0.98]">
+    <li className="lazy-row">
+      <button onClick={() => onOpen(w.id)} className="card flex w-full items-center gap-3 p-3 text-left">
         <span className="gloss-tile flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
           <Icon name={iconFor(w)} size={24} />
         </span>
@@ -135,9 +177,10 @@ function Row({ w, onOpen }: { w: Workout; onOpen: () => void }) {
       </button>
     </li>
   );
-}
+});
 
 function Detail({ w, onBack, onStart, onDelete }: { w: Workout; onBack: () => void; onStart: () => void; onDelete?: () => void }) {
+  const [guide, setGuide] = useState<string | null>(null);
   return (
     <div className="animate-fade-up pt-safe px-5">
       <button onClick={onBack} className="mb-4 flex items-center gap-1 text-sm text-white/60">
@@ -156,7 +199,9 @@ function Detail({ w, onBack, onStart, onDelete }: { w: Workout; onBack: () => vo
         {w.exercises.map((e, i) => (
           <li key={e.name + i} className="card flex items-center gap-3 p-3">
             <span className="gloss-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-serif text-base">{i + 1}</span>
-            <span className="flex-1 text-sm font-semibold">{e.name}</span>
+            <button onClick={() => setGuide(e.name)} className="flex-1 text-left text-sm font-semibold underline decoration-white/20 underline-offset-4" aria-label={`How to do ${e.name}`}>
+              {e.name}
+            </button>
             <span className="text-sm text-white/60">{target(e)}</span>
           </li>
         ))}
@@ -167,6 +212,8 @@ function Detail({ w, onBack, onStart, onDelete }: { w: Workout; onBack: () => vo
           Begin session
         </button>
       </div>
+
+      {guide && <ExerciseModal name={guide} onClose={() => setGuide(null)} />}
 
       {onDelete && (
         <button onClick={onDelete} className="mx-auto mt-4 flex items-center gap-1 text-xs text-white/40 underline">

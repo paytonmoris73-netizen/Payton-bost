@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useShallow } from "zustand/react/shallow";
 import Icon from "../components/Icon";
 import LineChart from "../components/LineChart";
 import Modal from "../components/Modal";
@@ -6,12 +7,22 @@ import { exportBackup, parseBackup } from "../backup";
 import { PREMIUM_FEATURES, RIVALS } from "../data";
 import { daysAgo, dayKey, fmtDay, fmtNum, pointsFor, topPrs, useToday } from "../lib";
 import { PLANS, fmtMoney, hasPremium, planById, type PlanId } from "../payments";
+import Calendar from "../components/Calendar";
+import { levelInfo, totalXp, weeklyRecap } from "../gamify";
+import { THEMES } from "../themes";
 import Checkout from "./Checkout";
+import Journal from "./Journal";
+import Rewards from "./Rewards";
+import Perks from "./Perks";
 import { useApp, useNav } from "../store";
-import type { ProfileSection } from "../types";
+import type { ProfileSection, WidgetId } from "../types";
+import { getDisplay, setQualityPref, subscribeDisplay, type QualityPref } from "../perf";
+import { confirmAsk, notify, useUi } from "../ui";
 
 const SECTIONS: { id: ProfileSection; label: string }[] = [
   { id: "progress", label: "Progress" },
+  { id: "rewards", label: "Rewards" },
+  { id: "journal", label: "Journal" },
   { id: "leaderboard", label: "Leaderboard" },
   { id: "premium", label: "Premium" },
   { id: "settings", label: "Settings" },
@@ -35,12 +46,12 @@ export default function Profile() {
         </div>
       </header>
 
-      <div className="flex gap-1.5">
+      <div className="no-scrollbar -mx-6 flex gap-1.5 overflow-x-auto px-6">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
             onClick={() => go("profile", s.id)}
-            className={`chip flex-1 !px-1 ${section === s.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
+            className={`chip shrink-0 ${section === s.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
           >
             {s.label}
           </button>
@@ -48,6 +59,8 @@ export default function Profile() {
       </div>
 
       {section === "progress" && <Progress />}
+      {section === "rewards" && <Rewards />}
+      {section === "journal" && <Journal />}
       {section === "leaderboard" && <Leaderboard />}
       {section === "premium" && <Premium />}
       {section === "settings" && <Settings />}
@@ -66,8 +79,11 @@ const RANGES = [
 ] as const;
 
 function Progress() {
-  const { measurements, logs, addMeasurement, deleteLog } = useApp();
-  const [range, setRange] = useState<(typeof RANGES)[number]["id"]>("3M");
+  const { measurements, logs, addMeasurement, deleteLog, journal } = useApp(
+    useShallow((s) => ({ measurements: s.measurements, logs: s.logs, addMeasurement: s.addMeasurement, deleteLog: s.deleteLog, journal: s.journal })),
+  );
+  const range = useUi((s) => s.progressRange) as (typeof RANGES)[number]["id"];
+  const setRange = (r: string) => useUi.getState().set({ progressRange: r });
   const [open, setOpen] = useState(false);
 
   const days = RANGES.find((r) => r.id === range)!.days;
@@ -83,11 +99,13 @@ function Progress() {
   const delta = (k: "weight" | "bodyFat" | "muscle") => (hasDelta ? +(last![k] - first![k]).toFixed(1) : 0);
   const sign = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-  // Minutes active per day, last 7 days.
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = daysAgo(6 - i);
-    return { d, label: new Date(d + "T00:00").toLocaleDateString("en-US", { weekday: "narrow" }), min: logs.filter((l) => l.date === d).reduce((s, l) => s + l.minutes, 0) };
-  });
+  // Minutes active per day, last 7 days (one pass over the history, not seven).
+  const week = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, i) => daysAgo(6 - i));
+    const totals = new Map(days.map((d) => [d, 0]));
+    for (const l of logs) if (totals.has(l.date)) totals.set(l.date, totals.get(l.date)! + l.minutes);
+    return days.map((d) => ({ d, label: new Date(d + "T00:00").toLocaleDateString("en-US", { weekday: "narrow" }), min: totals.get(d)! }));
+  }, [logs]);
   const maxMin = Math.max(30, ...week.map((w) => w.min));
   const prs = useMemo(() => topPrs(logs, 5), [logs]);
   const history = useMemo(() => [...logs].reverse().slice(0, 10), [logs]);
@@ -122,6 +140,17 @@ function Progress() {
         )}
       </div>
 
+      <section className="card space-y-2 p-5">
+        <p className="eyebrow">Weekly recap</p>
+        {weeklyRecap(logs, journal).map((line, n) => (
+          <p key={n} className={n === 0 ? "text-sm text-white/85" : "text-sm text-white/55"}>
+            {line}
+          </p>
+        ))}
+      </section>
+
+      <Calendar logs={logs} />
+
       <div className="card p-4">
         <p className="mb-3 text-xs font-semibold text-white/50">Active minutes · last 7 days</p>
         <div className="flex h-24 items-end gap-2">
@@ -129,8 +158,8 @@ function Progress() {
             <div key={w.d} className="flex h-full flex-1 flex-col items-center gap-1">
               <div className="flex w-full flex-1 items-end">
                 <div
-                  className={`w-full rounded-t-md ${w.min ? "glow-fill" : "bg-white/10"}`}
-                  style={{ height: `${Math.max(6, (w.min / maxMin) * 100)}%` }}
+                  className={`h-full w-full origin-bottom rounded-t-md transition-transform duration-500 [transition-timing-function:var(--ease-out)] ${w.min ? "glow-fill" : "bg-white/10"}`}
+                  style={{ transform: `scaleY(${Math.max(0.06, w.min / maxMin)})` }}
                   title={`${w.min} min`}
                 />
               </div>
@@ -179,7 +208,7 @@ function Progress() {
         ) : (
           <ul className="space-y-2">
             {history.map((l) => (
-              <li key={l.id} className="card flex items-center gap-3 p-3">
+              <li key={l.id} className="card lazy-row flex items-center gap-3 p-3">
                 <div className="flex-1">
                   <p className="text-sm font-medium">{l.name}</p>
                   <p className="text-xs text-white/50">
@@ -187,7 +216,7 @@ function Progress() {
                   </p>
                 </div>
                 <button
-                  onClick={() => window.confirm(`Delete this ${l.name} entry?`) && deleteLog(l.id)}
+                  onClick={async () => (await confirmAsk({ title: `Delete this ${l.name} entry?`, confirm: "Delete", danger: true })) && deleteLog(l.id)}
                   aria-label={`Delete ${l.name} on ${l.date}`}
                   className="p-2 text-white/30 hover:text-white"
                 >
@@ -346,6 +375,7 @@ function Premium() {
 
   return (
     <>
+      {active && <Perks />}
       <div className="card relative overflow-hidden p-6">
         <p className="eyebrow !text-moon">Membership</p>
         <h2 className="display mt-2 text-[36px]">
@@ -365,8 +395,8 @@ function Premium() {
             </div>
             {sub.status === "active" ? (
               <button
-                onClick={() =>
-                  window.confirm(`Cancel Premium? You'll keep it until ${longDate(sub.renewsOn)} and won't be charged again.`) && cancel()
+                onClick={async () =>
+                  (await confirmAsk({ title: "Cancel Premium?", message: `You'll keep it until ${longDate(sub.renewsOn)} and won't be charged again.`, confirm: "Cancel subscription", cancel: "Keep Premium", danger: true })) && cancel()
                 }
                 className="btn-ghost mt-5 w-full"
               >
@@ -469,7 +499,7 @@ const FIELDS = [
 ] as const;
 
 function Settings() {
-  const app = useApp();
+  const app = useApp.getState();
   const [name, setName] = useState(app.name);
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(FIELDS.map((f) => [f.key, String(app[f.key])])));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -488,7 +518,7 @@ function Settings() {
   };
 
   const download = () => {
-    const blob = new Blob([exportBackup(app)], { type: "application/json" });
+    const blob = new Blob([exportBackup(useApp.getState())], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -504,7 +534,7 @@ function Settings() {
     if (!file) return;
     try {
       const data = parseBackup(await file.text());
-      if (!window.confirm(`Replace everything on this device with the backup? (${data.logs.length} workouts, ${data.meals.length} meals)`)) {
+      if (!(await confirmAsk({ title: "Replace everything on this device?", message: `The backup has ${data.logs.length} workouts and ${data.meals.length} meals. This overwrites what is here now.`, confirm: "Replace", danger: true }))) {
         if (fileRef.current) fileRef.current.value = "";
         return;
       }
@@ -551,6 +581,9 @@ function Settings() {
         </button>
       </section>
 
+      <Appearance />
+      <DisplaySettings />
+
       <section className="card space-y-3 p-4">
         <h2 className="eyebrow">Your data</h2>
         <p className="text-xs text-white/50">
@@ -566,7 +599,7 @@ function Settings() {
         </div>
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
         <button
-          onClick={() => window.confirm("Erase all your workouts, meals and measurements on this device?") && app.reset()}
+          onClick={async () => (await confirmAsk({ title: "Erase all data?", message: "Your workouts, meals and measurements on this device will be deleted.", confirm: "Erase", danger: true })) && app.reset()}
           className="mx-auto block pt-1 text-xs text-white/30 underline"
         >
           Reset all data
@@ -579,5 +612,131 @@ function Settings() {
         </p>
       )}
     </div>
+  );
+}
+
+/* ---------------- Display (quality + motion) ---------------- */
+
+const QUALITY: { id: QualityPref; label: string }[] = [
+  { id: "auto", label: "Auto" },
+  { id: "high", label: "High" },
+  { id: "balanced", label: "Balanced" },
+  { id: "performance", label: "Light" },
+];
+
+function DisplaySettings() {
+  const d = useSyncExternalStore(subscribeDisplay, getDisplay, getDisplay);
+  const tierName = d.tier === "performance" ? "Light" : d.tier[0].toUpperCase() + d.tier.slice(1);
+  return (
+    <section className="card space-y-3 p-4" aria-labelledby="disp">
+      <h2 id="disp" className="eyebrow">Display</h2>
+      <div>
+        <p className="mb-2 text-xs font-semibold text-white/60">Visual quality</p>
+        <div className="flex gap-1.5" role="radiogroup" aria-label="Visual quality">
+          {QUALITY.map((q) => (
+            <button
+              key={q.id}
+              role="radio"
+              aria-checked={d.quality === q.id}
+              onClick={() => {
+                setQualityPref(q.id);
+                notify(q.id === "auto" ? "Quality adapts to your device automatically." : `Visual quality set to ${q.label}.`, "success");
+              }}
+              className={`chip flex-1 !px-1 ${d.quality === q.id ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-white/40">
+          {d.quality === "auto" ? `Adapting to this device. Currently ${tierName}.` : "Fixed by you."} Lighter settings keep the same look with cheaper effects, for smoother scrolling on slower devices.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const WIDGET_LABELS: Record<WidgetId, string> = {
+  motivation: "Daily thought",
+  rings: "Activity rings",
+  challenges: "Challenges",
+  week: "This week",
+  upcoming: "Coming up",
+  recent: "Recent activity",
+};
+
+function Toggle({ label, note, on, onChange }: { label: string; note?: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 py-2 text-left">
+      <span>
+        <span className="block text-sm">{label}</span>
+        {note && <span className="block text-xs text-white/40">{note}</span>}
+      </span>
+      <span className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition ${on ? "bg-luna" : "bg-white/15"}`}>
+        <span className={`h-5 w-5 rounded-full bg-black transition-transform ${on ? "translate-x-4" : ""}`} style={on ? undefined : { background: "#f2eee8" }} />
+      </span>
+    </button>
+  );
+}
+
+function Appearance() {
+  const { textScale, reduceMotion, haptics, voice, theme, widgetOrder, hiddenWidgets, setPref, toggleWidget, moveWidget, logs, bonusXp } = useApp();
+  const level = levelInfo(totalXp(logs, bonusXp)).level;
+  return (
+    <>
+      <section className="card space-y-3 p-4">
+        <p className="eyebrow">Appearance</p>
+        <div className="flex flex-wrap gap-2">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              disabled={level < t.level}
+              onClick={() => setPref({ theme: t.id })}
+              aria-pressed={theme === t.id}
+              className={`chip flex items-center gap-2 ${theme === t.id ? "!border-luna" : ""} ${level < t.level ? "opacity-40" : ""}`}
+            >
+              <span className="h-3 w-3 rounded-full" style={{ background: `rgb(${t.luna})` }} />
+              {t.name}
+              {level < t.level && <Icon name="lock" size={11} />}
+            </button>
+          ))}
+        </div>
+        <p className="text-[11px] text-white/35">Themes unlock as you level up.</p>
+      </section>
+
+      <section className="card space-y-1 p-4">
+        <p className="eyebrow mb-2">Accessibility</p>
+        <p className="text-xs text-white/55">Text size</p>
+        <div className="flex gap-2 pb-2" role="radiogroup" aria-label="Text size">
+          {(["normal", "large", "xl"] as const).map((t) => (
+            <button key={t} role="radio" aria-checked={textScale === t} onClick={() => setPref({ textScale: t })} className={`chip flex-1 ${textScale === t ? "bg-luna text-black" : "bg-ink-2 text-white/60"}`}>
+              {t === "normal" ? "Default" : t === "large" ? "Large" : "Largest"}
+            </button>
+          ))}
+        </div>
+        <Toggle label="Reduce motion" note="Turns off animations" on={reduceMotion} onChange={(v) => setPref({ reduceMotion: v })} />
+        <Toggle label="Voice coaching" note="Spoken cues during workouts, where supported" on={voice} onChange={(v) => setPref({ voice: v })} />
+        <Toggle label="Haptic feedback" note="Vibrate on set changes, where supported" on={haptics} onChange={(v) => setPref({ haptics: v })} />
+      </section>
+
+      <section className="card p-4">
+        <p className="eyebrow mb-2">Home layout</p>
+        <ul className="divide-y divide-white/[0.07]">
+          {widgetOrder.map((id, n) => (
+            <li key={id} className="flex items-center gap-1 py-1.5">
+              <div className="flex-1">
+                <Toggle label={WIDGET_LABELS[id]} on={!hiddenWidgets.includes(id)} onChange={() => toggleWidget(id)} />
+              </div>
+              <button aria-label={`Move ${WIDGET_LABELS[id]} up`} disabled={n === 0} onClick={() => moveWidget(id, -1)} className="btn-ghost !p-2 disabled:opacity-30">
+                <Icon name="chevL" size={12} className="rotate-90" />
+              </button>
+              <button aria-label={`Move ${WIDGET_LABELS[id]} down`} disabled={n === widgetOrder.length - 1} onClick={() => moveWidget(id, 1)} className="btn-ghost !p-2 disabled:opacity-30">
+                <Icon name="chevR" size={12} className="rotate-90" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
