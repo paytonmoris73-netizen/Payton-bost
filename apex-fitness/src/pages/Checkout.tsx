@@ -92,7 +92,7 @@ export default function Checkout({ planId, onClose }: { planId: PlanId; onClose:
   const processing = status === "processing";
 
   return (
-    <Modal title="Checkout" onClose={close}>
+    <Modal title="Checkout" onClose={close} locked={status === "processing"}>
       <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3">
         <div>
           <p className="text-sm font-medium">Lunor Premium · {plan.name}</p>

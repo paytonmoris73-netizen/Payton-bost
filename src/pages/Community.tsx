@@ -16,11 +16,11 @@ function PostMedia({ p, recipe }: { p: Post; recipe?: Recipe }) {
   const stored = useMediaUrl(p.media?.id);
   const still = p.media?.kind === "image" ? stored : photoFor(p.id) ?? (recipe ? photoFor(recipe.id, recipe.photo) : undefined);
   return (
-    <Link to={`/bites?p=${p.id}`} className="group relative block h-56 overflow-hidden bg-cream sm:h-72" aria-label="Open in Bites">
+    <Link to={`/bites?p=${p.id}`} className="group relative block h-56 overflow-hidden bg-cream sm:h-72" aria-label="Open in Shorts">
       {p.media?.kind === "video" ? (stored ? <video src={stored + "#t=0.1"} className="h-full w-full object-cover" muted playsInline preload="metadata" /> : <div className="h-full w-full bite-ph" style={{ "--h": p.hue } as React.CSSProperties} />)
         : still ? <img src={still} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 [transition-timing-function:var(--ease-spring)] group-hover:scale-[1.03]" />
         : <Cover emoji={p.emoji} hue={p.hue} className="h-full" size="text-8xl" />}
-      <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full glass-dark px-3 py-1.5 text-xs font-bold"><Icon n="play" size={13} fill /> {p.media?.kind === "video" ? "Watch" : "Bites"}</span>
+      <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full glass-dark px-3 py-1.5 text-xs font-bold"><Icon n="play" size={13} fill /> {p.media?.kind === "video" ? "Watch" : "Shorts"}</span>
     </Link>
   );
 }
@@ -63,7 +63,7 @@ export default function Community() {
   const top = [...cat.filter((r) => r.status === "published" && !r.bundleOf)].sort((a, b) => b.sales + b.views / 10 - (a.sales + a.views / 10)).slice(0, 5);
   return (
     <div>
-      <PageHeader title="Community" sub="Share creations, join weekly challenges and follow cooks you like." action={<div className="flex flex-wrap gap-2"><Link to="/bites" className="btn-dark"><Icon n="play" size={15} fill /> Watch Bites</Link><button className="btn-primary" onClick={() => setCompose(null)}><G g="＋" /> Share something</button></div>} />
+      <PageHeader title="Community" sub="Share creations, join weekly challenges and follow cooks you like." action={<div className="flex flex-wrap gap-2"><Link to="/bites" className="btn-dark"><Icon n="play" size={15} fill /> Watch Shorts</Link><Link to="/social" className="btn-ghost">Crunch Social</Link><button className="btn-primary" onClick={() => setCompose(null)}><G g="＋" /> Share something</button></div>} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {(tab === "Feed" || tab === "Following") && (
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">

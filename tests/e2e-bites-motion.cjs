@@ -10,7 +10,7 @@ for (const [n,vp,m] of [['phone',{width:390,height:844},true],['pc',{width:1440,
    return p.evaluate(()=>{const M=window.__m; M.r=false; const f=M.f.slice(1).sort((a,b)=>a-b); return {cls:+window.__cls.toFixed(4), over50:f.filter(x=>x>50).length, p95:+f[Math.floor(f.length*.95)].toFixed(1), blank:M.blank};}); };
  // enter Bites from Community
  await p.goto(BASE+'/community'); await p.waitForTimeout(1200);
- let r=await mon(()=>p.click('a:has-text("Watch Bites")'),1200); ok(r.cls<0.02 && r.blank<=2, `${n} open Bites: layout shift ${r.cls}, blank frames ${r.blank}`);
+ let r=await mon(()=>p.click('a:has-text("Watch Shorts")'),1200); ok(r.cls<0.02 && r.blank<=2, `${n} open Bites: layout shift ${r.cls}, blank frames ${r.blank}`);
  for (let i=0;i<4;i++){ r=await mon(()=> m ? p.evaluate(()=>document.querySelector('.bites .snap-y').scrollBy({top:innerHeight,behavior:'smooth'})) : p.keyboard.press('ArrowDown'), 900);
    ok(r.cls<0.02 && r.over50<=3, `${n} swipe ${i+1}: layout shift ${r.cls}, slow frames ${r.over50}, p95 ${r.p95}ms`); }
  const vis=await p.evaluate(()=>[...document.querySelectorAll('.bite-slide')].filter(s=>{const b=s.getBoundingClientRect(); return b.top<innerHeight*0.5 && b.bottom>innerHeight*0.5;}).length); ok(vis===1, `${n} exactly one Bite on screen after swiping`);

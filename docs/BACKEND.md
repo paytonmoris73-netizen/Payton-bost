@@ -103,3 +103,38 @@ Tests: `npx tsx tests/safety.test.ts`, `npx tsx tests/safety-store.test.ts`, and
 - **Money:** the app currently marks refunds in local data only. In production, `decideRefund` and `autoRefundRecipe` must call your payment provider's refund API (e.g. Stripe `refunds.create`) from a server function, and the same server must revoke access and reverse the creator's payout.
 - **Legal:** the Terms are a working draft written for a food-recipe marketplace. Have a lawyer review them (jurisdiction, consumer-law refund rights, liability limits, privacy policy) before launch.
 - Tests: `npx tsx tests/policy-store.test.ts` (scam ban, false-report ban, every refund path) and `node tests/perf-scroll.cjs` (scroll-smoothness probe).
+
+## Crunch Social (Shorts, Videos, Posts, Stories, Communities, DMs)
+
+Front end: `src/social/` (pure rules in `core.ts`, store actions in `slice.ts`, UI in `kit.tsx`, pages in `pages/`) plus the upgraded
+`src/pages/Bites.tsx` (Crunch Shorts) and `src/pages/Messages.tsx`. Like the rest of this build it runs locally: posts, follows and DMs are
+shared between accounts **on the same device**, uploads live in IndexedDB, and analytics count activity tracked on this device.
+
+Server version: `supabase/migrations/0002_social.sql`, verified by `supabase/tests/social_rls_test.sql` (25 checks):
+
+```bash
+psql -f supabase/tests/00_auth_stub.sql -f supabase/migrations/0001_core_schema.sql -f supabase/migrations/0002_social.sql \
+     -f supabase/tests/rls_test.sql -f supabase/tests/social_rls_test.sql
+```
+
+What the database enforces (the same rules the app applies today, in `canSee()` / `slice.ts`):
+- **Visibility**: one function, `can_see_post()`: public / followers-only / only-me, private accounts (follow requests via `approve_follow_request()`), blocks both ways, adults-only content hidden from under-18s.
+- **Counters are server-owned**: likes, comments, views, watch time and completions are maintained by triggers from real `reactions`, `comments` and `view_events` rows; clients can't write them. Creators' own views aren't counted.
+- **Comments**: post and profile comment settings (everyone / followers / off), restricted accounts, rate limit; only the creator pins.
+- **DMs**: `start_thread()` respects who-can-message, blocks and minors; messages from people you don't follow land in requests until you reply.
+- **Stories**: visible to permitted viewers for 24 hours; the owner keeps an archive. Under-18 stories default to followers.
+- **Spam**: posting/commenting/messaging rate limits and duplicate-post refusal in triggers (mirrors `spamCheck()` in `core.ts`).
+- **Communities**: only members post; owners/moderators can remove posts from the community.
+
+Still to connect for production:
+1. **Uploads**: create a private Storage bucket `media` (policies are in the migration). Upload with resumable uploads (tus) for long videos,
+   insert a `media_assets` row, and have an edge function validate type/size/duration, scan, extract a thumbnail and transcode to HLS
+   (`renditions`), then set `status = 'ready'`. Serve files with short-lived signed URLs after checking `can_see_post()`. The player already
+   shows a quality menu from the renditions you provide.
+2. **Moderation**: run `scanText` / `spamCheck` from `src/safety.ts` and `src/social/core.ts` in the same edge function that writes posts,
+   and route `reports` (now including comments, stories and messages) to the Admin → Safety queue.
+3. **Notifications**: write `notifications` rows from triggers or an edge function (follows, reactions, comments, replies, mentions,
+   shares, uploads from followed creators, community posts) and deliver push via your provider.
+4. **Recommendations**: `rankFeed()` in `core.ts` is the ranking used today (interest signals from views, watch time, reactions, saves,
+   shares, comments, follows, searches and communities, with creator/format variety and "Not interested"). Move it into a feed function
+   that reads `view_events`, `reactions`, `saved_items`, `follows` and `not_interested`.
