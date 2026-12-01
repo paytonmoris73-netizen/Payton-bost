@@ -1,6 +1,6 @@
 import { PLANS, type CardBrand, type Payment, type PlanId, type Subscription } from "./payments";
 import type { Activity, NutritionGoal, NutritionPlan, PlanGoal, TrainingPlan } from "./premium";
-import type { Category, Level, Lift, Meal, Measurement, Workout, WorkoutLog } from "./types";
+import type { Category, JournalEntry, Level, Lift, Meal, Measurement, MyGroup, Post, PostComment, TextScale, ThemeId, WidgetId, Workout, WorkoutLog } from "./types";
 
 export interface BackupData {
   name: string;
@@ -19,6 +19,26 @@ export interface BackupData {
   trainingPlan: TrainingPlan | null;
   nutritionPlan: NutritionPlan | null;
   challenges: Record<string, string>;
+  /** Engagement, appearance and community data. Older backups have none of it. */
+  journal: JournalEntry[];
+  claimed: string[];
+  bonusXp: number;
+  seenAchievements: string[];
+  lastLevelSeen: number;
+  theme: ThemeId;
+  textScale: TextScale;
+  reduceMotion: boolean;
+  haptics: boolean;
+  voice: boolean;
+  widgetOrder: WidgetId[];
+  hiddenWidgets: WidgetId[];
+  friends: string[];
+  likes: string[];
+  comments: Record<string, PostComment[]>;
+  myPosts: Post[];
+  joinedGroups: string[];
+  myGroups: MyGroup[];
+  commChallenges: Record<string, string>;
 }
 
 export function exportBackup(s: BackupData): string {
@@ -39,6 +59,25 @@ export function exportBackup(s: BackupData): string {
     trainingPlan: s.trainingPlan,
     nutritionPlan: s.nutritionPlan,
     challenges: s.challenges,
+    journal: s.journal,
+    claimed: s.claimed,
+    bonusXp: s.bonusXp,
+    seenAchievements: s.seenAchievements,
+    lastLevelSeen: s.lastLevelSeen,
+    theme: s.theme,
+    textScale: s.textScale,
+    reduceMotion: s.reduceMotion,
+    haptics: s.haptics,
+    voice: s.voice,
+    widgetOrder: s.widgetOrder,
+    hiddenWidgets: s.hiddenWidgets,
+    friends: s.friends,
+    likes: s.likes,
+    comments: s.comments,
+    myPosts: s.myPosts,
+    joinedGroups: s.joinedGroups,
+    myGroups: s.myGroups,
+    commChallenges: s.commChallenges,
   };
   return JSON.stringify({ app: "apex-fitness", version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
 }
@@ -180,6 +219,50 @@ function challengesIn(v: unknown): Record<string, string> {
   return out;
 }
 
+const THEME_IDS: ThemeId[] = ["moon", "ember", "tide", "sage", "rose"];
+const WIDGETS: WidgetId[] = ["motivation", "rings", "challenges", "week", "upcoming", "recent"];
+const strList = (v: unknown, what: string, max = 500): string[] => (v === undefined ? [] : list(v, what, max).map((x) => str(x, what, 80)));
+const bool = (v: unknown, dflt: boolean): boolean => (typeof v === "boolean" ? v : dflt);
+
+function journalEntry(v: unknown): JournalEntry {
+  if (!isObj(v)) return bad("journal entry");
+  return {
+    id: str(v.id, "journal id"),
+    date: date(v.date, "journal date"),
+    mood: num(v.mood, "mood", 1, 5),
+    energy: num(v.energy, "energy", 1, 5),
+    rested: num(v.rested, "rested", 1, 5),
+    note: str(v.note, "journal note", 500),
+    ...(v.sleepHours === undefined ? {} : { sleepHours: num(v.sleepHours, "sleep", 0, 24) }),
+  };
+}
+
+function post(v: unknown): Post {
+  if (!isObj(v)) return bad("post");
+  const w = v.workout;
+  return {
+    id: str(v.id, "post id"),
+    author: str(v.author, "post author"),
+    date: date(v.date, "post date"),
+    text: str(v.text, "post text", 300),
+    ...(isObj(w) ? { workout: { name: str(w.name, "post workout", 200), minutes: num(w.minutes, "post minutes", 0, 100000), calories: num(w.calories, "post calories", 0, 1000000) } } : {}),
+    ...(typeof v.logId === "string" ? { logId: str(v.logId, "post log", 80) } : {}),
+  };
+}
+
+function commentsIn(v: unknown): Record<string, PostComment[]> {
+  if (v === undefined || v === null) return {};
+  if (!isObj(v)) return bad("comments");
+  const out: Record<string, PostComment[]> = {};
+  for (const [k, arr] of Object.entries(v)) {
+    out[str(k, "comment post")] = list(arr, "comments", 100).map((c) => {
+      if (!isObj(c)) return bad("comment");
+      return { id: str(c.id, "comment id"), text: str(c.text, "comment text", 300), date: date(c.date, "comment date") };
+    });
+  }
+  return out;
+}
+
 export function parseBackup(text: string): BackupData {
   if (text.length > 50_000_000) bad("file too large");
   let raw: unknown;
@@ -213,5 +296,30 @@ export function parseBackup(text: string): BackupData {
     trainingPlan: trainingPlan(d.trainingPlan),
     nutritionPlan: nutritionPlan(d.nutritionPlan),
     challenges: challengesIn(d.challenges),
+    journal: d.journal === undefined ? [] : list(d.journal, "journal", 20000).map(journalEntry),
+    claimed: strList(d.claimed, "claimed challenges", 1000),
+    bonusXp: d.bonusXp === undefined ? 0 : num(d.bonusXp, "bonus xp", 0, 1e9),
+    seenAchievements: strList(d.seenAchievements, "seen badges", 200),
+    lastLevelSeen: d.lastLevelSeen === undefined ? 0 : num(d.lastLevelSeen, "level", 0, 1000),
+    theme: THEME_IDS.find((t) => t === d.theme) ?? "moon",
+    textScale: (["normal", "large", "xl"] as const).find((t) => t === d.textScale) ?? "normal",
+    reduceMotion: bool(d.reduceMotion, false),
+    haptics: bool(d.haptics, true),
+    voice: bool(d.voice, false),
+    widgetOrder: ((): WidgetId[] => {
+      const got = strList(d.widgetOrder, "widget order", 20).filter((w): w is WidgetId => (WIDGETS as string[]).includes(w));
+      return [...new Set([...got, ...WIDGETS])];
+    })(),
+    hiddenWidgets: strList(d.hiddenWidgets, "hidden widgets", 20).filter((w): w is WidgetId => (WIDGETS as string[]).includes(w)),
+    friends: strList(d.friends, "friends", 100),
+    likes: strList(d.likes, "likes", 2000),
+    comments: commentsIn(d.comments),
+    myPosts: d.myPosts === undefined ? [] : list(d.myPosts, "posts", 1000).map(post),
+    joinedGroups: strList(d.joinedGroups, "groups", 100),
+    myGroups: d.myGroups === undefined ? [] : list(d.myGroups, "my groups", 100).map((g) => {
+      if (!isObj(g)) return bad("group");
+      return { id: str(g.id, "group id"), name: str(g.name, "group name", 30), blurb: str(g.blurb, "group blurb", 80) };
+    }),
+    commChallenges: challengesIn(d.commChallenges),
   };
 }

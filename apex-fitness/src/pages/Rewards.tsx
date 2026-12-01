@@ -44,7 +44,7 @@ export default function Rewards() {
             const [v, max] = a.progress(ctx);
             const done = v >= max;
             return (
-              <li key={a.id} className={`card p-4 ${done ? "" : "opacity-60"}`}>
+              <li key={a.id} className={`card p-4 ${done ? "" : "opacity-80"}`}>
                 <span className={`flex h-9 w-9 items-center justify-center rounded-full ${done ? "bg-luna text-black" : "gloss-tile"}`}>
                   <Icon name={done ? a.icon : "lock"} size={16} />
                 </span>

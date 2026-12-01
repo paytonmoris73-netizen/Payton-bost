@@ -2,17 +2,18 @@ import { Component, Suspense, useEffect, useLayoutEffect, useRef, useState, type
 import { useToday } from "./lib";
 import Icon from "./components/Icon";
 import Modal from "./components/Modal";
-import { ACHIEVEMENTS, isUnlocked } from "./gamify";
+import { ACHIEVEMENTS, isUnlocked, levelInfo, totalXp } from "./gamify";
 import { themeById } from "./themes";
 import { useAchCtx } from "./pages/Rewards";
 import BottomNav from "./components/BottomNav";
 import { ConfirmHost, Toasts } from "./components/Overlays";
 import ScreenSkeleton from "./components/Skeleton";
+import Confetti from "./components/Confetti";
 import Home from "./pages/Home";
 import Nutrition from "./pages/Nutrition";
 import Welcome from "./pages/Welcome";
 import Workouts from "./pages/Workouts";
-import { Coach, Profile, Session, preloadIdle } from "./lazy";
+import { Coach, Community, Profile, Session, preloadIdle } from "./lazy";
 import { useApp, useNav } from "./store";
 import { setMotionPref } from "./perf";
 
@@ -116,6 +117,7 @@ export default function App() {
                 {tab === "home" && <Home />}
                 {tab === "workouts" && <Workouts />}
                 {tab === "nutrition" && <Nutrition />}
+                {tab === "community" && <Community />}
                 {tab === "coach" && <Coach />}
                 {tab === "profile" && <Profile />}
               </Suspense>
@@ -138,21 +140,48 @@ export default function App() {
   );
 }
 
-/** Celebrates badges the moment they unlock. Existing progress is marked seen silently on first run. */
+/** Celebrates level-ups and badges the moment they happen. Progress made before this existed is marked seen silently. */
 function AchievementReveal() {
   const ctx = useAchCtx();
   const seen = useApp((s) => s.seenAchievements);
   const mark = useApp((s) => s.markAchievementsSeen);
+  const lastLevel = useApp((s) => s.lastLevelSeen);
+  const setLastLevel = useApp((s) => s.setLastLevelSeen);
+  const logs = useApp((s) => s.logs);
+  const bonusXp = useApp((s) => s.bonusXp);
   const [first] = useState(() => seen.length === 0);
+  const lv = levelInfo(totalXp(logs, bonusXp));
   const fresh = ACHIEVEMENTS.filter((a) => isUnlocked(a, ctx) && !seen.includes(a.id));
-  // On the first run after this feature shipped, don't replay old progress as new.
+  const silent = first && fresh.length > 1;
+
   useEffect(() => {
-    if (first && fresh.length > 1) mark(fresh.map((a) => a.id));
-  }, [first, fresh, mark]);
-  if (fresh.length === 0 || (first && fresh.length > 1)) return null;
+    if (silent) mark(fresh.map((a) => a.id));
+  }, [silent, fresh, mark]);
+  // First run of the level tracker: record where the user already is instead of celebrating it.
+  useEffect(() => {
+    if (lastLevel === 0 || lv.level < lastLevel) setLastLevel(lv.level);
+  }, [lastLevel, lv.level, setLastLevel]);
+
+  if (lastLevel > 0 && lv.level > lastLevel) {
+    return (
+      <Modal title="Level up" onClose={() => setLastLevel(lv.level)}>
+        <Confetti />
+        <div className="animate-pop flex flex-col items-center gap-3 py-4 text-center">
+          <span className="display flex h-20 w-20 items-center justify-center rounded-full bg-luna text-[38px] text-black">{lv.level}</span>
+          <h4 className="display text-[30px]">{lv.title}</h4>
+          <p className="text-sm text-white/55">You reached level {lv.level}. New themes may be unlocked in Rewards.</p>
+          <button onClick={() => setLastLevel(lv.level)} className="btn-primary mt-3 w-full">
+            Continue
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+  if (fresh.length === 0 || silent) return null;
   const a = fresh[0];
   return (
     <Modal title="Badge unlocked" onClose={() => mark([a.id])}>
+      <Confetti pieces={18} />
       <div className="animate-pop flex flex-col items-center gap-3 py-4 text-center">
         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-luna text-black">
           <Icon name={a.icon} size={34} />

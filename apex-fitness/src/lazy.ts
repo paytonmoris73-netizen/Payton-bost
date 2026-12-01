@@ -8,12 +8,14 @@ import type { Tab } from "./types";
  */
 const loaders = {
   coach: () => import("./pages/Coach"),
+  community: () => import("./pages/Community"),
   profile: () => import("./pages/Profile"),
   session: () => import("./pages/Session"),
 } as const;
 
 const make = <K extends keyof typeof loaders>(k: K) => lazy(loaders[k] as () => Promise<{ default: ComponentType }>);
 export const Coach = make("coach");
+export const Community = make("community");
 export const Profile = make("profile");
 export const Session = make("session");
 
@@ -25,7 +27,7 @@ const load = (k: keyof typeof loaders) => {
 };
 
 export const preloadTab = (t: Tab) => {
-  if (t === "coach" || t === "profile") load(t);
+  if (t === "coach" || t === "profile" || t === "community") load(t);
 };
 export const preloadSession = () => load("session");
 
@@ -33,7 +35,7 @@ export const preloadSession = () => load("session");
 export function preloadIdle() {
   const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (c?.saveData || c?.effectiveType === "2g" || c?.effectiveType === "slow-2g") return;
-  const run = () => (load("coach"), load("profile"), load("session"));
+  const run = () => (load("coach"), load("community"), load("profile"), load("session"));
   if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 4000 });
   else setTimeout(run, 2000);
 }

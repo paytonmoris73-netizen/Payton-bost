@@ -1,10 +1,18 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
+import Modal from "../components/Modal";
 import { askCoach, buildContext } from "../coach";
+import RoutineModal from "../components/RoutineModal";
+import { EXERCISE_LIBRARY } from "../data";
+import { describeAlternatives, describeWorkout, alternativesFor, explainExercise, generateWorkout, parseIntent } from "../lunarAi";
+import { ExerciseModal } from "./ExerciseLibrary";
 import { allWorkouts, useApp, useNav } from "../store";
 import { confirmAsk, useUi } from "../ui";
 
 const SUGGESTIONS = [
+  "Build me a 20 minute workout",
+  "How do I do push-ups?",
+  "Easier version of pull-ups",
   "What should I train today?",
   "How's my nutrition looking?",
   "How is my progress?",
@@ -25,6 +33,10 @@ export default function Coach() {
   const text = useUi((s) => s.coachDraft);
   const setText = (v: string) => useUi.getState().set({ coachDraft: v });
   const [busy, setBusy] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [guide, setGuide] = useState<string | null>(null);
+  const addCustom = useApp((s) => s.addCustomWorkout);
   const endRef = useRef<HTMLDivElement>(null);
 
   // Only messages that arrive while this screen is open animate in; history appears instantly.
@@ -42,6 +54,22 @@ export default function Coach() {
     if (!retry) {
       setText("");
       addMsg({ role: "user", content });
+
+      // Lunar tools answer from the exercise library directly, so they work offline and stay accurate.
+      const intent = parseIntent(content);
+      if (intent) {
+        if (intent.kind === "explain") addMsg({ role: "assistant", content: explainExercise(intent.exercise), source: "tool" });
+        else if (intent.kind === "alternatives") addMsg({ role: "assistant", content: describeAlternatives(alternativesFor(intent.exercise)), source: "tool" });
+        else {
+          const w = generateWorkout(intent.req);
+          if (!w) addMsg({ role: "assistant", content: "Nothing in the library fits that combination. Try more equipment or a different focus.", source: "tool" });
+          else {
+            addCustom(w);
+            addMsg({ role: "assistant", content: describeWorkout(w), source: "tool" });
+          }
+        }
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -64,7 +92,7 @@ export default function Coach() {
       <header className="mb-6 flex items-end gap-3">
         <div className="flex-1">
           <h1 className="display text-[40px]">Coach</h1>
-          <p className="eyebrow mt-1">Luna · AI guidance</p>
+          <p className="eyebrow mt-1">Lunar AI</p>
         </div>
         {chat.length > 0 && (
           <button
@@ -75,6 +103,15 @@ export default function Coach() {
           </button>
         )}
       </header>
+
+      <div className="mb-4 grid grid-cols-2 gap-3">
+        <button onClick={() => setBuilding(true)} className="card flex items-center gap-2.5 p-3 text-left text-sm">
+          <Icon name="sparkle" size={18} className="text-luna" /> Build a routine
+        </button>
+        <button onClick={() => setPicking(true)} className="card flex items-center gap-2.5 p-3 text-left text-sm">
+          <Icon name="target" size={18} className="text-luna" /> Explain an exercise
+        </button>
+      </div>
 
       <div className="flex-1 space-y-3 pb-4" aria-live="polite">
         {chat.length === 0 && (
@@ -129,6 +166,9 @@ export default function Coach() {
         </form>
         <p className="mt-2 text-center text-[10px] text-white/30">General fitness guidance, not medical advice.</p>
       </div>
+      {building && <RoutineModal onClose={() => setBuilding(false)} />}
+      {picking && <PickerModal onClose={() => setPicking(false)} onPick={(n) => { setPicking(false); setGuide(n); }} />}
+      {guide && <ExerciseModal name={guide} onClose={() => setGuide(null)} />}
     </div>
   );
 }
@@ -165,6 +205,7 @@ const Message = memo(function Message({ m, catalog, startSession, onRetry, fresh
           Retry
         </button>
       )}
+      {m.role === "assistant" && m.source === "tool" && <span className="mt-1.5 text-[10px] uppercase tracking-[0.14em] text-white/30">Lunar tools</span>}
       {m.role === "assistant" && m.source === "local" && <span className="mt-1.5 text-[10px] uppercase tracking-[0.14em] text-white/30">Offline coach</span>}
       {suggested.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -178,3 +219,24 @@ const Message = memo(function Message({ m, catalog, startSession, onRetry, fresh
     </div>
   );
 });
+
+function PickerModal({ onClose, onPick }: { onClose: () => void; onPick: (name: string) => void }) {
+  const [q, setQ] = useState("");
+  const list = EXERCISE_LIBRARY.filter((e) => e.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <Modal title="Which exercise?" onClose={onClose}>
+      <input id="pick-search" className="input mb-3" placeholder="Search exercises" aria-label="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="space-y-2">
+        {list.map((e) => (
+          <li key={e.name}>
+            <button onClick={() => onPick(e.name)} className="card flex w-full items-center justify-between p-3 text-left text-sm">
+              {e.name}
+              <span className="text-xs text-white/40">{e.group}</span>
+            </button>
+          </li>
+        ))}
+        {list.length === 0 && <li className="text-sm text-white/45">No exercises match.</li>}
+      </ul>
+    </Modal>
+  );
+}

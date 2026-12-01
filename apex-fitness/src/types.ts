@@ -58,7 +58,7 @@ export interface Measurement {
   muscle: number; // lbs
 }
 
-export type Tab = "home" | "workouts" | "nutrition" | "coach" | "profile";
+export type Tab = "home" | "workouts" | "nutrition" | "community" | "coach" | "profile";
 export type ProfileSection = "progress" | "rewards" | "journal" | "leaderboard" | "premium" | "settings";
 
 export interface JournalEntry {
@@ -80,5 +80,29 @@ export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   /** Where an assistant reply came from. */
-  source?: "ai" | "local" | "error";
+  source?: "ai" | "local" | "tool" | "error";
+}
+
+/** A post in the community feed. `author` is a sample-person id or "me". */
+export interface Post {
+  id: string;
+  author: string;
+  date: string;
+  text: string;
+  workout?: { name: string; minutes: number; calories: number };
+  /** The log it was shared from, so a session can only be shared once. */
+  logId?: string;
+  likes?: number;
+}
+
+export interface PostComment {
+  id: string;
+  text: string;
+  date: string;
+}
+
+export interface MyGroup {
+  id: string;
+  name: string;
+  blurb: string;
 }

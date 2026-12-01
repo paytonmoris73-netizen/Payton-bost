@@ -34,7 +34,7 @@ export function longestStreak(dates: string[]): number {
   let prev = "";
   for (const d of days) {
     if (prev) {
-      const gap = Math.round((new Date(`${d}T00:00:00`).getTime() - new Date(`${prev}T00:00:00`).getTime()) / 86_400_000);
+      const gap = dayNumber(d) - dayNumber(prev);
       run = gap === 1 ? run + 1 : 1;
     } else run = 1;
     best = Math.max(best, run);
@@ -118,7 +118,11 @@ const QUOTES = [
   "A short walk is still a win.",
 ];
 
-export const dayNumber = (key = dayKey()): number => Math.floor(new Date(`${key}T00:00:00`).getTime() / 86_400_000);
+/** Whole days since 1970-01-01 for a local date key, independent of the viewer's time zone. */
+export const dayNumber = (key = dayKey()): number => {
+  const [y, m, d] = key.split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
+};
 export const quoteForToday = (key = dayKey()): string => QUOTES[dayNumber(key) % QUOTES.length];
 
 /* ---------- Challenges ---------- */

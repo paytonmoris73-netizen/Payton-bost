@@ -550,8 +550,6 @@ function Settings() {
 
   return (
     <div className="space-y-5">
-      <Appearance />
-
       <section className="card space-y-3 p-4">
         <h2 className="eyebrow">Profile &amp; goals</h2>
         <label className="block text-xs font-semibold text-white/60">
@@ -583,6 +581,7 @@ function Settings() {
         </button>
       </section>
 
+      <Appearance />
       <DisplaySettings />
 
       <section className="card space-y-3 p-4">
@@ -681,7 +680,7 @@ function Toggle({ label, note, on, onChange }: { label: string; note?: string; o
 }
 
 function Appearance() {
-  const { textScale, reduceMotion, haptics, theme, widgetOrder, hiddenWidgets, setPref, toggleWidget, moveWidget, logs, bonusXp } = useApp();
+  const { textScale, reduceMotion, haptics, voice, theme, widgetOrder, hiddenWidgets, setPref, toggleWidget, moveWidget, logs, bonusXp } = useApp();
   const level = levelInfo(totalXp(logs, bonusXp)).level;
   return (
     <>
@@ -716,6 +715,7 @@ function Appearance() {
           ))}
         </div>
         <Toggle label="Reduce motion" note="Turns off animations" on={reduceMotion} onChange={(v) => setPref({ reduceMotion: v })} />
+        <Toggle label="Voice coaching" note="Spoken cues during workouts, where supported" on={voice} onChange={(v) => setPref({ voice: v })} />
         <Toggle label="Haptic feedback" note="Vibrate on set changes, where supported" on={haptics} onChange={(v) => setPref({ haptics: v })} />
       </section>
 
