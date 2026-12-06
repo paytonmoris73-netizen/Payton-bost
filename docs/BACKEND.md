@@ -106,9 +106,10 @@ Tests: `npx tsx tests/safety.test.ts`, `npx tsx tests/safety-store.test.ts`, and
 
 ## Crunch Social (Shorts, Videos, Posts, Stories, Communities, DMs)
 
-Front end: `src/social/` (pure rules in `core.ts`, store actions in `slice.ts`, UI in `kit.tsx`, pages in `pages/`) plus the upgraded
-`src/pages/Bites.tsx` (Crunch Shorts) and `src/pages/Messages.tsx`. Like the rest of this build it runs locally: posts, follows and DMs are
-shared between accounts **on the same device**, uploads live in IndexedDB, and analytics count activity tracked on this device.
+Front end: the separate app in `crunch-social/` (pure rules in `src/social/core.ts`, store actions in `src/social/slice.ts`, UI in
+`src/social/kit.tsx`, pages in `src/social/pages/`, Shorts in `src/pages/Bites.tsx`, DMs in `src/pages/Messages.tsx`). Like Crunch it runs
+locally for now: posts, follows and DMs are shared between accounts **on the same device and in that app**, uploads live in IndexedDB, and
+analytics count activity tracked on that device. Both apps should point at the same Supabase project so they share accounts and recipes.
 
 Server version: `supabase/migrations/0002_social.sql`, verified by `supabase/tests/social_rls_test.sql` (25 checks):
 
@@ -131,10 +132,10 @@ Still to connect for production:
    insert a `media_assets` row, and have an edge function validate type/size/duration, scan, extract a thumbnail and transcode to HLS
    (`renditions`), then set `status = 'ready'`. Serve files with short-lived signed URLs after checking `can_see_post()`. The player already
    shows a quality menu from the renditions you provide.
-2. **Moderation**: run `scanText` / `spamCheck` from `src/safety.ts` and `src/social/core.ts` in the same edge function that writes posts,
+2. **Moderation**: run `scanText` / `spamCheck` from `src/safety.ts` and `crunch-social/src/social/core.ts` in the same edge function that writes posts,
    and route `reports` (now including comments, stories and messages) to the Admin → Safety queue.
 3. **Notifications**: write `notifications` rows from triggers or an edge function (follows, reactions, comments, replies, mentions,
    shares, uploads from followed creators, community posts) and deliver push via your provider.
-4. **Recommendations**: `rankFeed()` in `core.ts` is the ranking used today (interest signals from views, watch time, reactions, saves,
+4. **Recommendations**: `rankFeed()` in `crunch-social/src/social/core.ts` is the ranking used today (interest signals from views, watch time, reactions, saves,
    shares, comments, follows, searches and communities, with creator/format variety and "Not interested"). Move it into a feed function
    that reads `view_events`, `reactions`, `saved_items`, `follows` and `not_interested`.

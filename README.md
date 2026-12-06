@@ -1,6 +1,6 @@
 # CRUNCH
 
-Food-creation platform: **Food Combiner**, **AI Chef**, **Recipe Marketplace**, **Ingredient Shop**, **Crunch Social** (Shorts, long-form Videos, Posts, Stories, Communities, DMs), **Challenges**, personal **Cookbook**, creator **Studio** and an **Admin** console.
+Food-creation platform: **Food Combiner**, **AI Chef**, **Recipe Marketplace**, **Ingredient Shop**, **Community** challenges, personal **Cookbook**, creator **Studio** and an **Admin** console.
 
 ```bash
 npm install
@@ -9,6 +9,11 @@ npm run build      # typecheck + production build
 ```
 
 Stack: React 18 · TypeScript (strict) · Vite · Tailwind · React Router 7 · Zustand.
+
+## Crunch Social (separate app)
+
+Shorts, long-form videos, posts, stories and food communities live in their own app in [`crunch-social/`](crunch-social/README.md)
+(`cd crunch-social && npm install && npm run dev` → http://localhost:5175). Crunch links to it with `VITE_SOCIAL_URL`.
 
 ## Status — please read
 

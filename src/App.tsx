@@ -1,5 +1,5 @@
 import { Component, Suspense, lazy, useEffect, type ReactNode } from "react";
-import { BrowserRouter, HashRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 
 /** Hash routing for single-file hosting (e.g. a shared preview link); normal paths everywhere else. */
 const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
@@ -7,6 +7,7 @@ import { Layout } from "./Layout";
 import { useMe, useStore } from "./store";
 import { Toaster, CardSkeletons, AskHost, reloadAt } from "./ui";
 import { ThemeDecor } from "./theme";
+import { socialUrl } from "./socialApp";
 
 const Auth = lazy(() => import("./pages/Auth"));
 const Home = lazy(() => import("./pages/Home"));
@@ -21,22 +22,11 @@ const RecipePage = lazy(() => import("./pages/RecipePage"));
 const CookMode = lazy(() => import("./pages/CookMode"));
 const Shop = lazy(() => import("./pages/Shop"));
 const Community = lazy(() => import("./pages/Community"));
-const Bites = lazy(() => import("./pages/Bites"));
 const Cookbook = lazy(() => import("./pages/Cookbook"));
 const Lists = lazy(() => import("./pages/Lists"));
 const Messages = lazy(() => import("./pages/Messages"));
 const Profile = lazy(() => import("./pages/Profile"));
-const SocialProfile = lazy(() => import("./social/pages/Profile"));
-const SocialHome = lazy(() => import("./social/pages/SocialHome"));
-const Watch = lazy(() => import("./social/pages/Videos"));
-const History = lazy(() => import("./social/pages/Videos").then((m) => ({ default: m.History })));
-const CommunityPage = lazy(() => import("./social/pages/Communities"));
-const Create = lazy(() => import("./social/pages/Create"));
-const SocialSearch = lazy(() => import("./social/pages/Search"));
-const Analytics = lazy(() => import("./social/pages/Profile").then((m) => ({ default: m.Analytics })));
-const Notifications = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.Notifications })));
-const PostPage = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.PostPage })));
-const SocialSettings = lazy(() => import("./social/pages/Misc").then((m) => ({ default: m.SocialSettings })));
+const CreatorPage = lazy(() => import("./pages/CreatorPage"));
 const Studio = lazy(() => import("./pages/Studio"));
 const RecipeEditor = lazy(() => import("./pages/RecipeEditor"));
 const Settings = lazy(() => import("./pages/Settings"));
@@ -61,18 +51,11 @@ const PRELOAD = [
   () => import("./pages/CookMode"),
   () => import("./pages/Shop"),
   () => import("./pages/Community"),
-  () => import("./pages/Bites"),
   () => import("./pages/Cookbook"),
   () => import("./pages/Lists"),
   () => import("./pages/Messages"),
   () => import("./pages/Profile"),
-  () => import("./social/pages/Profile"),
-  () => import("./social/pages/SocialHome"),
-  () => import("./social/pages/Videos"),
-  () => import("./social/pages/Create"),
-  () => import("./social/pages/Search"),
-  () => import("./social/pages/Misc"),
-  () => import("./social/pages/Communities"),
+  () => import("./pages/CreatorPage"),
   () => import("./pages/Studio"),
   () => import("./pages/RecipeEditor"),
   () => import("./pages/Settings"),
@@ -105,6 +88,12 @@ function Gate({ children }: { children: ReactNode }) {
   useEffect(() => { if (banned) logOut(); }, [banned, logOut]); // a banned account is signed out immediately, even mid-session
   return me && !banned ? <>{children}</> : <Navigate to="/auth" replace />;
 }
+/** Old Bites/Social links now go to the separate Crunch Social app. */
+function OpenSocial({ path }: { path?: string }) {
+  const { "*": rest } = useParams(); const target = path ?? "/" + (rest ?? "");
+  useEffect(() => { window.location.replace(socialUrl(target)); }, [target]);
+  return <div className="grid min-h-[50vh] place-items-center p-6 text-center text-sm text-brown">Opening Crunch Social…</div>;
+}
 function AdminGate({ children }: { children: ReactNode }) { const me = useMe(); return me?.role === "admin" ? <>{children}</> : <Navigate to="/" replace />; }
 
 export function App() {
@@ -130,19 +119,8 @@ export function App() {
               <Route path="shop" element={<Shop />} />
               <Route path="shop/:id" element={<Shop />} />
               <Route path="community" element={<Community />} />
-              <Route path="bites" element={<Bites />} />
-              <Route path="social" element={<SocialHome />} />
-              {["following", "shorts", "videos", "posts", "trending", "communities"].map((t) => <Route key={t} path={`social/${t}`} element={<Navigate to={`/social?tab=${t}`} replace />} />)}
-              <Route path="social/watch/:id" element={<Watch />} />
-              <Route path="social/history" element={<History />} />
-              <Route path="social/p/:id" element={<PostPage />} />
-              <Route path="social/c/:id" element={<CommunityPage />} />
-              <Route path="social/create" element={<Navigate to="/social/create/post" replace />} />
-              <Route path="social/create/:kind" element={<Create />} />
-              <Route path="social/search" element={<SocialSearch />} />
-              <Route path="social/notifications" element={<Notifications />} />
-              <Route path="social/settings" element={<SocialSettings />} />
-              <Route path="social/analytics" element={<Analytics />} />
+              <Route path="bites" element={<OpenSocial path="/shorts" />} />
+              <Route path="social/*" element={<OpenSocial />} />
               <Route path="cookbook" element={<Cookbook />} />
               <Route path="saved" element={<Cookbook saved />} />
               <Route path="lists" element={<Lists />} />
@@ -151,7 +129,7 @@ export function App() {
               <Route path="creator/new" element={<RecipeEditor />} />
               <Route path="creator/edit/:id" element={<RecipeEditor />} />
               <Route path="creator/studio" element={<Studio />} />
-              <Route path="creator/:id" element={<SocialProfile />} />
+              <Route path="creator/:id" element={<CreatorPage />} />
               <Route path="settings" element={<Settings />} />
               <Route path="plus" element={<Plus />} />
               <Route path="safety" element={<Safety />} />

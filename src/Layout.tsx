@@ -3,11 +3,9 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { ALL_RECIPES, CREATORS } from "./data";
 import { matchScore } from "./engine";
 import { useIngredients, useMe, useStore } from "./store";
-import { Avatar, usePresence } from "./ui";
+import { Avatar, Modal, usePresence } from "./ui";
 import { HeaderLights } from "./theme";
 import { SafetyBanner } from "./safetyUi";
-import { notifKey } from "./social/slice";
-import { CreateMenu } from "./social/chrome";
 
 import { G, Icon } from "./icons";
 import { BrandMark, Wordmark } from "./brand";
@@ -15,7 +13,7 @@ export { Icon };
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true }, { to: "/combiner", label: "Food Combiner", icon: "combine" }, { to: "/chef", label: "AI Chef", icon: "chef" },
   { to: "/discover", label: "Discover", icon: "compass" }, { to: "/marketplace", label: "Recipe Marketplace", icon: "store" }, { to: "/shop", label: "Ingredient Shop", icon: "basket" },
-  { to: "/social", label: "Social", icon: "people" }, { to: "/bites", label: "Shorts", icon: "play" }, { to: "/community", label: "Challenges", icon: "medal" }, { to: "/cookbook", label: "My Cookbook", icon: "book" }, { to: "/saved", label: "Saved Recipes", icon: "bookmark" },
+  { to: "/community", label: "Community", icon: "people" }, { to: "/social", label: "Crunch Social", icon: "play" }, { to: "/cookbook", label: "My Cookbook", icon: "book" }, { to: "/saved", label: "Saved Recipes", icon: "bookmark" },
   { to: "/lists", label: "Shopping Lists", icon: "list" }, { to: "/messages", label: "Messages", icon: "msg" }, { to: "/safety", label: "Safety Center", icon: "shield" }, { to: "/profile", label: "Profile", icon: "user" },
 ];
 
@@ -59,10 +57,10 @@ function GlobalSearch() {
 }
 
 function Bell() {
-  const nav = useNavigate(); const [open, setOpen] = useState(false); const notifs = useStore((s) => s.notifs); const readAll = useStore((s) => s.readAll); const read = useStore((s) => s.readNotif); const me = useMe();
+  const [open, setOpen] = useState(false); const notifs = useStore((s) => s.notifs); const readAll = useStore((s) => s.readAll); const read = useStore((s) => s.readNotif); const me = useMe();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const h = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false); document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
-  const visible = notifs.filter((n) => (!n.to || n.to === me?.id) && me?.notify[notifKey(n.type)] !== false);
+  const visible = notifs.filter((n) => me?.notify[{ follow: "follows", like: "likes", comment: "comments", purchase: "purchases", post: "creators", review: "reviews", challenge: "challenges", update: "updates" }[n.type]] !== false);
   const unread = visible.filter((n) => !n.read).length;
   return (
     <div ref={ref} className="relative">
@@ -74,12 +72,29 @@ function Bell() {
           <div className="flex items-center justify-between px-3 py-2"><span className="font-semibold">Notifications</span><button onClick={readAll} className="text-xs font-semibold text-brown">Mark all read</button></div>
           <div className="max-h-80 overflow-y-auto">
             {visible.length === 0 && <p className="px-3 py-6 text-center text-sm text-brown">You're all caught up.</p>}
-            {visible.slice(0, 30).map((n) => <button key={n.id} onClick={() => { read(n.id); if (n.link) { setOpen(false); nav(n.link); } }} className={`menu-item gap-2 hover:bg-charcoal/[0.06] ${n.read ? "" : "bg-orange-light/40"}`}><span className="flex-1">{n.text}</span><span className="text-xs text-brown">{n.at}</span></button>)}
+            {visible.map((n) => <button key={n.id} onClick={() => read(n.id)} className={`menu-item gap-2 hover:bg-charcoal/[0.06] ${n.read ? "" : "bg-orange-light/40"}`}><span className="flex-1">{n.text}</span><span className="text-xs text-brown">{n.at}</span></button>)}
           </div>
-          <div className="mt-1 flex justify-between border-t border-cream px-3 pb-1 pt-2.5 text-xs font-semibold text-brown"><Link to="/social/notifications" onClick={() => setOpen(false)}>See all</Link><Link to="/settings" onClick={() => setOpen(false)}>Notification settings</Link></div>
+          <Link to="/settings" onClick={() => setOpen(false)} className="mt-1 block border-t border-cream px-3 pb-1 pt-2.5 text-xs font-semibold text-brown">Notification settings</Link>
         </div>
       )}
     </div>
+  );
+}
+
+function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const items = [
+    { to: "/social/create/short", icon: "🎬", t: "Post a Short or video", d: "Opens Crunch Social, our separate app for Shorts, videos and posts", wide: true },
+    { to: "/combiner", icon: "🥕", t: "Combine foods", d: "Build and analyse an ingredient combination" },
+    { to: "/chef?tab=generate", icon: "✨", t: "Generate a recipe", d: "Let the AI chef draft recipes" },
+    { to: "/creator/new", icon: "📝", t: "Upload a recipe", d: "Write your own and share or sell it" },
+    { to: "/combiner?scan=1", icon: "📷", t: "Scan ingredients", d: "Add ingredients from a photo" },
+  ];
+  return (
+    <Modal open={open} onClose={onClose} title="Create">
+      <div className="stagger grid gap-3 sm:grid-cols-2">
+        {items.map((i) => <Link key={i.t} to={i.to} onClick={onClose} className={`tile lift flex items-center gap-4 p-4 ${"wide" in i ? "sm:col-span-2" : ""}`}><span className="grid h-12 w-12 place-items-center rounded-[0.95rem] accent-fill"><G g={i.icon} size={24} /></span><span><span className="block font-semibold">{i.t}</span><span className="text-xs text-brown">{i.d}</span></span></Link>)}
+      </div>
+    </Modal>
   );
 }
 
@@ -94,7 +109,7 @@ function useNavIndicator(dep: string) {
   return { ref, style: box ? { height: box.h, transform: `translate3d(0,${box.y}px,0)`, transition: anim ? undefined : "none" } : { opacity: 0 } };
 }
 
-const TAB_BAR = [{ to: "/", l: "Home", i: "home", end: true }, { to: "/marketplace", l: "Market", i: "store" }, null, { to: "/social", l: "Social", i: "people" }, { to: "/profile", l: "Profile", i: "user" }] as const;
+const TAB_BAR = [{ to: "/", l: "Home", i: "home", end: true }, { to: "/marketplace", l: "Market", i: "store" }, null, { to: "/community", l: "Community", i: "people" }, { to: "/profile", l: "Profile", i: "user" }] as const;
 
 export function Layout() {
   const me = useMe(); const loc = useLocation(); const [create, setCreate] = useState(false); const [drawer, setDrawer] = useState(false);
@@ -152,7 +167,7 @@ export function Layout() {
         </div>
       </nav>
 
-      <CreateMenu open={create} onClose={() => setCreate(false)} />
+      <CreateSheet open={create} onClose={() => setCreate(false)} />
       {drawerP.mounted && (
         <div className="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <div className={`scrim-blur absolute inset-0 ${drawerP.leaving ? "backdrop-out" : "backdrop-in"}`} onClick={() => setDrawer(false)} />
