@@ -10,10 +10,9 @@ import "@fontsource/nunito/latin-700.css";
 import "@fontsource/nunito/latin-800.css";
 import "./index.css";
 import { applyFx, installSpecular, probeFrameRate } from "./fx";
-import { initAppearance } from "./theme";
 import { initInstall } from "./pwa";
 
-initAppearance();
+document.documentElement.classList.add("dark", "yt"); // always dark, YouTube-style
 initInstall();
 applyFx();
 probeFrameRate();

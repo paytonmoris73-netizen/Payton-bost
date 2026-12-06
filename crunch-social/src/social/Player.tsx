@@ -9,11 +9,11 @@ import { fmtDuration } from "./core";
 export interface PlayerHandle { seek: (t: number) => void; play: () => void }
 interface Props {
   src?: string; poster?: string; captions?: string; chapters?: Chapter[]; startAt?: number; title: string;
-  theater?: boolean; onTheater?: () => void; onProgress?: (pos: number, dur: number) => void; onView?: (ms: number, fraction: number) => void; onEnded?: () => void;
+  theater?: boolean; onTheater?: () => void; flat?: boolean; onProgress?: (pos: number, dur: number) => void; onView?: (ms: number, fraction: number) => void; onEnded?: () => void;
 }
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
-export const Player = forwardRef<PlayerHandle, Props>(function Player({ src, poster, captions, chapters = [], startAt = 0, title, theater, onTheater, onProgress, onView, onEnded }, ref) {
+export const Player = forwardRef<PlayerHandle, Props>(function Player({ src, poster, captions, chapters = [], startAt = 0, title, theater, onTheater, flat, onProgress, onView, onEnded }, ref) {
   const box = useRef<HTMLDivElement>(null); const v = useRef<HTMLVideoElement>(null); const bar = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false); const [t, setT] = useState(0); const [dur, setDur] = useState(0); const [buf, setBuf] = useState(0);
   const [vol, setVol] = useState(1); const [muted, setMuted] = useState(false); const [rate, setRate] = useState(1); const [cc, setCc] = useState(false);
@@ -75,7 +75,7 @@ export const Player = forwardRef<PlayerHandle, Props>(function Player({ src, pos
   const frac = dur ? t / dur : 0;
 
   return (
-    <div ref={box} className={`player group relative select-none overflow-hidden bg-[#000] text-[#fff] ${full ? "h-full w-full" : "aspect-video w-full rounded-[1.5rem] shadow-[var(--lift-2)]"} ${show || !playing ? "" : "cursor-none"}`} onPointerMove={poke} onPointerUp={onTap} onMouseLeave={() => playing && setShow(false)} aria-label={`Video player: ${title}`} role="region">
+    <div ref={box} className={`player group relative select-none overflow-hidden bg-[#000] text-[#fff] ${full ? "h-full w-full" : flat ? "aspect-video w-full" : "aspect-video w-full rounded-[1.5rem] shadow-[var(--lift-2)]"} ${show || !playing ? "" : "cursor-none"}`} onPointerMove={poke} onPointerUp={onTap} onMouseLeave={() => playing && setShow(false)} aria-label={`Video player: ${title}`} role="region">
       {src ? (
         <video ref={v} src={src} poster={poster} className="h-full w-full object-contain" playsInline preload="metadata" crossOrigin="anonymous"
           onLoadedMetadata={(e) => { const el = e.currentTarget; setDur(el.duration); setHeight(el.videoHeight); if (startAt > 2 && startAt < el.duration - 5) el.currentTime = startAt; }}

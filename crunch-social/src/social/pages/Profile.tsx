@@ -8,14 +8,15 @@ import { fileToJpeg } from "../../photos";
 import { ReportDialog } from "../../safetyUi";
 import { ageOf, useCatalogue, useMe, useOwnedIds, useStore } from "../../store";
 import type { Post } from "../../types";
-import { Avatar, Empty, Modal, RecipeCard, Stars, ask, toast } from "../../ui";
+import { Avatar, Empty, Modal, RecipeCard, ask, toast } from "../../ui";
 import { fmtCount, fmtDuration, kindOf, postTime, storyLive, visibleComments } from "../core";
-import { FollowButton, linkOf, PostCard, ShortTile, Thumb, useVisiblePosts, Verified, VideoCard } from "../kit";
+import { FollowButton, linkOf, PostCard, ShortTile, Thumb, useVisiblePosts, Verified, VideoCard, VideoRow, YtTabs } from "../kit";
+import { ShortsShelf } from "./Home";
 import { prefsOf } from "../slice";
 import { StoryViewer } from "../Stories";
 import { useCommunities } from "./Communities";
 
-const TABS = ["Shorts", "Videos", "Posts", "Recipes", "Collections", "About"] as const;
+const TABS = ["Home", "Videos", "Shorts", "Posts", "Recipes", "Collections", "About"] as const;
 
 function useFollowers(id: string) {
   const following = useStore((s) => s.following); const by = useStore((s) => s.followingBy); const session = useStore((s) => s.session);
@@ -34,12 +35,12 @@ export default function SocialProfile() {
   const blocks = useStore((s) => s.blocks); const mutes = useStore((s) => s.mutes); const restricted = useStore((s) => s.restricted); const iFollow = useStore((s) => s.following.includes(id)); const followingBy = useStore((s) => s.followingBy);
   const visible = useVisiblePosts({ includeMuted: true }); const cat = useCatalogue(); const owned = useOwnedIds(); const collections = useStore((s) => s.collections); const allPosts = useStore((s) => s.posts);
   const stories = useStore((s) => s.stories); const communities = useCommunities(); const members = useStore((s) => s.communityMembers);
-  const [tab, setTab] = useState<(typeof TABS)[number] | "Archive">("Shorts"); const [edit, setEdit] = useState(false); const [more, setMore] = useState(false); const [rep, setRep] = useState(false); const [archive, setArchive] = useState<string | null>(null);
+  const [tab, setTab] = useState<(typeof TABS)[number] | "Archive">("Home"); const [edit, setEdit] = useState(false); const [more, setMore] = useState(false); const [rep, setRep] = useState(false); const [archive, setArchive] = useState<string | null>(null);
   const followers = useFollowers(id);
   useEffect(() => { if (id) visit(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = id === me.id;
   const posts = useMemo(() => visible.filter((p) => p.userId === id).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || postTime(b) - postTime(a)), [visible, id]);
-  useEffect(() => { const first = (["Shorts", "Videos", "Posts"] as const).find((t) => posts.some((p) => kindOf(p) === ({ Shorts: "short", Videos: "video", Posts: "post" } as const)[t])); if (first) setTab(first); else if (!mine) setTab("Recipes"); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setTab(posts.length || mine ? "Home" : "Recipes"); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!acct && !c) return <Empty emoji="🔍" title="Creator not found" action={<Link to="/" className="btn-primary">Back to Social</Link>} />;
   const prefs = prefsOf(acct); const name = c?.name ?? acct!.name; const handle = c?.handle ?? acct!.handle; const emoji = c?.emoji ?? acct!.emoji; const hue = c?.hue ?? 30; const bio = (c?.bio ?? acct?.bio) || "";
@@ -48,7 +49,6 @@ export default function SocialProfile() {
   const locked = !mine && !!acct && (prefs.privateAccount || !acct.privacy.publicProfile) && !iFollow;
   const recipes = cat.filter((r) => r.creatorId === id && (r.status === "published" || mine));
   const followerCount = (c?.followers ?? 0) + followers.length;
-  const followingCount = acct ? (mine ? useStore.getState().following.length : (followingBy[id] ?? []).length) : null;
   const totalLikes = allPosts.filter((p) => p.userId === id).reduce((t, p) => t + p.likes, 0);
   const featured = prefs.featuredIds.map((fid) => posts.find((p) => p.id === fid)).filter((p): p is Post => !!p);
   const theirTheyCanDM = !acct || (prefs.whoCanMessage === "everyone" || (prefs.whoCanMessage === "followers" && (followingBy[id] ?? []).includes(me.id))) && acct.privacy.allowDMs;
@@ -61,53 +61,46 @@ export default function SocialProfile() {
 
   return (
     <div>
-      <div className="card overflow-hidden">
-        <div className="profile-cover relative h-36 md:h-52" style={{ "--h": hue, backgroundImage: prefs.cover ? `url(${prefs.cover})` : undefined } as CSSProperties}>
-          {mine && <button type="button" onClick={() => setEdit(true)} className="press absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full glass-dark px-3 py-1.5 text-xs font-bold"><Icon n="camera" size={14} /> Edit cover</button>}
+      <div className="-mx-3">
+        <div className="profile-cover relative mx-3 mt-2 h-24 overflow-hidden rounded-xl sm:h-32" style={{ "--h": hue, backgroundImage: prefs.cover ? `url(${prefs.cover})` : undefined } as CSSProperties}>
+          {mine && <button type="button" onClick={() => setEdit(true)} className="press absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-[#00000099]" aria-label="Edit cover"><Icon n="camera" size={15} /></button>}
         </div>
-        <div className="relative px-5 pb-5">
-          <div className="-mt-12 flex flex-wrap items-end gap-4">
-            <Link to={liveStory ? `/?story=${id}` : "#"} className={`rounded-full p-[3px] ${liveStory ? "story-ring" : "bg-ivory"}`} aria-label={liveStory ? `View ${name}'s story` : undefined}><span className="block rounded-full bg-ivory p-[3px]"><Avatar emoji={emoji} hue={hue} size={96} /></span></Link>
-            <div className="min-w-0 flex-1 pb-1">
-              <h1 className="h-display flex items-center gap-2 text-3xl">{name}{c?.verified && <Verified size={20} />}</h1>
-              <p className="text-sm text-brown">{handle}{acct && prefs.privateAccount && <> · <Icon n="lock" size={12} className="inline" /> Private</>}{mine && " · This is you"}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {mine ? <>
-                <button type="button" className="btn-dark" onClick={() => setEdit(true)}><Icon n="edit" size={16} /> Edit profile</button>
-                <Link to="/analytics" className="btn-ghost"><Icon n="chart" size={16} /> Analytics</Link>
-                <Link to="/settings" className="btn-ghost !w-11 !p-0" aria-label="Social settings"><Icon n="settings" size={17} /></Link>
-              </> : iBlocked ? <button type="button" className="btn-dark" onClick={() => { unblock(id); toast("Unblocked"); }}>Unblock</button> : <>
-                <FollowButton id={id} />
-                {theirTheyCanDM && <button type="button" className="btn-outline" onClick={message}><Icon n="msg" size={16} /> Message</button>}
-                <div className="relative"><button type="button" className="btn-ghost !w-11 !p-0" onClick={() => setMore(!more)} aria-label="More" aria-expanded={more}>···</button>
-                  {more && <div role="menu" className="menu pop-in absolute right-0 top-full z-30 mt-1 w-56 [--origin:top_right]">
-                    <button type="button" role="menuitem" className="menu-item hover:bg-charcoal/[0.06]" onClick={async () => { setMore(false); try { await navigator.clipboard.writeText(location.origin + `/u/${id}`); toast("Profile link copied"); } catch { toast("Couldn't copy", "err"); } }}><Icon n="link" size={16} /> Copy profile link</button>
-                    <button type="button" role="menuitem" className="menu-item hover:bg-charcoal/[0.06]" onClick={() => { setMore(false); if (muted) unmute(id); else mute(id); toast(muted ? "Unmuted" : "Muted. Their posts won't appear in your feeds."); }}><Icon n="mute" size={16} /> {muted ? "Unmute" : "Mute"}</button>
-                    <button type="button" role="menuitem" className="menu-item hover:bg-charcoal/[0.06]" onClick={() => { setMore(false); if (isRestricted) unrestrict(id); else restrict(id); toast(isRestricted ? "Restriction removed" : "Restricted: they can't comment on your posts."); }}><Icon n="shield" size={16} /> {isRestricted ? "Unrestrict" : "Restrict comments"}</button>
-                    <button type="button" role="menuitem" className="menu-item text-[#b4452c] hover:bg-charcoal/[0.06]" onClick={() => { setMore(false); setRep(true); }}><Icon n="alert" size={16} /> Report</button>
-                    <button type="button" role="menuitem" className="menu-item text-[#b4452c] hover:bg-charcoal/[0.06]" onClick={async () => { setMore(false); if (await ask(`Block ${name}? They won't be able to see your content, comment or message you.`, "Block", true)) { block(id); toast("Blocked"); } }}><Icon n="ban" size={16} /> Block</button>
-                  </div>}</div>
-              </>}
+        <div className="px-3 pt-4">
+          <div className="flex items-center gap-4">
+            <Link to={liveStory ? `/posts?story=${id}` : "#"} className={`shrink-0 rounded-full p-[3px] ${liveStory ? "story-ring" : ""}`} aria-label={liveStory ? `View ${name}'s story` : name}><Avatar emoji={emoji} hue={hue} size={76} /></Link>
+            <div className="min-w-0">
+              <h1 className="flex items-center gap-1.5 text-[24px] font-bold leading-tight">{name}{c?.verified && <Verified size={16} />}</h1>
+              <p className="mt-0.5 text-[13px] text-brown"><b className="font-semibold text-[#f1f1f1]">{handle}</b>{acct && prefs.privateAccount && <> · <Icon n="lock" size={11} className="inline" /> Private</>}</p>
+              <p className="text-[13px] text-brown">{fmtCount(followerCount)} subscriber{followerCount === 1 ? "" : "s"} · {list("video").length} video{list("video").length === 1 ? "" : "s"} · {fmtCount(totalLikes)} likes</p>
             </div>
           </div>
-          {bio && <p className="mt-3 max-w-2xl whitespace-pre-line text-sm">{bio}</p>}
-          {prefs.links.length > 0 && <div className="mt-2 flex flex-wrap gap-3 text-sm">{prefs.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow ugc" className="inline-flex items-center gap-1 font-semibold text-orange-dark hover:underline"><Icon n="link" size={14} /> {l.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</a>)}</div>}
-          {c && c.badges.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{c.badges.map((b) => <span key={b} className="chip bg-orange-light"><G g="🏅" /> {b}</span>)}</div>}
-          <div className="mt-4 flex flex-wrap gap-6 text-sm">
-            <span><b className="text-lg">{fmtCount(followerCount)}</b> <span className="text-brown">follower{followerCount === 1 ? "" : "s"}</span></span>
-            {followingCount !== null && <span><b className="text-lg">{fmtCount(followingCount)}</b> <span className="text-brown">following</span></span>}
-            <span><b className="text-lg">{fmtCount(totalLikes)}</b> <span className="text-brown">likes</span></span>
-            <span><b className="text-lg">{posts.length}</b> <span className="text-brown">posts</span></span>
-            {c && c.rating > 0 && <span className="inline-flex items-center gap-1"><b className="text-lg">{c.rating}</b><Stars value={c.rating} size={11} /></span>}
+          {bio && <p className="mt-3 line-clamp-2 text-[13px] text-brown">{bio}</p>}
+          {prefs.links.length > 0 && <div className="mt-1 flex flex-wrap gap-3 text-[13px]">{prefs.links.map((l) => <a key={l} href={l} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-semibold text-[#3ea6ff]">{l.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40)}</a>)}</div>}
+          <div className="mt-4 flex gap-2">
+            {mine ? <>
+              <button type="button" className="btn-ghost flex-1" onClick={() => setEdit(true)}>Edit channel</button>
+              <Link to="/analytics" className="btn-ghost flex-1">Analytics</Link>
+              <Link to="/settings" className="btn-ghost !w-11 shrink-0 !p-0" aria-label="Settings"><Icon n="settings" size={17} /></Link>
+            </> : iBlocked ? <button type="button" className="btn-dark flex-1" onClick={() => { unblock(id); toast("Unblocked"); }}>Unblock</button> : <>
+              <span className="flex-1 [&>button]:w-full"><FollowButton id={id} /></span>
+              {theirTheyCanDM && <button type="button" className="btn-ghost" onClick={message}><Icon n="msg" size={16} /> Message</button>}
+              <div className="relative"><button type="button" className="btn-ghost !w-11 !p-0" onClick={() => setMore(!more)} aria-label="More" aria-expanded={more}><Icon n="dots" size={20} /></button>
+                {more && <div role="menu" className="menu pop-in absolute right-0 top-full z-30 mt-1 w-56 [--origin:top_right]">
+                  <button type="button" role="menuitem" className="menu-item" onClick={async () => { setMore(false); try { await navigator.clipboard.writeText(location.origin + `/u/${id}`); toast("Channel link copied"); } catch { toast("Couldn't copy", "err"); } }}><Icon n="link" size={16} /> Copy channel link</button>
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => { setMore(false); if (muted) unmute(id); else mute(id); toast(muted ? "Unmuted" : "Muted. Their posts won't appear in your feeds."); }}><Icon n="mute" size={16} /> {muted ? "Unmute" : "Mute"}</button>
+                  <button type="button" role="menuitem" className="menu-item" onClick={() => { setMore(false); if (isRestricted) unrestrict(id); else restrict(id); toast(isRestricted ? "Restriction removed" : "Restricted: they can't comment on your posts."); }}><Icon n="shield" size={16} /> {isRestricted ? "Unrestrict" : "Restrict comments"}</button>
+                  <button type="button" role="menuitem" className="menu-item text-[#ff6b5a]" onClick={() => { setMore(false); setRep(true); }}><Icon n="alert" size={16} /> Report</button>
+                  <button type="button" role="menuitem" className="menu-item text-[#ff6b5a]" onClick={async () => { setMore(false); if (await ask(`Block ${name}? They won't be able to see your content, comment or message you.`, "Block", true)) { block(id); toast("Blocked"); } }}><Icon n="ban" size={16} /> Block</button>
+                </div>}</div>
+            </>}
           </div>
-          {c && <p className="mt-2 text-[11px] text-brown">Sample Crunch creator. Follower count includes their catalogue following.</p>}
+          {c && <p className="mt-2 text-[11px] text-brown">Sample Crunch creator · subscriber count includes their existing catalogue following.</p>}
         </div>
       </div>
-
       {locked ? <div className="mt-6"><Empty emoji="🔒" title="This account is private" text={`Follow ${name} to see their Shorts, videos and posts. They'll get a request.`} action={<FollowButton id={id} />} /></div> : iBlocked ? <div className="mt-6"><Empty emoji="🚫" title={`You blocked ${name}`} text="Unblock to see their content again." /></div> : <>
         {featured.length > 0 && <section className="mt-6"><h2 className="h-display mb-3 text-xl">Featured</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{featured.map((p) => kindOf(p) === "video" ? <VideoCard key={p.id} p={p} /> : <Link key={p.id} to={linkOf(p)} className="card lift flex items-center gap-3 p-3"><Thumb p={p} className="h-20 w-20 shrink-0 rounded-[1rem]" size="text-3xl" /><span className="min-w-0"><b className="line-clamp-2 text-sm">{p.title || p.text}</b><span className="text-xs text-brown">{kindOf(p) === "short" ? "Short" : "Post"} · {fmtCount(p.likes)} likes</span></span></Link>)}</div></section>}
-        <Segmented role="tablist" options={tabs} value={tab} onChange={setTab} className="mb-5 mt-6" />
+        <div className="mb-4 mt-4"><YtTabs tabs={tabs.map((t) => ({ value: t, label: t === "Collections" ? "Playlists" : t }))} value={tab} onChange={setTab} /></div>
+        {tab === "Home" && (posts.length ? <div>{list("video")[0] && <VideoRow p={list("video")[0]} />}<ShortsShelf items={list("short").filter((p) => p.media).slice(0, 8)} />{list("video").slice(1, 4).map((p) => <VideoRow key={p.id} p={p} />)}{list("post").length > 0 && <><h2 className="mb-3 mt-2 text-[17px] font-bold">Posts</h2><div className="grid gap-4">{list("post").slice(0, 3).map((p) => <PostCard key={p.id} p={p} />)}</div></>}</div> : <Empty emoji="🎬" title="Nothing posted yet" action={mine ? <Link to="/create/short" className="btn-dark">Create something</Link> : undefined} />)}
         {tab === "Shorts" && (list("short").length ? <div className="stagger grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-4 xl:grid-cols-6">{list("short").map((p) => <div key={p.id} className="relative">{p.pinned && <span className="absolute left-2 top-2 z-10 rounded-full accent-fill px-2 py-0.5 text-[10px] font-bold">Pinned</span>}<ShortTile p={p} /></div>)}</div> : <Empty emoji="🎬" title="No Shorts yet" action={mine ? <Link to="/create/short" className="btn-primary">Create a Short</Link> : undefined} />)}
         {tab === "Videos" && (list("video").length ? <div className="stagger grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">{list("video").map((p) => <VideoCard key={p.id} p={p} />)}</div> : <Empty emoji="📺" title="No videos yet" action={mine ? <Link to="/create/video" className="btn-primary">Upload a video</Link> : undefined} />)}
         {tab === "Posts" && (list("post").length ? <div className="mx-auto grid max-w-2xl gap-5">{list("post").map((p) => <div key={p.id}>{p.pinned && <p className="mb-1 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-brown"><Icon n="star" size={12} fill /> Pinned</p>}<PostCard p={p} /></div>)}</div> : <Empty emoji="📸" title="No posts yet" action={mine ? <Link to="/create/post" className="btn-primary">Create a post</Link> : undefined} />)}

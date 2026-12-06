@@ -16,8 +16,8 @@ const SHOTS = process.env.SHOTS;
   await signUp('Ava Cook');
   const ava = await p.evaluate(() => JSON.parse(localStorage.getItem('crunch-social-v1')).state.session);
   await p.goto(BASE + '/'); await p.waitForTimeout(1200); await shot('01-social-home');
-  ok(await p.locator('text=Crunch Social').first().isVisible(), 'Social home loads with its own bar');
-  ok(await p.locator('[role=tablist] >> text=Food Communities').isVisible(), 'category tabs present');
+  ok(await p.locator('header >> a[aria-label="Crunch Social home"]').isVisible() && await p.locator('nav[aria-label=Primary] >> text=Posts').isVisible(), 'home loads with top bar and bottom tabs');
+  ok(await p.locator('.yt-chips >> text=Communities').isVisible(), 'category chips present');
   ok(await p.locator('article').count() >= 3, 'For You feed has posts');
 
   // reactions + comments on a seeded post
@@ -32,8 +32,8 @@ const SHOTS = process.env.SHOTS;
   ok(await card.locator('text=Report back!').isVisible(), 'reply posted under comment');
 
   // tabs
-  for (const t of ['Following', 'Shorts', 'Videos', 'Posts', 'Trending', 'Food Communities']) { await p.click(`[role=tablist] >> text="${t}"`); await p.waitForTimeout(500); await shot('02-tab-' + t.replace(/\s/g, '')); }
-  await p.click('[role=tablist] >> text="Food Communities"'); await p.waitForTimeout(400);
+  for (const t of ['Subscriptions', 'Videos', 'Trending', 'Communities']) { await p.click(`.yt-chips >> text="${t}"`); await p.waitForTimeout(500); await shot('02-chip-' + t); }
+  await p.click('.yt-chips >> text="Communities"'); await p.waitForTimeout(400);
   ok(await p.locator('text=Baking Club').isVisible(), 'communities listed');
   await p.locator('.card:has-text("Baking Club") button:has-text("Join")').click(); await p.waitForTimeout(300);
   ok(await p.locator('.card:has-text("Baking Club") button:has-text("Joined")').isVisible(), 'joined community');
@@ -85,7 +85,6 @@ const SHOTS = process.env.SHOTS;
   ok(await p.locator('video').first().evaluate((v) => v.playbackRate) === 1.5, 'playback speed changes');
   await p.keyboard.press('l'); await p.waitForTimeout(300);
   ok(await p.locator('video').first().evaluate((v) => v.currentTime > 9), 'keyboard skip +10s');
-  await p.locator('button[aria-label^="Theater"]').click(); await p.waitForTimeout(300); await shot('08-theater');
   await p.locator('button[aria-label^="Pause"]').click().catch(() => {});
   await p.goto(BASE + '/history'); await p.waitForTimeout(800);
   ok(await p.locator('text=Weeknight noodle masterclass').count() > 0, 'video in watch history');
@@ -107,7 +106,7 @@ const SHOTS = process.env.SHOTS;
   await shot('09-carousel');
 
   // story
-  await p.goto(BASE + '/?story=new'); await p.waitForTimeout(600);
+  await p.goto(BASE + '/posts?story=new'); await p.waitForTimeout(600);
   await p.fill('#st-cap', 'Sunday prep day'); await dialog().locator('button[aria-label="Add 🔥 sticker"]').click();
   await dialog().locator('text=Add a poll').click(); await dialog().locator('input[aria-label="Poll question"]').fill('Soup or salad?');
   await dialog().locator('button:has-text("Share to story")').click(); await p.waitForTimeout(800);
@@ -118,9 +117,9 @@ const SHOTS = process.env.SHOTS;
   await logout(); await signUp('Ben Baker');
   await p.goto(BASE + '/u/' + ava); await p.waitForTimeout(800);
   ok(await p.locator('text=This account is private').isVisible(), 'private profile locked for non-followers');
-  await p.locator('button:has-text("Follow")').first().click(); await p.waitForTimeout(300);
+  await p.locator('button:has-text("Subscribe")').first().click(); await p.waitForTimeout(300);
   ok(await p.locator('button:has-text("Requested")').first().isVisible(), 'follow request sent');
-  await p.goto(BASE + '/?story=' + ava); await p.waitForTimeout(800);
+  await p.goto(BASE + '/posts?story=' + ava); await p.waitForTimeout(800);
   ok(await p.locator('[role=dialog][aria-label$="story"]').count() === 0, "private account's story hidden from non-followers");
   await p.goto(BASE + '/search?q=%23noodles'); await p.waitForTimeout(800);
   ok(await p.locator('text=Garlic butter noodles').count() === 0, 'private account content hidden from search for non-followers');
@@ -144,7 +143,7 @@ const SHOTS = process.env.SHOTS;
   await p.goto(BASE + '/analytics'); await p.waitForTimeout(800); await shot('12-analytics');
   ok(await p.locator('text=Creator analytics').isVisible() && await p.locator('text=Profile visits').isVisible(), 'analytics dashboard');
   await p.goto(BASE + '/u/' + ava); await p.waitForTimeout(800); await shot('13-profile');
-  ok(await p.locator('button:has-text("Edit profile")').isVisible(), 'own profile has edit');
+  ok(await p.locator('button:has-text("Edit channel")').isVisible(), 'own profile has edit');
 
   // Ben now follows Ava and sees her content; then blocks her
   await p.evaluate((id) => { const s = JSON.parse(localStorage.getItem('crunch-social-v1')); s.state.followingBy[s.state.session] = s.state.following; s.state.session = id; s.state.following = s.state.followingBy[id] ?? []; localStorage.setItem('crunch-social-v1', JSON.stringify(s)); }, ben);

@@ -1024,3 +1024,80 @@ a.chip, button.chip, button.pick, a.pick { min-height: 2rem; }
 /* bigger hit area for inline links without moving the text around them */
 .hit { padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .hit-block { padding-top: 0.375rem; padding-bottom: 0.375rem; margin-top: -0.375rem; margin-bottom: -0.375rem; }
+
+/* =====================================================================
+   Crunch Social · YouTube-style dark theme (always on, html.yt)
+   Flat near-black surfaces, no glass glow, Crunch orange as the accent.
+   ===================================================================== */
+html.yt {
+  --bg: 15 15 15;            /* #0f0f0f */
+  --ivory: 15 15 15;
+  --cream: 39 39 39;         /* #272727 chips/pills */
+  --cream-dark: 63 63 63;
+  --charcoal: 241 241 241;   /* primary text */
+  --ink-hi: 255 255 255;
+  --brown: 170 170 170;      /* secondary text #aaa */
+  --brown-light: 113 113 113;
+  --white: 33 33 33;         /* raised surfaces #212121 */
+  --surface: 33 33 33;
+  --rim-a: 0.06;
+  --orange-light: 74 46 26;
+  --sage-light: 36 48 40;
+  --glass: rgb(33 33 33);
+  --glass-strong: rgb(33 33 33);
+  --lift: none; --lift-2: 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  --yt-line: 255 255 255;
+  color-scheme: dark; background: #0f0f0f;
+}
+html.yt body::before, html.yt body::after { display: none; }
+html.yt body { background: #0f0f0f; }
+html.yt .card { background: rgb(255 255 255 / 0.045); border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 14px; }
+html.yt .tile { background: #272727; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.yt .glass, html.yt .glass-thick, html.yt .menu { background: #282828; border: 0; box-shadow: 0 8px 28px rgb(0 0 0 / 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.yt .glass-bar { background: rgb(15 15 15 / 0.96); border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.yt .glass-dark { background: rgb(0 0 0 / 0.6); color: #fff; border: 0; }
+html.yt .sheet { background: #212121; border: 0; box-shadow: 0 -10px 40px rgb(0 0 0 / 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.yt .menu-item:hover, html.yt .menu-item[data-hl="true"] { background: rgb(255 255 255 / 0.1); }
+html.yt .scrim-blur { background: rgb(0 0 0 / 0.6); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* buttons: white "Subscribe"-style primary pill, grey secondary pill, orange accent for Create/Publish */
+html.yt .btn-dark { background: #f1f1f1; color: #0f0f0f; border: 0; box-shadow: none; }
+html.yt .btn-dark:hover { background: #d9d9d9; filter: none; }
+html.yt .btn-ghost { background: #272727; color: #f1f1f1; border: 0; box-shadow: none; }
+html.yt .btn-ghost:hover { background: #3f3f3f; }
+html.yt .btn-outline { background: transparent; color: #f1f1f1; border: 1px solid #3f3f3f; }
+html.yt .btn-primary { box-shadow: none; }
+html.yt .btn-primary::after, html.yt .btn-dark::after, html.yt .accent-sheen::after { display: none; }
+/* chips: YouTube's rounded rectangles; selected = white */
+html.yt .pick, html.yt .chip { background: #272727; color: #f1f1f1; border: 0; box-shadow: none; border-radius: 9px; font-weight: 600; }
+html.yt .pick:hover, html.yt a.chip:hover, html.yt button.chip:hover { background: #3f3f3f; }
+html.yt .pick[aria-pressed="true"], html.yt .pick[aria-checked="true"] { background: #f1f1f1; color: #0f0f0f; box-shadow: none; }
+html.yt .pick .tick { display: none; }
+html.yt .seg { background: #272727; border: 0; box-shadow: none; border-radius: 10px; }
+html.yt .seg-thumb, html.yt .seg-thumb:not(.dark) { background: #f1f1f1; box-shadow: none; border-radius: 8px; }
+html.yt .seg-item[data-active="true"] { color: #0f0f0f; }
+html.yt .input { background: #121212; border: 1px solid #303030; box-shadow: none; color: #f1f1f1; }
+html.yt .input:focus { background: #121212; border-color: #3ea6ff; box-shadow: 0 0 0 1px #3ea6ff; }
+html.yt .input::placeholder { color: #888; }
+html.yt .sel-fill { background: rgb(255 255 255 / 0.14); color: #fff; box-shadow: none; }
+html.yt .skeleton { background: linear-gradient(90deg, #1f1f1f 25%, #2a2a2a 50%, #1f1f1f 75%); background-size: 200% 100%; }
+html.yt .post-text-fill { background: #1f1f1f; box-shadow: none; }
+html.yt .hero-fill { background: linear-gradient(135deg, #2a1a10, #1a1a1a); }
+html.yt .h-display { letter-spacing: -0.01em; }
+html.yt ::selection { background: rgb(242 166 107 / 0.35); }
+html.yt .switch { box-shadow: none; }
+/* YouTube-like app chrome */
+.yt-top { height: 56px; background: #0f0f0f; }
+.yt-chips { background: #0f0f0f; }
+.yt-tabbar { background: #0f0f0f; border-top: 1px solid #272727; }
+.yt-tab { color: #f1f1f1; }
+.yt-divider { height: 8px; background: #0a0a0a; border-block: 1px solid #1c1c1c; }
+.yt-hide-up { transform: translate3d(0, -100%, 0); }
+.yt-top, .yt-chips { transition: transform 260ms var(--ease-out); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .yt-top, .yt-chips { transition: none; } }
+/* chips follow the top bar when it slides away */
+html[data-bar-hidden] .yt-chips { transform: translate3d(0, calc(-56px - env(safe-area-inset-top, 0px)), 0); }
+/* flatter cards and posts in the dark app */
+html.yt .card { background: transparent; border: 1px solid rgb(255 255 255 / 0.12); }
+html.yt .post-text-fill { background: none; padding: 0 0 2px; border-radius: 0; }
+html.yt .post-text-fill > span:first-child { font-size: 1.5rem; }
+html.yt .pick { padding-left: 0.7rem; padding-right: 0.7rem; }

@@ -77,14 +77,14 @@ export default function CommunityPage() {
   const members = useMembers(c); const join = useStore((s) => s.joinCommunity); const leave = useStore((s) => s.leaveCommunity); const accounts = useStore((s) => s.accounts);
   const visible = useVisiblePosts(); const [tab, setTab] = useState<(typeof CTABS)[number]["value"]>("feed"); const [q, setQ] = useState("");
   const posts = useMemo(() => chronological(visible.filter((p) => p.communityId === id)), [visible, id]);
-  if (!c) return <Empty emoji="🔍" title="Community not found" action={<Link to="/?tab=communities" className="btn-primary">All communities</Link>} />;
+  if (!c) return <Empty emoji="🔍" title="Community not found" action={<Link to="/?chip=communities" className="btn-primary">All communities</Link>} />;
   const isMember = members.includes(me.id); const isMod = c.moderators.includes(me.id) || c.ownerId === me.id;
   const filtered = (tab === "discuss" ? posts.filter((p) => p.postType === "question" || p.postType === "text" || p.postType === "tip" || (!p.media && !p.images?.length && !p.poll)) : tab === "media" ? posts.filter((p) => p.media || p.images?.length) : tab === "polls" ? posts.filter((p) => p.poll) : posts)
     .filter((p) => !q || (p.title + " " + p.text + " " + p.ingredients.join(" ")).toLowerCase().includes(q.toLowerCase()));
   const person = (uid: string) => { const cr = CREATORS.find((x) => x.id === uid); const a = accounts.find((x) => x.id === uid); return { name: cr?.name ?? a?.name ?? "Cook", emoji: cr?.emoji ?? a?.emoji ?? "🍳", hue: cr?.hue ?? 30, handle: cr?.handle ?? a?.handle ?? "" }; };
   return (
     <div>
-      <Link to="/?tab=communities" className="btn-ghost mb-3 !px-3 !py-1.5 !text-sm"><Icon n="back" size={16} /> Communities</Link>
+      <Link to="/?chip=communities" className="btn-ghost mb-3 !px-3 !py-1.5 !text-sm"><Icon n="back" size={16} /> Communities</Link>
       <div className="card mb-5 overflow-hidden">
         <div className="community-banner relative h-28 md:h-36" style={{ "--h": c.hue } as React.CSSProperties} />
         <div className="relative -mt-10 flex flex-wrap items-end gap-4 px-5 pb-5">

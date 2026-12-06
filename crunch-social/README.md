@@ -12,7 +12,11 @@ npm run test:unit  # ranking, visibility, spam and parsing rules
 npm run test:e2e   # browser tests (needs `npm run dev` running)
 ```
 
-Stack: React 18 · TypeScript (strict) · Vite · Tailwind · React Router 7 · Zustand, with the same look as Crunch.
+Design: a phone app laid out like a video app, always in dark mode: top bar that slides away on scroll, category chips,
+full-width video rows, Shorts shelves, bottom tabs **Home · Shorts · Create · Posts · You**, channel pages with Subscribe,
+and a watch page with the player pinned at the top. On larger screens it stays a phone-width column.
+
+Stack: React 18 · TypeScript (strict) · Vite · Tailwind · React Router 7 · Zustand.
 
 ## How it relates to Crunch
 

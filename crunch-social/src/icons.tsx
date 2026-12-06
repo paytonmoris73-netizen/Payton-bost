@@ -50,6 +50,8 @@ export const P: Record<string, string> = {
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
   back: "M15 5l-7 7 7 7",
+  thumb: "M7 10v10H4V10zM7 10l4.2-6.5c1.4 0 2.4 1.1 2.1 2.6L12.6 9.6H19a2 2 0 0 1 2 2.4l-1.3 6.1A2.4 2.4 0 0 1 17.4 20H7",
+  dots: "M12 5.5v.01M12 12v.01M12 18.5v.01",
   pause: "M7 4h3v16H7zM14 4h3v16h-3z",
   pip: "M3 5h18v14H3zM12 12h7v5h-7z",
   theater: "M2 7h20v10H2z",

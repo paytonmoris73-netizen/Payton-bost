@@ -33,7 +33,7 @@ export function StoriesRow({ onNew, openUser }: { onNew: () => void; openUser: (
   const me = useMe()!; const groups = useStoryGroups(); const mine = groups.find((g) => g.userId === me.id);
   const others = groups.filter((g) => g.userId !== me.id);
   return (
-    <div className="no-scrollbar -mx-4 mb-5 flex gap-3.5 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0" role="list" aria-label="Stories">
+    <div className="no-scrollbar -mx-3 mb-4 flex gap-3.5 overflow-x-auto px-3 pb-1" role="list" aria-label="Stories">
       <div role="listitem" className="flex w-[4.6rem] shrink-0 flex-col items-center gap-1.5">
         <span className="relative">
           <button type="button" onClick={() => (mine ? openUser(me.id) : onNew())} className={`press rounded-full p-[3px] ${mine ? "story-ring" : "story-ring-off"}`} aria-label={mine ? "View your story" : "Add to your story"}><span className="block rounded-full bg-ivory p-[2px]"><Avatar emoji={me.emoji} size={58} /></span></button>

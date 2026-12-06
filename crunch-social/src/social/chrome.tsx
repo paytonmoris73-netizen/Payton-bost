@@ -57,7 +57,7 @@ export function CreateMenu({ open, onClose, onStory }: { open: boolean; onClose:
         ))}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <button type="button" onClick={() => { onClose(); if (onStory) onStory(); else nav("/?story=new"); }} className="tile press flex flex-col items-center gap-1 rounded-[1.1rem] p-3 text-xs font-semibold"><Icon n="camera" /> Story</button>
+        <button type="button" onClick={() => { onClose(); if (onStory) onStory(); else nav("/posts?story=new"); }} className="tile press flex flex-col items-center gap-1 rounded-[1.1rem] p-3 text-xs font-semibold"><Icon n="camera" /> Story</button>
         <Link to="/create/drafts" onClick={onClose} className="tile press flex flex-col items-center gap-1 rounded-[1.1rem] p-3 text-xs font-semibold"><Icon n="note" /> Drafts{drafts ? ` (${drafts})` : ""}</Link>
         <CrunchLink to="/creator/new" onClick={onClose} className="tile press flex flex-col items-center gap-1 rounded-[1.1rem] p-3 text-xs font-semibold"><G g="📝" size={20} /> Recipe</CrunchLink>
         <CrunchLink to="/combiner" onClick={onClose} className="tile press flex flex-col items-center gap-1 rounded-[1.1rem] p-3 text-xs font-semibold"><Icon n="combine" /> Combine</CrunchLink>

@@ -26,7 +26,7 @@ export interface SocialState {
   followingBy: Record<string, string[]>; followRequests: FollowRequest[]; followEvents: { from: string; to: string; at: string; on: boolean }[];
   blocks: Record<string, string[]>; mutes: Record<string, string[]>; restricted: Record<string, string[]>;
   notInterested: { posts: string[]; users: string[]; tags: string[] }; interests: Record<string, number>; seen: Record<string, number>;
-  drafts: Draft[]; profileVisits: Record<string, number>; feedMode: "foryou" | "latest";
+  drafts: Draft[]; profileVisits: Record<string, number>; feedMode: "foryou" | "latest"; dislikes: string[]; toggleDislike: (id: string) => void;
 
   react: (postId: string, r: Reaction | null) => void;
   addComment: (postId: string, text: string, parentId?: string) => string | null;
@@ -57,7 +57,7 @@ export const SOCIAL_DEFAULTS = {
   reactions: {}, likedComments: [], pollVotes: {}, collections: [{ id: "col-fav", name: "Favourites", isPublic: false, items: [] }], watch: {},
   stories: [], communities: [], communityMembers: {}, followingBy: {}, followRequests: [], followEvents: [],
   blocks: {}, mutes: {}, restricted: {}, notInterested: { posts: [], users: [], tags: [] }, interests: {}, seen: {},
-  drafts: [], profileVisits: {}, feedMode: "foryou" as const, storyVotes: {},
+  drafts: [], profileVisits: {}, feedMode: "foryou" as const, storyVotes: {}, dislikes: [],
 } satisfies Partial<SocialState>;
 
 const NOTIFY_KEY: Record<Notif["type"], string> = { follow: "follows", like: "likes", comment: "comments", reply: "comments", mention: "mentions", share: "likes", request: "follows", purchase: "purchases", post: "creators", community: "communities", recipe: "likes", story: "likes", review: "reviews", challenge: "challenges", update: "updates" };
@@ -91,6 +91,7 @@ export function createSocial(set: Set, get: Get) {
     const a = me(); const p = post(postId); if (!a || !p) return;
     const prev = get().reactions[postId] ?? (get().likedPosts.includes(postId) ? "like" : undefined);
     if (prev === r) return;
+    if (r) set((s) => ({ dislikes: s.dislikes.filter((x) => x !== postId) }));
     const counts = { ...(p.reactions ?? {}) };
     if (prev) counts[prev] = Math.max(0, (counts[prev] ?? 0) - 1);
     if (r) counts[r] = (counts[r] ?? 0) + 1;
@@ -200,7 +201,8 @@ export function createSocial(set: Set, get: Get) {
   return {
     ...SOCIAL_DEFAULTS,
     react,
-    toggleLike: (id: string) => react(id, get().likedPosts.includes(id) ? null : "like"),
+    toggleLike: (id: string) => { if (!get().likedPosts.includes(id)) set((s) => ({ dislikes: s.dislikes.filter((x) => x !== id) })); react(id, get().likedPosts.includes(id) ? null : "like"); },
+    toggleDislike(id: string) { const on = get().dislikes.includes(id); set((s) => ({ dislikes: on ? s.dislikes.filter((x) => x !== id) : [...s.dislikes, id] })); if (!on) { if (get().likedPosts.includes(id)) react(id, null); signal(id, "skip", 2); } },
     toggleSavePost: (id: string) => {
       const on = get().savedPosts.includes(id); const p = post(id);
       set((s) => ({ savedPosts: on ? s.savedPosts.filter((x) => x !== id) : [id, ...s.savedPosts], posts: s.posts.map((x) => (x.id === id ? { ...x, saves: Math.max(0, x.saves + (on ? -1 : 1)) } : x)) }));
@@ -269,14 +271,14 @@ export function createSocial(set: Set, get: Get) {
       const dropped = get().stories.filter((x) => !keep(x));
       dropped.forEach((x) => x.media && deleteMedia(x.media.id));
       set((S) => ({ stories: [st, ...S.stories.filter(keep)].slice(0, 300) }));
-      s.mentions.forEach((m) => notifyUser(m.id, { type: "mention", text: `${a.name} mentioned you in their story`, link: `/?story=${a.id}` }));
+      s.mentions.forEach((m) => notifyUser(m.id, { type: "mention", text: `${a.name} mentioned you in their story`, link: `/posts?story=${a.id}` }));
       return null;
     },
     viewStory(id) { const a = me(); if (!a) return; set((s) => ({ stories: s.stories.map((x) => (x.id === id && x.userId !== a.id && !x.views.includes(a.id) ? { ...x, views: [...x.views, a.id] } : x)) })); },
     reactStory(id, emoji) {
       const a = me(); const st = get().stories.find((x) => x.id === id); if (!a || !st) return;
       set((s) => ({ stories: s.stories.map((x) => (x.id === id ? { ...x, reactions: [...x.reactions.filter((r) => r.userId !== a.id), { userId: a.id, emoji }] } : x)) }));
-      notifyUser(st.userId, { type: "story", text: `${a.name} reacted ${emoji} to your story`, link: `/?story=${st.userId}` });
+      notifyUser(st.userId, { type: "story", text: `${a.name} reacted ${emoji} to your story`, link: `/posts?story=${st.userId}` });
     },
     replyStory(id, text) {
       const st = get().stories.find((x) => x.id === id); if (!st) return "Story not found.";

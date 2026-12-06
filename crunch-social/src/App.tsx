@@ -6,10 +6,12 @@ const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
 import { Layout } from "./Layout";
 import { useMe, useStore } from "./store";
 import { Toaster, CardSkeletons, AskHost, reloadAt } from "./ui";
-import { ThemeDecor } from "./theme";
 
 const Auth = lazy(() => import("./pages/Auth"));
-const SocialHome = lazy(() => import("./social/pages/SocialHome"));
+const Home = lazy(() => import("./social/pages/Home"));
+const Posts = lazy(() => import("./social/pages/Posts"));
+const You = lazy(() => import("./social/pages/You"));
+const Saved = lazy(() => import("./social/pages/You").then((m) => ({ default: m.Saved })));
 const Shorts = lazy(() => import("./pages/Bites"));
 const Watch = lazy(() => import("./social/pages/Videos"));
 const History = lazy(() => import("./social/pages/Videos").then((m) => ({ default: m.History })));
@@ -29,7 +31,7 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 
 /** Warm every page's code in the background after start-up, so tapping around is instant (no loading flash). */
 const PRELOAD = [
-  () => import("./pages/Auth"), () => import("./social/pages/SocialHome"), () => import("./pages/Bites"), () => import("./social/pages/Videos"),
+  () => import("./pages/Auth"), () => import("./social/pages/Home"), () => import("./social/pages/Posts"), () => import("./social/pages/You"), () => import("./pages/Bites"), () => import("./social/pages/Videos"),
   () => import("./social/pages/Communities"), () => import("./social/pages/Create"), () => import("./social/pages/Search"), () => import("./social/pages/Profile"),
   () => import("./social/pages/Misc"), () => import("./pages/Messages"), () => import("./pages/Safety"), () => import("./pages/Terms"), () => import("./pages/Privacy"),
 ];
@@ -69,8 +71,12 @@ export function App() {
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route element={<Gate><Layout /></Gate>}>
-              <Route index element={<SocialHome />} />
-              {["following", "videos", "posts", "trending", "communities"].map((t) => <Route key={t} path={t} element={<Navigate to={`/?tab=${t}`} replace />} />)}
+              <Route index element={<Home />} />
+              <Route path="posts" element={<Posts />} />
+              <Route path="you" element={<You />} />
+              <Route path="saved" element={<Saved />} />
+              {["videos", "trending", "communities"].map((t) => <Route key={t} path={t} element={<Navigate to={`/?chip=${t}`} replace />} />)}
+              <Route path="subscriptions" element={<Navigate to="/?chip=subs" replace />} />
               <Route path="shorts" element={<Shorts />} />
               <Route path="watch/:id" element={<Watch />} />
               <Route path="history" element={<History />} />
@@ -93,7 +99,6 @@ export function App() {
         </Suspense>
         <Toaster />
         <AskHost />
-        <ThemeDecor />
       </Router>
     </Boundary>
   );

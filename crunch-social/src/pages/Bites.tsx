@@ -9,7 +9,7 @@ import { useCatalogue, useMe, useStore } from "../store";
 import { Avatar, Bump, Empty, Modal, toast, useDone } from "../ui";
 import type { Post, Recipe } from "../types";
 import { fmtCount, inShorts, rankFeed, SHORT_CATS, visibleComments } from "../social/core";
-import { CommentsPanel, FollowButton, MoreMenu, ReactionButton, RecipePanel, RichText, SaveSheet, ShareSheet, shareOf, useAuthor, useVisiblePosts, Verified } from "../social/kit";
+import { CommentsPanel, DislikeButton, FollowButton, MoreMenu, ReactionButton, RecipePanel, RichText, SaveSheet, ShareSheet, shareOf, useAuthor, useVisiblePosts, Verified } from "../social/kit";
 import { ingIdOf } from "../social/slice";
 import { crunchUrl } from "../social/crunch";
 
@@ -61,6 +61,7 @@ function Rail({ p, onComments, onShare, onGrab, grabbed, onRemix, saved, onSave,
   return (
     <div className={`bite-rail flex flex-col items-center gap-3.5 ${className}`}>
       <ReactionButton p={p} vertical />
+      <DislikeButton id={p.id} vertical />
       <B icon="msg" label={fmtCount(visibleComments(p).length)} onClick={onComments} title="Comments" />
       <B icon="bookmark" label={p.saves ? fmtCount(p.saves) : "Save"} on={saved} fill onClick={onSave} title={saved ? "Saved. Change collections" : "Save"} />
       {p.ingredients.length > 0 && <B icon="basket" label={grabbed ? "Added" : "Grab"} on={grabbed} onClick={onGrab} title="Add its ingredients to my shopping list" />}

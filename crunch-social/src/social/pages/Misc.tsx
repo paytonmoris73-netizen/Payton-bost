@@ -9,7 +9,6 @@ import { Avatar, Empty, Modal, PageHeader, ask, toast } from "../../ui";
 import { kindOf, timeAgo } from "../core";
 import { CommentsPanel, FeedItem, PostCard, SwitchRow, useVisiblePosts } from "../kit";
 import { isMinor, notifCat, notifKey, prefsOf } from "../slice";
-import { useAppearance, type Mode } from "../../theme";
 import { CRUNCH_URL } from "../crunch";
 
 /* ---------- notifications ---------- */
@@ -115,10 +114,10 @@ export function SocialSettings() {
   );
 }
 
-/** Name, appearance and sign-out (Crunch Social is a separate app from Crunch, with its own account on this device). */
+/** Name and sign-out (Crunch Social is a separate app from Crunch, with its own account on this device). */
 function Account() {
   const me = useMe()!; const update = useStore((s) => s.updateAccount); const logOut = useStore((s) => s.logOut); const nav = useNavigate();
-  const mode = useAppearance((s) => s.mode); const setMode = useAppearance((s) => s.setMode); const [name, setName] = useState(me.name);
+  const [name, setName] = useState(me.name);
   return (
     <section className="card p-5"><h2 className="h-display mb-3 text-xl">Account</h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -126,7 +125,6 @@ function Account() {
         <button type="button" className="btn-dark" disabled={name.trim().length < 2 || name.trim() === me.name} onClick={() => { update({ name: name.trim() }); toast("Name updated"); }}>Save name</button>
       </div>
       <p className="mt-2 text-xs text-brown">{me.handle} · {me.email}</p>
-      <div className="mt-4"><span className="label">Appearance</span><Segmented label="Appearance" options={[{ value: "auto", label: "Match device" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} value={mode} onChange={(m) => setMode(m as Mode)} /></div>
       <div className="mt-4 flex flex-wrap gap-2"><a href={CRUNCH_URL} target="_blank" rel="noopener" className="btn-ghost">Open the Crunch app ↗</a><button type="button" className="btn-outline" onClick={() => { logOut(); nav("/auth"); }}>Log out</button></div>
     </section>
   );

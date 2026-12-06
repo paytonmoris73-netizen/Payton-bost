@@ -13,7 +13,7 @@ import { ageOf, useCatalogue, useMe, useStore } from "../store";
 import type { Comment, Post, Reaction, Recipe, SavedCollection } from "../types";
 import { Avatar, Bump, Cover, Modal, toast, UserFace, ask } from "../ui";
 import { Segmented, Switch } from "../glass";
-import { canSee, fmtCount, fmtDuration, kindOf, postTime, timeAgo, tokenize, visibleComments, type Viewer } from "./core";
+import { ago, canSee, fmtCount, fmtDuration, kindOf, postTime, timeAgo, tokenize, visibleComments, type Viewer } from "./core";
 import { COMMUNITIES } from "./seed";
 import { ingIdOf, prefsOf } from "./slice";
 
@@ -104,7 +104,7 @@ export function FollowButton({ id, small, dark }: { id: string; small?: boolean;
   if (id === me.id) return null;
   const cls = small ? "!px-3 !py-1.5 !text-xs" : "";
   const onClick = (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); if (requested) { cancel(id); toast("Follow request cancelled"); } else toggle(id); };
-  return <button type="button" onClick={onClick} aria-pressed={following} className={`${following || requested ? (dark ? "press rounded-full bg-[#fff]/20 px-3 py-1.5 text-xs font-bold text-[#fff]" : "btn-ghost") : dark ? "press rounded-full bg-[#fff] px-3 py-1.5 text-xs font-bold text-[#25231F]" : "btn-dark"} ${cls}`}><Bump on={following || requested}>{following ? "Following" : requested ? "Requested" : "Follow"}</Bump></button>;
+  return <button type="button" onClick={onClick} aria-pressed={following} className={`${following || requested ? (dark ? "press rounded-full bg-[#fff]/20 px-3 py-1.5 text-xs font-bold text-[#fff]" : "btn-ghost") : dark ? "press rounded-full bg-[#fff] px-3 py-1.5 text-xs font-bold text-[#25231F]" : "btn-dark"} ${cls}`}><Bump on={following || requested}>{following ? "Subscribed" : requested ? "Requested" : "Subscribe"}</Bump></button>;
 }
 
 /* ---------- reactions ---------- */
@@ -127,8 +127,8 @@ export function ReactionButton({ p, vertical, dark }: { p: Post; vertical?: bool
     <div ref={box} className={`relative ${vertical ? "" : "inline-flex items-center"}`}>
       <button type="button" onPointerDown={down} onPointerUp={up} onPointerLeave={up} onContextMenu={(e) => e.preventDefault()} onClick={click} aria-pressed={!!mine} aria-label={`${r ? r.label + "d" : "Like"}, ${p.likes}`}
         className={vertical ? "press flex select-none flex-col items-center gap-1 text-[11px] font-semibold" : "pick select-none"}>
-        {vertical ? <span className={`bite-btn grid h-12 w-12 place-items-center rounded-full ${mine ? "on" : ""}`}><Bump on={mine}>{r && r.id !== "like" ? <span className="text-2xl leading-none">{r.emoji}</span> : <Icon n="heart" size={22} fill={!!mine} />}</Bump></span>
-          : <span className="inline-flex items-center gap-1.5"><Bump on={mine} className={mine ? "text-orange-dark" : ""}>{r && r.id !== "like" ? <span className="text-base leading-none">{r.emoji}</span> : <Icon n="heart" size={16} fill={!!mine} />}</Bump>{fmtCount(p.likes)}</span>}
+        {vertical ? <span className={`bite-btn grid h-12 w-12 place-items-center rounded-full ${mine ? "on" : ""}`}><Bump on={mine}>{r && r.id !== "like" ? <span className="text-2xl leading-none">{r.emoji}</span> : <Icon n="thumb" size={24} fill={!!mine} />}</Bump></span>
+          : <span className="inline-flex items-center gap-1.5"><Bump on={mine} className={mine ? "text-orange-dark" : ""}>{r && r.id !== "like" ? <span className="text-base leading-none">{r.emoji}</span> : <Icon n="thumb" size={17} fill={!!mine} />}</Bump>{fmtCount(p.likes)}</span>}
         {!vertical && top.length > 1 && <span className="-ml-0.5 text-xs" aria-hidden>{top.join("")}</span>}
         {vertical && fmtCount(p.likes)}
       </button>
@@ -443,12 +443,13 @@ export function ActionRow({ p, onComments, extra }: { p: Post; onComments: () =>
   const saved = useStore((s) => s.savedPosts.includes(p.id)); const [share, setShare] = useState(false); const [save, setSave] = useState(false);
   const comments = visibleComments(p).length;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <ReactionButton p={p} />
+      <DislikeButton id={p.id} />
       <button type="button" className="pick" onClick={onComments} aria-label={`Comments, ${comments}`}><span className="inline-flex items-center gap-1.5"><Icon n="msg" size={16} />{fmtCount(comments)}</span></button>
-      <button type="button" className="pick" onClick={() => setShare(true)} aria-label="Share"><span className="inline-flex items-center gap-1.5"><Icon n="share" size={16} />{p.shares ? fmtCount(p.shares) : "Share"}</span></button>
+      <button type="button" className="pick" onClick={() => setShare(true)} aria-label="Share"><span className="inline-flex items-center gap-1.5"><Icon n="share" size={16} />{p.shares ? fmtCount(p.shares) : <span className="hidden sm:inline">Share</span>}</span></button>
       {extra}
-      <button type="button" className="pick ml-auto" onClick={() => setSave(true)} aria-pressed={saved} aria-label={saved ? "Saved. Change collections" : "Save"}><span className="inline-flex items-center gap-1.5"><Bump on={saved} className={saved ? "text-orange-dark" : ""}><Icon n="bookmark" size={16} fill={saved} /></Bump>{p.saves ? fmtCount(p.saves) : ""}</span></button>
+      <button type="button" className="pick" onClick={() => setSave(true)} aria-pressed={saved} aria-label={saved ? "Saved. Change collections" : "Save"}><span className="inline-flex items-center gap-1.5"><Bump on={saved} className={saved ? "text-orange-dark" : ""}><Icon n="bookmark" size={16} fill={saved} /></Bump>{p.saves ? fmtCount(p.saves) : ""}</span></button>
       <ShareSheet open={share} onClose={() => setShare(false)} item={shareOf(p)} postId={p.id} />
       <SaveSheet open={save} onClose={() => setSave(false)} item={{ kind: "post", id: p.id, title: p.title || p.text }} />
     </div>
@@ -552,4 +553,47 @@ function ShortFeedCard({ p }: { p: Post }) {
 /** A labelled toggle row (the shared Switch is just the control). */
 export function SwitchRow({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
   return <div className="flex items-center justify-between gap-4 py-3"><span className="text-sm"><span className="font-medium">{label}</span>{hint && <span className="block text-xs text-brown">{hint}</span>}</span><Switch label={label} on={on} onChange={onChange} /></div>;
+}
+
+/** Private thumbs-down: never shown to the creator, it just tunes what you're recommended. */
+export function DislikeButton({ id, vertical }: { id: string; vertical?: boolean }) {
+  const on = useStore((s) => s.dislikes.includes(id)); const toggle = useStore((s) => s.toggleDislike);
+  if (vertical) return <button type="button" onClick={() => toggle(id)} aria-pressed={on} aria-label={on ? "Remove dislike" : "Dislike"} className="press flex flex-col items-center gap-1 text-[11px] font-semibold"><span className={`bite-btn grid h-12 w-12 place-items-center rounded-full ${on ? "on" : ""}`}><Icon n="thumb" size={24} fill={on} className="rotate-180" /></span>Dislike</button>;
+  return <button type="button" onClick={() => toggle(id)} aria-pressed={on} aria-label={on ? "Remove dislike" : "Dislike"} className="pick"><Bump on={on}><Icon n="thumb" size={17} fill={on} className="rotate-180" /></Bump></button>;
+}
+
+/** Full-width video row: edge-to-edge thumbnail, then avatar · title · channel · views · age, and a ··· menu. */
+export function VideoRow({ p, compact }: { p: Post; compact?: boolean }) {
+  const a = useAuthor(p.userId, { name: p.userName, emoji: p.userEmoji }); const w = useStore((s) => s.watch[p.id]);
+  const pct = w && w.dur ? Math.min(100, (w.pos / w.dur) * 100) : 0;
+  const markSeen = useStore((s) => s.markSeen); const seen = useInView<HTMLDivElement>(() => markSeen([p.id]));
+  return (
+    <div ref={seen.ref} className={compact ? "" : "-mx-3"}>
+      <Link to={linkOf(p)} className="group relative block aspect-video overflow-hidden bg-[#1f1f1f]" aria-label={p.title || p.text}>
+        <Thumb p={p} className="h-full w-full transition-transform duration-500 group-active:scale-[0.99]" />
+        {p.duration ? <span className="absolute bottom-2 right-2 rounded bg-[#000]/80 px-1 py-px text-[12px] font-semibold text-[#fff]">{fmtDuration(p.duration)}</span> : null}
+        {pct > 1 && <span className="absolute inset-x-0 bottom-0 h-[3px] bg-[#ffffff4d]"><span className="block h-full bg-orange" style={{ width: `${pct}%` }} /></span>}
+      </Link>
+      <div className="flex gap-3 px-3 pb-5 pt-3">
+        <Link to={`/u/${p.userId}`} className="shrink-0"><Avatar emoji={a.emoji} hue={a.hue} size={36} /></Link>
+        <Link to={linkOf(p)} className="min-w-0 flex-1">
+          <b className="line-clamp-2 text-[15px] font-medium leading-snug">{p.title || p.text}</b>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-brown"><span className="inline-flex items-center gap-1">{a.name}{a.verified && <Verified size={11} />}</span>· {fmtCount(p.views ?? 0)} view{(p.views ?? 0) === 1 ? "" : "s"} · {ago(postTime(p))}</span>
+        </Link>
+        <MoreMenu p={p} />
+      </div>
+    </div>
+  );
+}
+
+/** Text tabs with a sliding underline (channel pages, notifications). */
+export function YtTabs<T extends string>({ tabs, value, onChange }: { tabs: readonly { value: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
+  const row = useRef<HTMLDivElement>(null); const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  useEffect(() => { const el = row.current?.querySelector<HTMLElement>('[aria-selected="true"]'); if (el) { setBar({ x: el.offsetLeft, w: el.offsetWidth }); el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); } }, [value]);
+  return (
+    <div ref={row} role="tablist" className="no-scrollbar relative -mx-3 flex overflow-x-auto border-b border-[#ffffff1f] px-3">
+      {tabs.map((t) => <button key={t.value} type="button" role="tab" aria-selected={t.value === value} onClick={() => onChange(t.value)} className={`shrink-0 px-3.5 py-3 text-[14px] font-semibold transition-colors ${t.value === value ? "text-[#f1f1f1]" : "text-[#aaa]"}`}>{t.label}</button>)}
+      {bar && <span aria-hidden className="absolute bottom-0 h-[2px] rounded-full bg-[#f1f1f1] transition-all duration-300 [transition-timing-function:var(--ease-spring)]" style={{ left: bar.x, width: bar.w }} />}
+    </div>
+  );
 }

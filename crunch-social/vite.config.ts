@@ -23,8 +23,8 @@ export default defineConfig({
           display: "standalone",
           display_override: ["window-controls-overlay", "standalone"],
           orientation: "any",
-          background_color: "#FBF5EA",
-          theme_color: "#FBF5EA",
+          background_color: "#0f0f0f",
+          theme_color: "#0f0f0f",
           categories: ["food", "social", "lifestyle"],
           icons: [
             { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
