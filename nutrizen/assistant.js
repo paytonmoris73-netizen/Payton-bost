@@ -20,7 +20,7 @@ function replyFor(text,ctx){
   if(!t)return{text:'Ask me about meals, ingredients or nutrition.'};
   // 1. safety first
   if(has(t,/\b(starv|purge|vomit|laxative|diet pill|pro-?ana|eat nothing|stop eating|not eat(ing)? (at all|today)|eat as little|burn off|earn (my|this|the|that|a)\s+(food|meal|breakfast|lunch|dinner|snack|treat|dessert))/)||
-     has(t,/\b(skip|skipping|miss|missing)\b.*\b(meals?|breakfast|lunch|dinner)\b/)||
+     has(t,/\b(skip|skipping|missing)\s+(a\s+|my\s+|the\s+|every\s+|some\s+|all\s+)?(meals?|breakfast|lunch|dinner)\b/)||
      has(t,/\b(under|below|less than)\s*(1[0-1]\d\d|[3-9]\d\d)\s*(cal|kcal)/)||
      rapidLoss(t)||
      has(t,/\b(fast|fasting|cleanse|detox)\b.*\b(\d+|few|several)\s*days?\b/))
@@ -39,7 +39,7 @@ function replyFor(text,ctx){
   if(has(t,/\b(how am i|how('s| is) my day|today so far|what('s| is) left|remaining|my (progress|totals?|macros|summary))\b/)){
     const s=ctx.summary;return{fixed:1,text:`So far today: ${s.cal} of ${s.goalCal} cal, ${s.p}g protein (goal ${s.goalP}g), ${s.c}g carbs, ${s.f}g fat, and ${(s.water/1000).toFixed(2).replace(/\.?0+$/,'')} of ${s.waterGoal/1000} L water. ${s.left>0?`That leaves roughly ${s.left} cal — a ${s.nextSlot.toLowerCase()} would fit nicely.`:'You\'re at or past your goal, and that\'s fine — eat to appetite.'} These are guides, not rules.`,ids:s.left>0?pick(R,r=>r.slot===s.nextSlot&&r.cal<=s.left+150,2).map(r=>r.id):[]}}
   // 3. substitutions
-  if(has(t,/substitut|instead of|replace|swap|alternative|out of\b|don'?t have|vegan version|make (this|it) vegetarian/)){
+  if(has(t,/substitut|instead of|replace|swap|alternative|out of (?!ideas|time|energy|options)|don'?t have|vegan version|make (this|it) vegetarian/)){
     const k=Object.keys(SUBS).find(k=>new RegExp('\\b'+k+'s?\\b').test(t));
     if(k)return{text:`Instead of ${k}: ${SUBS[k]}. Swaps can change texture and flavour a little, and check labels if you avoid certain ingredients.`};
     return{text:'Which ingredient do you want to swap? I know butter, milk, eggs, sugar, flour, yogurt, cream, rice, pasta, chicken, beef, salmon, honey, breadcrumbs, soy sauce, spinach, quinoa and avocado.'}}

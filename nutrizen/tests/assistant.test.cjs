@@ -21,4 +21,5 @@ t('water',()=>assert.strictEqual(r('I drank a glass of water').act.type,'water')
 t('summary',()=>{const x=r('how am I doing today?').text;assert(/770 of 1600/.test(x)&&/dinner/.test(x))});
 t('fallbacks',()=>{assert(/not sure/.test(r('qwerty zzz').text));assert(/Hi!/.test(r('hello').text));assert(r('').text)});
 t('html is not interpreted by the engine',()=>assert(typeof r('<img src=x onerror=alert(1)>').text==='string'));
+t('no false-positive refusals',()=>{for(const q of["I miss my mom's dinner","I skipped breakfast, what should I eat now?","dinner ideas, I'm out of ideas"])assert(!SAFE.test(r(q).text),q);assert(!/Which ingredient/.test(r("I'm out of ideas for dinner").text))});
 console.log(n,'passed');
