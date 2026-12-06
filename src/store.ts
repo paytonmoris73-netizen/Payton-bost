@@ -1,14 +1,10 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { ALL_RECIPES, CREATORS, INGREDIENTS, REVIEWS, SEED_POSTS } from "./data";
-import type { CookStatus, AIConfig, Account, Appeal, Combo, Creator, Folder, Hold, Ingredient, Notif, Post, Purchase, Recipe, Removal, Report, ReportCategory, ReporterStats, RefundReason, Review, ShoppingItem, ShoppingList, Strike, Thread } from "./types";
+import type { CookStatus, AIConfig, Account, Appeal, Combo, Creator, Folder, Hold, Ingredient, Msg, Notif, Post, Purchase, Recipe, Removal, Report, ReportCategory, ReporterStats, RefundReason, Review, ShoppingItem, ShoppingList, Strike, Thread } from "./types";
 import { createRefunds } from "./refundStore";
 import { blockReason, createSafety, type PostOutcome, type PublishOutcome } from "./safetyStore";
 import type { Penalty } from "./safety";
-import { createSocial, DEFAULT_SOCIAL, type SocialState } from "./social/slice";
-import { SOCIAL_SEED } from "./social/seed";
-
-const SEEDS: Post[] = [...SEED_POSTS, ...SOCIAL_SEED];
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 export const MIN_AGE_SOCIAL = 13;
@@ -26,7 +22,7 @@ async function hashPw(pw: string, salt: string) {
 
 const defaultNotify = { follows: true, likes: true, comments: true, purchases: true, creators: true, reviews: true, challenges: true, updates: true };
 
-export interface State extends SocialState {
+export interface State {
   accounts: Account[]; creds: Cred[]; session: string | null;
   customRecipes: Recipe[]; saved: string[]; favorites: string[]; recent: string[]; cooked: { id: string; at: string }[]; folders: Folder[];
   combos: Combo[]; customIngredients: Ingredient[]; frequent: string[];
@@ -54,7 +50,9 @@ export interface State extends SocialState {
   createList: (name: string) => string; deleteList: (id: string) => void; addToList: (listId: string, items: { name: string; qty?: string; category?: string }[]) => void;
   toggleItem: (listId: string, itemId: string) => void; removeItem: (listId: string, itemId: string) => void; setItemQty: (listId: string, itemId: string, qty: string) => void; clearChecked: (listId: string) => void;
   addPost: (p: Omit<Post, "id" | "userId" | "userName" | "userEmoji" | "likes" | "comments" | "saves" | "reposts" | "createdAt">) => PostOutcome;
-  toggleLike: (id: string) => void; toggleSavePost: (id: string) => void; repost: (id: string) => void; vote: (id: string) => void; joinChallenge: (id: string) => void;
+  toggleLike: (id: string) => void; toggleSavePost: (id: string) => void; repost: (id: string) => void; addComment: (id: string, text: string) => void; vote: (id: string) => void; joinChallenge: (id: string) => void;
+  toggleFollow: (id: string) => void;
+  openThread: (c: Creator) => string; send: (threadId: string, text: string) => void; readThread: (id: string) => void;
   readAll: () => void; readNotif: (id: string) => void;
   addCart: (id: string) => void; removeCart: (id: string) => void; checkout: () => { ok: boolean; error?: string };
   requestRefund: (orderId: string, reason: RefundReason, ids: string[], details: string) => string | null; decideRefund: (orderId: string, approve: boolean, note: string) => void;
@@ -81,17 +79,11 @@ export const useStore = create<State>()(
       const me = () => get().accounts.find((a) => a.id === get().session) ?? null;
       const safety = createSafety(set, get);
       const refunds = createRefunds(set, get);
-      const social = createSocial(set, get);
-      /** `following` is the signed-in account's list; other accounts' lists wait in followingBy until they sign in. */
-      const switchTo = (next: string | null) => set((s) => {
-        const followingBy = { ...s.followingBy }; if (s.session) followingBy[s.session] = s.following;
-        return { session: next, followingBy, following: next ? followingBy[next] ?? ["c1"] : s.following };
-      });
       return {
         accounts: [], creds: [], session: null,
         customRecipes: [], saved: ["r3", "r4"], favorites: [], recent: [], cooked: [], folders: [{ id: "f1", name: "Recipes to Try", recipeIds: [] }, { id: "f2", name: "Family Favorites", recipeIds: [] }],
         combos: [], customIngredients: [], frequent: [],
-        lists: [{ id: "l1", name: "Groceries", items: [] }], posts: SEEDS, likedPosts: [], savedPosts: [], repostedPosts: [], votes: [], following: ["c1"],
+        lists: [{ id: "l1", name: "Groceries", items: [] }], posts: SEED_POSTS, likedPosts: [], savedPosts: [], repostedPosts: [], votes: [], following: ["c1"],
         threads: seedThreads, notifs: seedNotifs, purchases: [], cart: [], reviews: REVIEWS, reports: [], searches: [],
         awarded: {}, dailyXp: { day: "", amount: 0 }, recipeStatusOverride: {}, featuredIds: ["r1", "r3", "r9"], announcements: [],
         strikes: [], holds: {}, appeals: [], removals: [], reporterStats: {}, suspensions: {}, blockedAttempts: {},
@@ -113,11 +105,8 @@ export const useStore = create<State>()(
             id: "u_" + uid(), name: name.trim(), email, handle: "@" + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") + Math.floor(Math.random() * 90 + 10), bio: "", emoji: "🍳",
             birthYear, role: first ? "admin" : "user", plus: false, xp: 0, createdAt: new Date().toISOString(), diet: [], allergies: [], level: "Home cook",
             notify: { ...defaultNotify }, privacy: { publicProfile: true, showActivity: true, allowDMs: true },
-            // Under-18s start private, with messages limited to people they follow back.
-            social: age < 18 ? { ...DEFAULT_SOCIAL, privateAccount: true, whoCanMessage: "followers", whoCanComment: "followers" } : { ...DEFAULT_SOCIAL },
           };
-          set((s) => ({ accounts: [...s.accounts, acct], creds: [...s.creds, { email, salt, hash, accountId: acct.id }] }));
-          switchTo(acct.id);
+          set((s) => ({ accounts: [...s.accounts, acct], creds: [...s.creds, { email, salt, hash, accountId: acct.id }], session: acct.id }));
           return null;
         },
         async logIn(email, password) {
@@ -125,10 +114,10 @@ export const useStore = create<State>()(
           const c = get().creds.find((x) => x.email === email);
           if (!c || (await hashPw(password, c.salt)) !== c.hash) return "Incorrect email or password.";
           if (get().banned.includes(c.accountId)) return "This account has been permanently banned for breaking the safety rules.";
-          switchTo(c.accountId);
+          set({ session: c.accountId });
           return null;
         },
-        logOut: () => switchTo(null),
+        logOut: () => set({ session: null }),
         async resetPassword(email, newPassword) {
           email = email.trim().toLowerCase();
           if (newPassword.length < 8 || !/\d/.test(newPassword) || !/[a-zA-Z]/.test(newPassword)) return "Password needs 8+ characters with letters and numbers.";
@@ -190,13 +179,38 @@ export const useStore = create<State>()(
         setItemQty(l, i, qty) { set((s) => ({ lists: s.lists.map((x) => (x.id === l ? { ...x, items: x.items.map((it: ShoppingItem) => (it.id === i ? { ...it, qty } : it)) } : x)) })); },
         clearChecked(l) { set((s) => ({ lists: s.lists.map((x) => (x.id === l ? { ...x, items: x.items.filter((it) => !it.checked) } : x)) })); },
 
+        toggleLike(id) {
+          const liked = get().likedPosts.includes(id);
+          set((s) => ({ likedPosts: liked ? s.likedPosts.filter((x) => x !== id) : [...s.likedPosts, id], posts: s.posts.map((p) => (p.id === id ? { ...p, likes: p.likes + (liked ? -1 : 1) } : p)) }));
+        },
+        toggleSavePost(id) {
+          const on = get().savedPosts.includes(id);
+          set((s) => ({ savedPosts: on ? s.savedPosts.filter((x) => x !== id) : [...s.savedPosts, id], posts: s.posts.map((p) => (p.id === id ? { ...p, saves: p.saves + (on ? -1 : 1) } : p)) }));
+        },
         repost(id) {
           if (get().repostedPosts.includes(id)) return;
           set((s) => ({ repostedPosts: [...s.repostedPosts, id], posts: s.posts.map((p) => (p.id === id ? { ...p, reposts: p.reposts + 1 } : p)) }));
         },
+        addComment(id, text) {
+          const a = me(); if (!a || !text.trim()) return;
+          set((s) => ({ posts: s.posts.map((p) => (p.id === id ? { ...p, comments: [...p.comments, { id: uid(), userId: a.id, userName: a.name, text: text.trim().slice(0, 500) }] } : p)) }));
+          get().award("comment:" + id, 2);
+        },
         vote(id) { if (get().votes.includes(id)) set((s) => ({ votes: s.votes.filter((x) => x !== id) })); else set((s) => ({ votes: [...s.votes, id] })); },
         joinChallenge(id) { set((s) => ({ challengeJoined: s.challengeJoined.includes(id) ? s.challengeJoined : [...s.challengeJoined, id] })); get().award("challenge:" + id, 40); },
+        toggleFollow(id) { set((s) => ({ following: s.following.includes(id) ? s.following.filter((x) => x !== id) : [...s.following, id] })); },
 
+        openThread(c) {
+          const ex = get().threads.find((t) => t.withId === c.id); if (ex) return ex.id;
+          const t: Thread = { id: uid(), withId: c.id, withName: c.name, emoji: c.emoji, messages: [], unread: 0 };
+          set((s) => ({ threads: [t, ...s.threads] })); return t.id;
+        },
+        send(threadId, text) {
+          const t = text.trim().slice(0, 2000); if (!t || blockReason(get(), get().session)) return;
+          const m: Msg = { id: uid(), from: "me", text: t, at: new Date().toISOString() };
+          set((s) => ({ threads: s.threads.map((x) => (x.id === threadId ? { ...x, messages: [...x.messages, m] } : x)) }));
+        },
+        readThread: (id) => set((s) => ({ threads: s.threads.map((t) => (t.id === id ? { ...t, unread: 0 } : t)) })),
         readAll: () => set((s) => ({ notifs: s.notifs.map((n) => ({ ...n, read: true })) })),
         readNotif: (id) => set((s) => ({ notifs: s.notifs.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
 
@@ -242,7 +256,6 @@ export const useStore = create<State>()(
         toggleFeatured(id) { set((s) => ({ featuredIds: s.featuredIds.includes(id) ? s.featuredIds.filter((x) => x !== id) : [...s.featuredIds, id] })); },
         ban(id) { set((s) => ({ banned: s.banned.includes(id) ? s.banned.filter((x) => x !== id) : [...s.banned, id] })); },
         hidePost(id) { set((s) => ({ posts: s.posts.map((p) => (p.id === id ? { ...p, hidden: !p.hidden } : p)) })); },
-        ...social,
       };
     },
     {
@@ -250,7 +263,7 @@ export const useStore = create<State>()(
       // New sample posts (Bites) also reach accounts created before they existed. Nothing is duplicated or un-hidden.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
-        const posts = p.posts ? [...p.posts, ...SEEDS.filter((sp) => !p.posts!.some((x) => x.id === sp.id))] : current.posts;
+        const posts = p.posts ? [...p.posts, ...SEED_POSTS.filter((sp) => !p.posts!.some((x) => x.id === sp.id))] : current.posts;
         return { ...current, ...p, posts };
       },
     },

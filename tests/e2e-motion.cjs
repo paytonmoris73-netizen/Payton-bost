@@ -14,7 +14,7 @@ for (const [name,vp,mobile] of [['phone',{width:390,height:844},true],['desktop'
  const stopMon=()=>p.evaluate(()=>{ const m=window.__mon; m.run=false; const f=m.frames.slice(1).sort((a,b)=>a-b); return {n:f.length, p95:+(f[Math.floor(f.length*.95)]||0).toFixed(1), worst:+(f[f.length-1]||0).toFixed(1), over50:f.filter(x=>x>50).length, blank:m.blank}; });
  const cls=()=>p.evaluate(()=>{ const v=window.__cls, s=window.__shifts.slice(); window.__cls=0; window.__shifts=[]; return {v:+v.toFixed(4), s}; });
  // 1) page-to-page navigation via the real nav (client-side)
- const routes = mobile ? [['Market','/marketplace'],['Social','/social'],['Profile','/profile'],['Home','/']] : [['Food Combiner','/combiner'],['AI Chef','/chef'],['Discover','/discover'],['Recipe Marketplace','/marketplace'],['Ingredient Shop','/shop'],['Social','/social'],['Challenges','/community'],['My Cookbook','/cookbook'],['Shopping Lists','/lists'],['Profile','/profile'],['Home','/']];
+ const routes = mobile ? [['Market','/marketplace'],['Community','/community'],['Profile','/profile'],['Home','/']] : [['Food Combiner','/combiner'],['AI Chef','/chef'],['Discover','/discover'],['Recipe Marketplace','/marketplace'],['Ingredient Shop','/shop'],['Community','/community'],['My Cookbook','/cookbook'],['Shopping Lists','/lists'],['Profile','/profile'],['Home','/']];
  await cls();
  for (const [label,path] of routes) {
    await startMon(); await p.locator(mobile?`nav[aria-label=Primary] >> text="${label}"`:`aside >> text="${label}"`).first().click(); await p.waitForTimeout(900); const m=await stopMon(); const c=await cls();

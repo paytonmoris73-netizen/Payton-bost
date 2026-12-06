@@ -13,7 +13,7 @@ type Get = () => State;
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 export type PublishOutcome = { result: "saved" | "published" | "review" | "blocked"; flags: Flag[]; message: string };
-export type PostOutcome = { result: "posted" | "review" | "blocked"; flags: Flag[]; message: string; id?: string };
+export type PostOutcome = { result: "posted" | "review" | "blocked"; flags: Flag[]; message: string };
 
 /** Honest examples shown until real removals exist, clearly labelled as examples. */
 export const EXAMPLE_REMOVALS: Removal[] = [
@@ -38,9 +38,6 @@ export function createSafety(set: Set, get: Get) {
     const s = get();
     if (kind === "creator") return id;
     if (kind === "post") return s.posts.find((p) => p.id === id)?.userId;
-    if (kind === "comment") { for (const p of s.posts) { const c = p.comments.find((k) => k.id === id); if (c) return c.userId; } return undefined; }
-    if (kind === "story") return s.stories.find((x) => x.id === id)?.userId;
-    if (kind === "message") { for (const t of s.threads) { const m = t.messages.find((x) => x.id === id); if (m) return m.fromId; } return undefined; }
     return [...ALL_RECIPES, ...s.customRecipes].find((r) => r.id === id)?.creatorId;
   };
   const setRecipeStatus = (id: string, status: Recipe["status"]) => {
@@ -132,12 +129,12 @@ export function createSafety(set: Set, get: Get) {
     const id = uid();
     const hold = soft.length > 0 && a!.role !== "admin";
     set((st) => ({
-      posts: [{ ...p, id, userId: a!.id, userName: a!.name, userEmoji: a!.emoji, likes: 0, comments: [], saves: 0, reposts: 0, createdAt: "now", at: p.at ?? new Date().toISOString(), hidden: hold || undefined }, ...st.posts],
+      posts: [{ ...p, id, userId: a!.id, userName: a!.name, userEmoji: a!.emoji, likes: 0, comments: [], saves: 0, reposts: 0, createdAt: "now", hidden: hold || undefined }, ...st.posts],
       holds: hold ? { ...st.holds, [id]: { targetId: id, kind: "post", reason: "scan", flags: soft.map((f) => f.message), at: new Date().toISOString() } } : st.holds,
     }));
-    if (hold) return { result: "review", flags: soft, message: "Your post is waiting for a quick safety check.", id };
+    if (hold) return { result: "review", flags: soft, message: "Your post is waiting for a quick safety check." };
     get().award("post:" + id, 5);
-    return { result: "posted", flags: [], message: "Posted to the community", id };
+    return { result: "posted", flags: [], message: "Posted to the community" };
   };
 
   /** Files a report. Returns an error string, or null on success. */
@@ -166,8 +163,6 @@ export function createSafety(set: Set, get: Get) {
       if ((kind === "listing" || kind === "copyright") && recipeStatus(targetId) === "published") {
         setRecipeStatus(targetId, "review");
         set((st) => ({ holds: { ...st.holds, [targetId]: { targetId, kind: "recipe", reason: "reports", flags: ["Hidden after reports from several people"], at: new Date().toISOString() } } }));
-      } else if (kind === "comment") {
-        set((st) => ({ posts: st.posts.map((p) => (p.comments.some((c) => c.id === targetId) ? { ...p, comments: p.comments.map((c) => (c.id === targetId ? { ...c, hidden: true } : c)) } : p)) }));
       } else if (kind === "post") {
         set((st) => ({ posts: st.posts.map((p) => (p.id === targetId ? { ...p, hidden: true } : p)), holds: { ...st.holds, [targetId]: { targetId, kind: "post", reason: "reports", flags: ["Hidden after reports from several people"], at: new Date().toISOString() } } }));
       }
@@ -192,8 +187,6 @@ export function createSafety(set: Set, get: Get) {
     const label = REPORT_CATEGORIES.find((c) => c.id === r.category)?.label ?? "Policy violation";
     if (r.kind === "listing" || r.kind === "copyright") setRecipeStatus(r.targetId, "removed");
     if (r.kind === "post") set((st) => ({ posts: st.posts.map((p) => (p.id === r.targetId ? { ...p, hidden: true } : p)) }));
-    if (r.kind === "comment") set((st) => ({ posts: st.posts.map((p) => ({ ...p, comments: p.comments.map((c) => (c.id === r.targetId ? { ...c, hidden: true } : c)) })) }));
-    if (r.kind === "story") set((st) => ({ stories: st.stories.filter((x) => x.id !== r.targetId) }));
     dropHold(r.targetId);
     const isScam = SCAM_BANS_INSTANTLY && group.some((g) => g.category === "scam");
     const isBadPhoto = INAPPROPRIATE_PHOTO_BANS_INSTANTLY && group.some((g) => g.category === "inappropriate");
@@ -201,7 +194,7 @@ export function createSafety(set: Set, get: Get) {
     if (r.kind === "listing" || r.kind === "copyright") autoRefundRecipe(set, get, r.targetId, "Refunded automatically: the recipe was removed by moderators.");
     creditReporters(group, true);
     set((st) => ({ reports: st.reports.map((x) => (group.some((g) => g.id === x.id) ? { ...x, status: "actioned" } : x)) }));
-    addRemoval(r.kind === "post" ? "Community post" : r.kind === "comment" ? "Comment" : r.kind === "story" ? "Story" : r.kind === "message" ? "Direct message" : r.kind === "creator" ? "Creator account" : "Recipe listing", r.category ?? "other", "Removed" + (penalty ? " · " + penaltyText(penalty) : ""));
+    addRemoval(r.kind === "post" ? "Community post" : r.kind === "creator" ? "Creator account" : "Recipe listing", r.category ?? "other", "Removed" + (penalty ? " · " + penaltyText(penalty) : ""));
   };
   /** Admin: report was wrong. Only that report is dismissed; the reporter's track record takes the hit. */
   const dismissReport = (id: string) => {
