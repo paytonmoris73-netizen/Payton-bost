@@ -19,9 +19,10 @@ Data is stored in the browser (localStorage).
 ## Tests
 
 ```bash
-node nutrizen/tests/assistant.test.cjs      # assistant logic (15)
+node nutrizen/tests/assistant.test.cjs      # assistant logic (16)
 npx tsx nutrizen/tests/chat-api.test.ts     # proxy validation/safety plumbing
-node nutrizen/tests/e2e.cjs                 # browser flows (29), needs Playwright
+node nutrizen/tests/e2e.cjs                 # browser flows (35), needs Playwright
+node nutrizen/tests/perf.cjs                # scroll/click latency at 4x CPU throttle (needs the app served on :8123)
 ```
 
 Not implemented yet: food-photo recognition, barcode scanning, a shared community feed, accounts/sync. The UI says so rather than faking them.
