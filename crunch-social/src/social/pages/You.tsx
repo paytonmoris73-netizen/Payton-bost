@@ -64,7 +64,7 @@ export default function You() {
 
 export function Saved() {
   const posts = useStore((s) => s.posts); const savedPosts = useStore((s) => s.savedPosts); const liked = useStore((s) => s.likedPosts); const collections = useStore((s) => s.collections);
-  const [sp] = useSearchParams(); const c = sp.get("c");
+  const [sp, setSp] = useSearchParams(); const c = sp.get("c");
   const col = collections.find((x) => x.id === c);
   const ids = c === "liked" ? liked : col ? col.items.filter((i) => i.kind === "post").map((i) => i.id) : savedPosts;
   const items = ids.map((id) => posts.find((p) => p.id === id)).filter((p): p is Post => !!p);
@@ -72,7 +72,7 @@ export function Saved() {
   return (
     <div className="pt-3">
       <h1 className="mb-1 text-2xl font-bold">{title}</h1><p className="mb-4 text-sm text-brown">{items.length} item{items.length === 1 ? "" : "s"} · Private</p>
-      <div className="no-scrollbar -mx-3 mb-4 flex gap-2 overflow-x-auto px-3"><Link to="/saved" className="pick shrink-0" aria-pressed={!c}>Saved</Link><Link to="/saved?c=liked" className="pick shrink-0" aria-pressed={c === "liked"}>Liked</Link>{collections.map((x) => <Link key={x.id} to={`/saved?c=${x.id}`} className="pick shrink-0" aria-pressed={c === x.id}>{x.name}</Link>)}</div>
+      <div className="no-scrollbar -mx-3 mb-4 flex gap-2 overflow-x-auto px-3">{[{ id: "", name: "Saved" }, { id: "liked", name: "Liked" }, ...collections].map((x) => <button key={x.id} type="button" className="pick shrink-0" aria-pressed={(c ?? "") === x.id} onClick={() => setSp(x.id ? { c: x.id } : {}, { replace: true })}>{x.name}</button>)}</div>
       {!items.length ? <Empty emoji="🔖" title="Nothing here yet" text="Tap the save or like buttons on anything you want to find again." /> : (
         <div className="grid gap-4">
           {items.filter((p) => kindOf(p) === "short" && p.media).length > 0 && <div className="grid grid-cols-3 gap-2">{items.filter((p) => kindOf(p) === "short" && p.media).map((p) => <ShortTile key={p.id} p={p} />)}</div>}

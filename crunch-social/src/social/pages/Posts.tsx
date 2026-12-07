@@ -6,7 +6,7 @@ import { useMe, useStore } from "../../store";
 import type { Post } from "../../types";
 import { Avatar } from "../../ui";
 import { chronological, kindOf, rankFeed } from "../core";
-import { PostCard, useVisiblePosts } from "../kit";
+import { PostCard, useIncremental, useVisiblePosts } from "../kit";
 import { StoriesRow, StoryComposer, StoryViewer, useStoryGroups } from "../Stories";
 
 const FILTERS = [["all", "All"], ["photo", "Photos"], ["recipe", "Recipes"], ["combo", "Combos"], ["review", "Reviews"], ["question", "Questions"], ["poll", "Polls"], ["tip", "Tips"], ["progress", "Progress"], ["latest", "Latest"]] as const;
@@ -22,6 +22,7 @@ export default function Posts() {
   }, [f, visible.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = new Map(visible.map((p) => [p.id, p]));
   const posts = list.map((p) => byId.get(p.id)).filter((p): p is Post => !!p);
+  const page = useIncremental(posts.length, 6, f);
   return (
     <div className="pt-2">
       <StoriesRow onNew={() => set("story", "new")} openUser={(id) => set("story", id)} />
@@ -30,7 +31,7 @@ export default function Posts() {
         <span className="grid h-9 w-9 place-items-center rounded-full bg-[#272727]"><Icon n="image" size={18} /></span><span className="grid h-9 w-9 place-items-center rounded-full bg-[#272727]"><Icon n="chart" size={18} /></span>
       </Link>
       <div className="no-scrollbar -mx-3 mb-3 flex gap-2 overflow-x-auto px-3 py-1">{FILTERS.map(([id, l]) => <button key={id} type="button" className="pick shrink-0" aria-pressed={f === id} onClick={() => set("f", id === "all" ? null : id)}>{l}</button>)}</div>
-      {posts.length ? <div className="grid gap-4">{posts.map((p) => <PostCard key={p.id} p={p} />)}<p className="py-6 text-center text-sm text-brown">You're all caught up</p></div>
+      {posts.length ? <div className="grid gap-4">{posts.slice(0, page.n).map((p) => <PostCard key={p.id} p={p} />)}{page.sentinel ?? <p className="py-6 text-center text-sm text-brown">You're all caught up</p>}</div>
         : <div className="grid place-items-center px-6 py-16 text-center"><span className="mb-3 grid h-16 w-16 place-items-center rounded-full bg-[#272727]"><Icon n="image" size={28} /></span><b className="text-lg">No posts like that yet</b><Link to="/create/post" className="btn-dark mt-4">Create a post</Link></div>}
       <StoryComposer open={story === "new"} onClose={() => set("story", null)} />
       {story && story !== "new" && groups.some((g) => g.userId === story) && <StoryViewer order={groups} start={story} onClose={() => set("story", null)} />}

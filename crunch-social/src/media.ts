@@ -21,19 +21,35 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
   }));
 }
 export const putMedia = (id: string, blob: Blob) => tx("readwrite", (s) => { s.put(blob, id); }).then(() => undefined);
-export const deleteMedia = (id: string) => tx("readwrite", (s) => { s.delete(id); }).then(() => undefined).catch(() => undefined);
+export const deleteMedia = (id: string) => { const e = cache.get(id); if (e) { URL.revokeObjectURL(e.url); cache.delete(id); } return tx("readwrite", (s) => { s.delete(id); }).then(() => undefined).catch(() => undefined); };
 export const clearAllMedia = () => new Promise<void>((res) => { try { dbp = null; const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); } catch { res(); } });
 
-const urls = new Map<string, string>();
-/** Object URL for a stored file (cached for the session). undefined while loading or if missing. */
+/* Object URLs are shared and reference-counted: a file stays in memory while something on screen uses it, and is
+   released 20 s after the last user goes away (so scrolling back is instant, but long sessions don't pile up videos). */
+const cache = new Map<string, { url: string; refs: number; timer?: ReturnType<typeof setTimeout> }>();
+const loading = new Map<string, Promise<string | undefined>>();
+function acquire(id: string): Promise<string | undefined> {
+  const hit = cache.get(id); if (hit) { hit.refs++; if (hit.timer) { clearTimeout(hit.timer); hit.timer = undefined; } return Promise.resolve(hit.url); }
+  let p = loading.get(id);
+  if (!p) {
+    p = tx<Blob>("readonly", (s) => s.get(id)).then((b) => { loading.delete(id); if (!b) return undefined; const url = URL.createObjectURL(b); cache.set(id, { url, refs: 0 }); return url; }).catch(() => { loading.delete(id); return undefined; });
+    loading.set(id, p);
+  }
+  return p.then((url) => { const e = cache.get(id); if (e) { e.refs++; if (e.timer) { clearTimeout(e.timer); e.timer = undefined; } } return url; });
+}
+function release(id: string) {
+  const e = cache.get(id); if (!e) return;
+  e.refs = Math.max(0, e.refs - 1);
+  if (e.refs === 0 && !e.timer) e.timer = setTimeout(() => { const x = cache.get(id); if (x && x.refs === 0) { URL.revokeObjectURL(x.url); cache.delete(id); } }, 20000);
+}
+/** Object URL for a stored file. undefined while loading or if missing. */
 export function useMediaUrl(id?: string): string | undefined {
-  const [url, setUrl] = useState(() => (id ? urls.get(id) : undefined));
+  const [url, setUrl] = useState(() => (id ? cache.get(id)?.url : undefined));
   useEffect(() => {
-    if (!id) return setUrl(undefined);
-    if (urls.has(id)) return setUrl(urls.get(id));
-    let live = true;
-    tx<Blob>("readonly", (s) => s.get(id)).then((b) => { if (!b || !live) return; const u = URL.createObjectURL(b); urls.set(id, u); setUrl(u); }).catch(() => undefined);
-    return () => { live = false; };
+    if (!id) { setUrl(undefined); return; }
+    let live = true; let held = false;
+    acquire(id).then((u) => { if (!live) { if (u) release(id); return; } held = !!u; setUrl(u); });
+    return () => { live = false; if (held) release(id); };
   }, [id]);
   return url;
 }

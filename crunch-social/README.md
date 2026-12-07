@@ -9,7 +9,8 @@ npm install
 npm run dev        # http://localhost:5175
 npm run build      # typecheck + production build
 npm run test:unit  # ranking, visibility, spam and parsing rules
-npm run test:e2e   # browser tests (needs `npm run dev` running)
+npm run test:e2e   # browser tests + every-screen sweep (needs `npm run dev` running)
+npm run test:perf  # phone performance probe, 4x slower CPU (needs `npm run build && npx vite preview --port 5176`)
 ```
 
 Design: a phone app laid out like a video app, always in dark mode: top bar that slides away on scroll, category chips,

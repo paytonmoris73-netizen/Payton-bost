@@ -1,5 +1,26 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
+
+/* Batched saving: the newest state is written at most every 400 ms (serialised only then, off the tap/scroll path),
+   and always flushed when the app is hidden or closed, so nothing is lost. */
+function batchedStorage<T>(delay = 400): PersistStorage<T> {
+  const pending = new Map<string, StorageValue<T>>(); let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    pending.forEach((v, k) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { console.warn("[crunch] couldn't save", e); } });
+    pending.clear();
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+    (window as Window & { __crunchFlush?: () => void }).__crunchFlush = flush;
+  }
+  return {
+    getItem: (k) => { const v = pending.get(k); if (v) return v; try { const raw = localStorage.getItem(k); return raw ? (JSON.parse(raw) as StorageValue<T>) : null; } catch { return null; } },
+    setItem: (k, v) => { pending.set(k, v); if (!timer) timer = setTimeout(flush, delay); },
+    removeItem: (k) => { pending.delete(k); try { localStorage.removeItem(k); } catch { /* blocked */ } },
+  };
+}
 import { ALL_RECIPES, CREATORS, INGREDIENTS, REVIEWS, SEED_POSTS } from "./data";
 import type { CookStatus, AIConfig, Account, Appeal, Combo, Creator, Folder, Hold, Ingredient, Notif, Post, Purchase, Recipe, Removal, Report, ReportCategory, ReporterStats, RefundReason, Review, ShoppingItem, ShoppingList, Strike, Thread } from "./types";
 import { createRefunds } from "./refundStore";
@@ -246,7 +267,7 @@ export const useStore = create<State>()(
       };
     },
     {
-      name: "crunch-social-v1", version: 1,
+      name: "crunch-social-v1", version: 1, storage: batchedStorage<State>(),
       // New sample posts (Bites) also reach accounts created before they existed. Nothing is duplicated or un-hidden.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;

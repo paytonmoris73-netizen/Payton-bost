@@ -597,3 +597,15 @@ export function YtTabs<T extends string>({ tabs, value, onChange }: { tabs: read
     </div>
   );
 }
+
+/** Renders long lists a page at a time: `n` grows as the sentinel nears the screen. Resets when `resetKey` changes. */
+export function useIncremental(total: number, step = 8, resetKey: unknown = null) {
+  const [n, setN] = useState(step); const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { setN(step); }, [resetKey, step]);
+  useEffect(() => {
+    const el = ref.current; if (!el || n >= total || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setN((x) => Math.min(total, x + step)); }, { rootMargin: "1000px" });
+    io.observe(el); return () => io.disconnect();
+  }, [n, total, step]);
+  return { n, more: n < total, sentinel: n < total ? <div ref={ref} className="h-24" aria-hidden /> : null };
+}

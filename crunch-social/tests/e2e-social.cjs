@@ -10,11 +10,11 @@ const SHOTS = process.env.SHOTS;
   const signUp = async (name, year = '1990') => {
     await p.goto(BASE + '/auth'); await p.click('text=Create account'); await p.fill('#n', name); await p.fill('#e', name.toLowerCase().replace(/\W/g, '') + Date.now() + '@x.com'); await p.fill('#p', 'password123'); await p.fill('#y', year); await p.check('input[type=checkbox]'); await p.click('button:has-text("Create account")'); await p.waitForTimeout(1500);
   };
-  const logout = async () => { await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('crunch-social-v1')); s.state.session = null; localStorage.setItem('crunch-social-v1', JSON.stringify(s)); }); };
+  const logout = async () => { await p.evaluate(() => { const s = (window.__crunchFlush && window.__crunchFlush(), JSON.parse(localStorage.getItem('crunch-social-v1'))); s.state.session = null; window.__origSet = window.__origSet || Storage.prototype.setItem; window.__origSet.call(localStorage, 'crunch-social-v1', JSON.stringify(s)); Storage.prototype.setItem = function (k, v) { if (k !== 'crunch-social-v1') window.__origSet.call(this, k, v); }; }); };
   const dialog = () => p.locator('[role=dialog]').last();
 
   await signUp('Ava Cook');
-  const ava = await p.evaluate(() => JSON.parse(localStorage.getItem('crunch-social-v1')).state.session);
+  const ava = await p.evaluate(() => (window.__crunchFlush && window.__crunchFlush(), JSON.parse(localStorage.getItem('crunch-social-v1'))).state.session);
   await p.goto(BASE + '/'); await p.waitForTimeout(1200); await shot('01-social-home');
   ok(await p.locator('header >> a[aria-label="Crunch Social home"]').isVisible() && await p.locator('nav[aria-label=Primary] >> text=Posts').isVisible(), 'home loads with top bar and bottom tabs');
   ok(await p.locator('.yt-chips >> text=Communities').isVisible(), 'category chips present');
@@ -125,13 +125,13 @@ const SHOTS = process.env.SHOTS;
   ok(await p.locator('text=Garlic butter noodles').count() === 0, 'private account content hidden from search for non-followers');
   await p.goto(BASE + '/search?q=garlic'); await p.waitForTimeout(800); await shot('10-search');
   ok(await p.locator('h2:has-text("Ingredients")').isVisible(), 'search finds ingredients');
-  const ben = await p.evaluate(() => JSON.parse(localStorage.getItem('crunch-social-v1')).state.session);
+  const ben = await p.evaluate(() => (window.__crunchFlush && window.__crunchFlush(), JSON.parse(localStorage.getItem('crunch-social-v1'))).state.session);
   await p.goto(BASE + '/messages'); await p.click('button:has-text("New message")'); await dialog().locator('input[aria-label="Search people"]').fill('Ava'); await dialog().locator('button:has-text("Ava Cook")').click(); await dialog().locator('button:has-text("Chat")').click(); await p.waitForTimeout(400);
   await p.fill('input[aria-label=Message]', 'Hi Ava, love your noodles'); await p.click('button:has-text("Send")'); await p.waitForTimeout(300);
   ok(await p.locator('.rise-in:has-text("Hi Ava, love your noodles")').last().isVisible(), 'DM sent');
 
   // back as Ava: approve request, see message request, notifications
-  await logout(); await p.evaluate((id) => { const s = JSON.parse(localStorage.getItem('crunch-social-v1')); s.state.session = id; s.state.following = s.state.followingBy[id] ?? []; localStorage.setItem('crunch-social-v1', JSON.stringify(s)); }, ava);
+  await logout(); await p.evaluate((id) => { const s = (window.__crunchFlush && window.__crunchFlush(), JSON.parse(localStorage.getItem('crunch-social-v1'))); s.state.session = id; s.state.following = s.state.followingBy[id] ?? []; window.__origSet = window.__origSet || Storage.prototype.setItem; window.__origSet.call(localStorage, 'crunch-social-v1', JSON.stringify(s)); Storage.prototype.setItem = function (k, v) { if (k !== 'crunch-social-v1') window.__origSet.call(this, k, v); }; }, ava);
   await p.goto(BASE + '/notifications?tab=requests'); await p.waitForTimeout(800); await shot('11-requests');
   ok(await p.locator('text=Ben Baker').first().isVisible(), 'follow request visible to private account');
   await p.locator('button:has-text("Approve")').click(); await p.waitForTimeout(300);
@@ -146,7 +146,7 @@ const SHOTS = process.env.SHOTS;
   ok(await p.locator('button:has-text("Edit channel")').isVisible(), 'own profile has edit');
 
   // Ben now follows Ava and sees her content; then blocks her
-  await p.evaluate((id) => { const s = JSON.parse(localStorage.getItem('crunch-social-v1')); s.state.followingBy[s.state.session] = s.state.following; s.state.session = id; s.state.following = s.state.followingBy[id] ?? []; localStorage.setItem('crunch-social-v1', JSON.stringify(s)); }, ben);
+  await p.evaluate((id) => { const s = (window.__crunchFlush && window.__crunchFlush(), JSON.parse(localStorage.getItem('crunch-social-v1'))); s.state.followingBy[s.state.session] = s.state.following; s.state.session = id; s.state.following = s.state.followingBy[id] ?? []; window.__origSet = window.__origSet || Storage.prototype.setItem; window.__origSet.call(localStorage, 'crunch-social-v1', JSON.stringify(s)); Storage.prototype.setItem = function (k, v) { if (k !== 'crunch-social-v1') window.__origSet.call(this, k, v); }; }, ben);
   await p.goto(BASE + '/u/' + ava); await p.waitForTimeout(800);
   ok(await p.locator('text=This account is private').count() === 0, 'approved follower sees private profile');
   await p.goto(BASE + '/notifications'); await p.waitForTimeout(500);

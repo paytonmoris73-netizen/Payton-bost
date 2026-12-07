@@ -72,7 +72,7 @@ function Rail({ p, onComments, onShare, onGrab, grabbed, onRemix, saved, onSave,
   );
 }
 
-function Bite({ p, index, total, active, near, muted, setMuted, volume, setVolume, cc, setCc, openComments }: { p: Post; index: number; total: number; active: boolean; near: boolean; muted: boolean; setMuted: (m: boolean) => void; volume: number; setVolume: (v: number) => void; cc: boolean; setCc: (v: boolean) => void; openComments?: boolean }) {
+function Bite({ p, active, near, muted, setMuted, volume, setVolume, cc, setCc, openComments }: { p: Post; index: number; total: number; active: boolean; near: boolean; muted: boolean; setMuted: (m: boolean) => void; volume: number; setVolume: (v: number) => void; cc: boolean; setCc: (v: boolean) => void; openComments?: boolean }) {
   const cat = useCatalogue(); const me = useMe()!;
   const saved = useStore((s) => s.savedPosts.includes(p.id)); const react = useStore((s) => s.react); const lists = useStore((s) => s.lists); const addToList = useStore((s) => s.addToList); const createList = useStore((s) => s.createList);
   const recordView = useStore((s) => s.recordView); const setWatch = useStore((s) => s.setWatch); const mine = useStore((s) => s.reactions[p.id] ?? (s.likedPosts.includes(p.id) ? "like" : undefined));
@@ -116,7 +116,7 @@ function Bite({ p, index, total, active, near, muted, setMuted, volume, setVolum
   const long = p.text.length > 90;
 
   return (
-    <section data-i={index} className="bite-slide relative flex h-full snap-start snap-always items-center justify-center md:gap-5" aria-label={`Short ${index + 1} of ${total} by ${p.userName}`}>
+    <>
       <div className="bite-frame relative h-full w-full overflow-hidden md:aspect-[9/16] md:h-[calc(100%-1.5rem)] md:w-auto md:rounded-[1.75rem]" onPointerUp={tap}>
         <Media p={p} recipe={recipe} active={active} near={near} muted={muted} volume={volume} cc={cc} onTime={onTime} onWait={setWaiting} vidRef={vid} />
         <div className="bite-shade pointer-events-none absolute inset-0" aria-hidden />
@@ -154,7 +154,7 @@ function Bite({ p, index, total, active, near, muted, setMuted, volume, setVolum
       <ShareSheet open={share} onClose={() => setShare(false)} item={shareOf(p)} postId={p.id} />
       <SaveSheet open={save} onClose={() => setSave(false)} item={{ kind: "post", id: p.id, title: p.text }} />
       <RecipePanel r={recipe} open={panel} onClose={() => setPanel(false)} />
-    </section>
+    </>
   );
 }
 
@@ -235,7 +235,7 @@ export default function Bites() {
 
       {feed.length === 0 ? <div className="grid h-full place-items-center p-6"><Empty emoji="🎬" title={c ? `No ${c.label} Shorts yet` : "No Shorts yet"} text="Post the first one: record or upload a short vertical video and attach its recipe." action={<Link className="btn-primary" to="/create/short">Create a Short</Link>} /></div> : (
         <div ref={scroller} className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto overscroll-contain md:h-[calc(100%-6.25rem)]">
-          {feed.map((p, i) => <Bite key={p.id} p={p} index={i} total={feed.length} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} setMuted={setMuted} volume={volume} setVolume={setVolume} cc={cc} setCc={setCc} openComments={openComments && p.id === startId} />)}
+          {feed.map((p, i) => <section key={p.id} data-i={i} className="bite-slide relative flex h-full snap-start snap-always items-center justify-center md:gap-5" aria-label={`Short ${i + 1} of ${feed.length} by ${p.userName}`}>{Math.abs(i - active) <= 2 ? <Bite p={p} index={i} total={feed.length} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} setMuted={setMuted} volume={volume} setVolume={setVolume} cc={cc} setCc={setCc} openComments={openComments && p.id === startId} /> : <div className="bite-frame h-full w-full md:aspect-[9/16] md:h-[calc(100%-1.5rem)] md:w-auto md:rounded-[1.75rem]" aria-hidden />}</section>)}
         </div>
       )}
       {/* up / down (PC) */}

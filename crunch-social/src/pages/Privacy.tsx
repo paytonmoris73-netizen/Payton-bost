@@ -29,7 +29,7 @@ export function PrivacyBody() {
 
 export default function Privacy() {
   const nav = useNavigate();
-  useEffect(() => window.scrollTo(0, 0), []);
+  useEffect(() => { window.scrollTo(0, 0); }, []);
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 md:px-6">
       <button className="btn-ghost mb-4" onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}>← Back</button>
