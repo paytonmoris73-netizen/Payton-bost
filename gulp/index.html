@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0a3a4a">
+<meta name="description" content="GULP! — Eat. Grow. Evolve. Survive. An underwater survival and evolution game.">
+<title>GULP!</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="menu" class="screen">
+  <canvas id="menuBg"></canvas>
+  <div class="menuContent">
+    <h1 class="logo">GULP<span class="bang">!</span></h1>
+    <p class="tagline">Eat. Grow. Evolve. Survive.</p>
+    <div class="menuButtons">
+      <button id="btnPlay" class="btn btnPrimary">Play</button>
+      <button id="btnCollection" class="btn">Fish Collection</button>
+      <button id="btnStats" class="btn">Statistics</button>
+      <button id="btnSettings" class="btn">Settings</button>
+    </div>
+    <div class="menuFooter">Best survival: <span id="bestTime">0:00</span> &middot; Eaten: <span id="bestEaten">0</span></div>
+  </div>
+</div>
+
+<div id="collectionPanel" class="panel hidden">
+  <div class="panelCard">
+    <h2>Fish Collection</h2>
+    <div id="collectionList" class="collectionGrid"></div>
+    <button class="btn btnPrimary panelClose">Close</button>
+  </div>
+</div>
+
+<div id="statsPanel" class="panel hidden">
+  <div class="panelCard">
+    <h2>Statistics</h2>
+    <div id="statsList" class="statsList"></div>
+    <button class="btn btnPrimary panelClose">Close</button>
+  </div>
+</div>
+
+<div id="settingsPanel" class="panel hidden">
+  <div class="panelCard">
+    <h2>Settings</h2>
+    <label class="settingRow"><span>Sound</span><input type="checkbox" id="toggleSound" checked></label>
+    <label class="settingRow"><span>Music</span><input type="checkbox" id="toggleMusic" checked></label>
+    <label class="settingRow"><span>Control scheme</span>
+      <select id="controlScheme">
+        <option value="keys">WASD / Arrows</option>
+        <option value="mouse">Mouse follow</option>
+      </select>
+    </label>
+    <button class="btn btnPrimary panelClose">Close</button>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div class="hudTop">
+    <div class="growthWrap">
+      <div class="levelBadge" id="levelBadge">1</div>
+      <div class="growthBarOuter">
+        <div class="growthBarInner" id="growthBar"></div>
+        <span class="growthLabel" id="growthLabel">Fry</span>
+      </div>
+    </div>
+    <button id="btnPause" class="iconBtn">❙❙</button>
+  </div>
+  <div class="abilityBar" id="abilityBar"></div>
+  <div class="survivalTimer" id="survivalTimer">0:00</div>
+  <div class="eatenCounter" id="eatenCounter">🍽 0</div>
+  <div id="discoveryToast" class="discoveryToast hidden"></div>
+</div>
+
+<div id="pauseScreen" class="screen hidden">
+  <div class="menuContent">
+    <h2 class="logo" style="font-size:2.4rem">Paused</h2>
+    <div class="menuButtons">
+      <button id="btnResume" class="btn btnPrimary">Resume</button>
+      <button id="btnRestartFromPause" class="btn">Restart</button>
+      <button id="btnMenuFromPause" class="btn">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="resultsScreen" class="screen hidden">
+  <div class="menuContent">
+    <h2 class="logo" style="font-size:2.6rem" id="resultsTitle">GULP'D!</h2>
+    <div class="resultsGrid">
+      <div class="resultStat"><span class="resultLabel">Time Survived</span><span class="resultValue" id="resTime">0:00</span></div>
+      <div class="resultStat"><span class="resultLabel">Creatures Eaten</span><span class="resultValue" id="resEaten">0</span></div>
+      <div class="resultStat"><span class="resultLabel">Growth Reached</span><span class="resultValue" id="resGrowth">Fry</span></div>
+      <div class="resultStat"><span class="resultLabel">Species Discovered</span><span class="resultValue" id="resDiscovered">0</span></div>
+    </div>
+    <div id="newRecord" class="newRecord hidden">✨ New Best! ✨</div>
+    <div class="menuButtons">
+      <button id="btnRestart" class="btn btnPrimary">Swim Again</button>
+      <button id="btnMainMenu" class="btn">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="mobileControls" class="hidden">
+  <div id="joystickZone"><div id="joystickKnob"></div></div>
+  <button id="mobileAbilityBtn" class="mobileAbility">⚡</button>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
