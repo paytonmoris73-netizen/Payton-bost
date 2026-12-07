@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>FISHTANK — Endless Underwater Arcade</title>
+    <meta name="description" content="FISHTANK: tap to swim, dodge coral and jellyfish, beat your best score in this endless underwater arcade game." />
+    <meta name="theme-color" content="#0a3d5c" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="FISHTANK gameplay canvas"></canvas>
+
+      <!-- HUD shown only during PLAYING / READY -->
+      <div id="hud" class="hidden">
+        <div id="hud-score">0</div>
+        <button id="pause-btn" class="icon-btn" aria-label="Pause">❚❚</button>
+      </div>
+
+      <!-- Coin + score pop layer (pure visual, positioned via JS) -->
+      <div id="fx-layer"></div>
+
+      <!-- MAIN MENU -->
+      <section id="screen-menu" class="screen">
+        <div class="menu-card">
+          <h1 class="logo">
+            <span class="logo-fish">FISH</span><span class="logo-tank">TANK</span>
+          </h1>
+          <div class="menu-fish-preview">
+            <canvas id="fish-preview-canvas" width="140" height="140"></canvas>
+          </div>
+          <div class="menu-stats">
+            <div class="stat-pill">🏆 <span id="menu-best">0</span></div>
+            <div class="stat-pill">🪙 <span id="menu-coins">0</span></div>
+          </div>
+          <button id="btn-play" class="btn btn-primary">▶ PLAY</button>
+          <div class="menu-row">
+            <button id="btn-collection" class="btn btn-secondary">🐠 Fish</button>
+            <button id="btn-settings" class="btn btn-secondary">⚙ Settings</button>
+          </div>
+          <p class="hint">Tap, click, or press Space to swim up</p>
+        </div>
+      </section>
+
+      <!-- READY overlay (shown over canvas right before a run starts) -->
+      <section id="screen-ready" class="screen screen-transparent hidden">
+        <div class="ready-prompt">
+          <div class="ready-icon">👆</div>
+          <div class="ready-text">Tap to Start</div>
+        </div>
+      </section>
+
+      <!-- GAME OVER -->
+      <section id="screen-gameover" class="screen hidden">
+        <div class="menu-card">
+          <h2 class="gameover-title">Game Over</h2>
+          <div id="gameover-record" class="record-badge hidden">🏆 New Record!</div>
+          <div class="gameover-scores">
+            <div class="score-block">
+              <div class="score-label">Score</div>
+              <div id="gameover-score" class="score-value">0</div>
+            </div>
+            <div class="score-block">
+              <div class="score-label">Best</div>
+              <div id="gameover-best" class="score-value">0</div>
+            </div>
+          </div>
+          <div class="gameover-coins">🪙 +<span id="gameover-coins">0</span> coins earned</div>
+          <button id="btn-restart" class="btn btn-primary">↻ RESTART</button>
+          <button id="btn-home" class="btn btn-secondary">🏠 Home</button>
+        </div>
+      </section>
+
+      <!-- PAUSE -->
+      <section id="screen-pause" class="screen hidden">
+        <div class="menu-card">
+          <h2>Paused</h2>
+          <button id="btn-resume" class="btn btn-primary">▶ Resume</button>
+          <button id="btn-pause-home" class="btn btn-secondary">🏠 Home</button>
+        </div>
+      </section>
+
+      <!-- FISH COLLECTION -->
+      <section id="screen-collection" class="screen hidden">
+        <div class="menu-card collection-card">
+          <h2>Fish Collection</h2>
+          <div class="stat-pill">🪙 <span id="collection-coins">0</span></div>
+          <div id="collection-grid" class="collection-grid"></div>
+          <button id="btn-collection-back" class="btn btn-secondary">← Back</button>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="screen-settings" class="screen hidden">
+        <div class="menu-card">
+          <h2>Settings</h2>
+          <div class="setting-row">
+            <span>Music</span>
+            <button id="toggle-music" class="toggle-btn" data-on="true">ON</button>
+          </div>
+          <div class="setting-row">
+            <span>Sound Effects</span>
+            <button id="toggle-sfx" class="toggle-btn" data-on="true">ON</button>
+          </div>
+          <div class="setting-row">
+            <span>Graphics Quality</span>
+            <button id="toggle-quality" class="toggle-btn" data-mode="high">HIGH</button>
+          </div>
+          <div class="setting-row danger-row">
+            <span>Reset Progress</span>
+            <button id="btn-reset" class="btn btn-danger-sm">Reset</button>
+          </div>
+          <button id="btn-settings-back" class="btn btn-secondary">← Back</button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
