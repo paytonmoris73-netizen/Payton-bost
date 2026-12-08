@@ -20,6 +20,7 @@ Data is stored in the browser (localStorage) — nothing leaves your device unle
 
 - **TDEE/macro calculator:** enter age, sex, height, weight and activity level and NutriZen computes a calorie and protein target using the Mifflin-St Jeor formula plus a safe pace cap (±2 lb/week). It's labelled as a population-average estimate, not a measurement of you, and you can always override it by hand.
 - **Streaks:** a flame counter on the home screen tracks consecutive days with at least one logged meal.
+- **XP rewards:** every XP gain (logging a meal, water, a scanned photo, unlocking a badge) launches a floating "+N XP" pop from wherever you tapped, pulses the XP bar, and plays a level-up beat when you cross a threshold — all CSS, respects `prefers-reduced-motion`.
 - **Auto-fill week:** fills any empty meal slots in the current week from the recipe library, biased toward each slot's share of your calorie goal, without touching meals you've already planned.
 - **Repeat yesterday:** copies the previous day's meals onto the day you're viewing.
 - **Progress photos:** an optional photo log next to your weight chart, stored only on this device like everything else.
@@ -42,7 +43,7 @@ node nutrizen/tests/calc.test.cjs            # TDEE/macro calculator, units, str
 npx tsx nutrizen/tests/chat-api.test.ts      # chat proxy validation/safety plumbing
 npx tsx nutrizen/tests/scan-api.test.ts      # photo-scan proxy validation + output clamping
 node nutrizen/tests/e2e.cjs                  # browser flows (35), needs Playwright
-node nutrizen/tests/e2e-features.cjs         # AI scan, barcode gating, TDEE, streaks, auto-fill, photos, export/import (11)
+node nutrizen/tests/e2e-features.cjs         # AI scan, barcode gating, TDEE, streaks, auto-fill, photos, export/import, XP animation (12)
 node nutrizen/tests/perf.cjs                 # scroll/click latency at 4x CPU throttle (needs the app served on :8123)
 ```
 

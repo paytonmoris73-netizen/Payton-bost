@@ -54,11 +54,31 @@ function art(r,id){ // illustrated top-down bowl, deterministic per recipe; cach
   artCache.set(key,out);return out}
 const thumb=m=>{const r=R.find(x=>x.id===m.rid);return `<div class="thumb">${m.img?`<img src="${m.img}" alt="" style="width:100%;height:100%;object-fit:cover">`:r?art(r,r.id+'t'):`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#26382c"/><use href="#leaf" x="2" y="2" width="6" height="6" fill="#e8bb69"/></svg>`}</div>`};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+/* ---------- XP reward animation: a floating "+N XP" pop, a bar-fill pulse, a level-up beat ---------- */
+function xpPop(amount,el){
+  if(!amount)return;
+  const host=$('#phone');if(!host)return;
+  const hr=host.getBoundingClientRect();
+  let x=hr.width/2,y=28;
+  if(el&&el.getBoundingClientRect){const r=el.getBoundingClientRect();x=r.left+r.width/2-hr.left;y=r.top-hr.top}
+  const s=document.createElement('span');
+  s.className='xppop';s.style.left=x+'px';s.style.top=y+'px';s.textContent='+'+amount+' XP';s.setAttribute('aria-hidden','true');
+  host.appendChild(s);
+  const done=()=>s.remove();s.addEventListener('animationend',done);setTimeout(done,1500);
+}
+function afterXpRender(beforeLv){
+  const bar=$('#xpbar');if(bar){bar.classList.remove('xp-pulse');void bar.offsetWidth;bar.classList.add('xp-pulse')}
+  const afterLv=Math.floor(S.xp/100);
+  if(afterLv>beforeLv){
+    const lv=$('#lvtext');if(lv){lv.classList.remove('lvup');void lv.offsetWidth;lv.classList.add('lvup')}
+    setTimeout(()=>toast('Level up! You\'re now level '+(afterLv+1)),650);
+  }
+}
 const dayMeals=d=>S.meals[d]||[];
 const dayList=d=>S.meals[d]||(S.meals[d]=[]);
 function tot(d,onlyDone=true){return dayMeals(d).filter(m=>!onlyDone||m.done).reduce((a,m)=>({cal:a.cal+m.cal,p:a.p+m.p,c:a.c+m.c,f:a.f+m.f}),{cal:0,p:0,c:0,f:0})}
 function award(){
-  const has=id=>S.badges.includes(id),give=(id)=>{if(!has(id)){S.badges.push(id);S.xp+=25;const b=BADGES.find(x=>x.id===id);setTimeout(()=>toast('Reward unlocked: '+b.name+' +25 XP'),350)}};
+  const has=id=>S.badges.includes(id),give=(id)=>{if(!has(id)){S.badges.push(id);S.xp+=25;const b=BADGES.find(x=>x.id===id);setTimeout(()=>{xpPop(25);toast('Reward unlocked: '+b.name+' +25 XP')},350)}};
   const all=Object.values(S.meals).flat(),t=tot(today),dm=dayMeals(today);
   if(all.some(m=>m.done))give('first');
   if(S.water>=S.waterGoal)give('hydra');
@@ -150,8 +170,8 @@ V.progress=()=>{
     body=`<div class="seg" style="margin-top:0">${['1W','1M','3M','1Y'].map(r=>`<button class="${range===r?'on':''}" data-act="range" data-v="${r}">${r}</button>`).join('')}</div>
     <div class="card glass">${chart()}<div class="row sp mt small" style="margin-top:10px"><span class="mut">Start ${first??'–'} lbs</span><span><b>${cur??'–'} lbs</b> now</span></div></div>
     <button class="btn gold full mt" data-act="weigh">${ic('i-plus')} Log weight</button>
-    <div class="row sp mt2"><h2>Rewards</h2><span class="xp glass">${ic('i-star').replace('class="ic ','class="ic " style="width:16px;height:16px" data-x="')} Level ${lv} · ${S.xp} XP</span></div>
-    <div class="bar mt" style="margin-top:10px"><i style="width:${S.xp%100}%"></i></div>
+    <div class="row sp mt2"><h2>Rewards</h2><span class="xp glass" id="lvtext">${ic('i-star').replace('class="ic ','class="ic " style="width:16px;height:16px" data-x="')} Level ${lv} · ${S.xp} XP</span></div>
+    <div class="bar mt" id="xpbar" style="margin-top:10px"><i style="width:${S.xp%100}%"></i></div>
     <div class="badges mt">${BADGES.map(b=>`<div class="bdg glass ${S.badges.includes(b.id)?'on':''}" title="${b.desc}">${ic(b.icon)}<b>${b.name}</b><span class="mut" style="font-size:10.5px">${b.desc}</span></div>`).join('')}</div>
     <div class="row sp mt2"><h2>Progress Photos</h2><button class="icon-btn" data-act="addphoto" aria-label="Add progress photo">${ic('i-camera')}</button></div>
     <input id="pfile" type="file" accept="image/*" capture="environment" hidden>
@@ -358,10 +378,10 @@ const A={
  noop:()=>{},close:closeSheet,
  recipe:e=>recipeSheet(e.id),
  day:e=>{sel=e.d;render(true)},today:()=>{sel=today;render(true)},
- done:e=>{const m=dayMeals(sel).find(x=>x.id===e.id);m.done=!m.done;let xp=false;if(m.done&&!m.xpd){m.xpd=true;S.xp+=10;xp=true}save();award();render(true);if(m.done)toast(xp?'Logged · +10 XP':'Logged')},
+ done:(e,el)=>{const m=dayMeals(sel).find(x=>x.id===e.id);m.done=!m.done;let xp=false;const beforeLv=Math.floor(S.xp/100);if(m.done&&!m.xpd){m.xpd=true;S.xp+=10;xp=true;xpPop(10,el)}save();award();render(true);afterXpRender(beforeLv);if(m.done)toast(xp?'Logged · +10 XP':'Logged')},
  rm:e=>{S.meals[sel]=dayMeals(sel).filter(x=>x.id!==e.id);save();render(true);toast('Removed')},
  addmeal:addMealSheet,weigh:weighSheet,bell:bellSheet,
- water:()=>{S.water=Math.min(S.waterGoal+1000,S.water+250);S.xp+=2;save();award();render(true);toast('+250 ml water')},
+ water:(e,el)=>{const beforeLv=Math.floor(S.xp/100);S.water=Math.min(S.waterGoal+1000,S.water+250);S.xp+=2;xpPop(2,el);save();award();render(true);afterXpRender(beforeLv);toast('+250 ml water')},
  tip:()=>{S.tipI++;save();render(true)},
  rf:e=>{rf=e.v;render(true)},
  sub:e=>{sub=e.v;render()},range:e=>{range=e.v;render(true)},
@@ -409,7 +429,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=Obj
  }
  else if(f.id==='bcform'){addMeal(d.slot,{name:d.name.trim(),cal:+d.cal,p:+d.p||0,c:+d.c||0,f:+d.f||0})}
  else if(f.id==='chatform'){const i=$('#chatin');const v=i.value;i.value='';send(v)}
- else if(f.id==='scanform'){const img=scanImg;scanImg=null;dayList(sel).push({id:uid(),slot:d.slot,name:d.name.trim(),cal:+d.cal,p:+d.p||0,c:+d.c||0,f:+d.f||0,done:true,img,xpd:true});S.xp+=10;save();award();go('plan');toast('Meal logged')}
+ else if(f.id==='scanform'){const img=scanImg;scanImg=null;const beforeLv=Math.floor(S.xp/100);dayList(sel).push({id:uid(),slot:d.slot,name:d.name.trim(),cal:+d.cal,p:+d.p||0,c:+d.c||0,f:+d.f||0,done:true,img,xpd:true});S.xp+=10;xpPop(10,f.querySelector('button[type=submit]'));save();award();go('plan');afterXpRender(beforeLv);toast('Meal logged')}
 });
 award();buildNav();render();
 })();

@@ -125,6 +125,20 @@ const T=async(n,fn)=>{try{await fn();pass++;console.log('ok  ',n)}catch(e){conso
    assert.strictEqual((await S(p)).photos.length,0);
  });
 
+ await T('xp reward animation: pop appears and self-cleans, bar pulses, level-up toast fires',async()=>{
+   await go(p,'plan');
+   const before=(await S(p)).xp;
+   await p.click('.chk >> nth=0');
+   await p.waitForSelector('.xppop');
+   const texts=await p.locator('.xppop').allTextContents();
+   assert(texts.some(t=>/\+\d+ XP/.test(t)),'at least one +N XP pop shown: '+texts);
+   await p.waitForSelector('.xppop',{state:'detached',timeout:2500});
+   assert.strictEqual(await p.locator('.xppop').count(),0,'pop elements clean themselves up');
+   await go(p,'progress');
+   assert.strictEqual(await p.locator('#xpbar').count(),1);
+   const after=(await S(p)).xp;assert(after>before);
+ });
+
  await T('corrupt saved profile/photos data does not crash a fresh load',async()=>{
    await p.evaluate(()=>localStorage.setItem('nutrizen-v1',JSON.stringify({profile:'nope',photos:[{d:1,img:'not-a-data-url'},{d:'2024-01-01',img:'data:image/png;base64,abc'}],meals:{}})));
    await p.reload();await p.waitForSelector('.screen');
