@@ -1,0 +1,61 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  darkMode: "class",
+  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        // Every colour is a CSS variable (see index.css) so light/dark mode repaint instantly.
+        bg: "rgb(var(--bg) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        "surface-2": "rgb(var(--surface-2) / <alpha-value>)",
+        ink: "rgb(var(--ink) / <alpha-value>)",
+        "ink-soft": "rgb(var(--ink-soft) / <alpha-value>)",
+        "ink-faint": "rgb(var(--ink-faint) / <alpha-value>)",
+        line: "rgb(var(--line) / <alpha-value>)",
+        accent: "rgb(var(--accent) / <alpha-value>)",
+        "accent-dark": "rgb(var(--accent-dark) / <alpha-value>)",
+        "accent-soft": "rgb(var(--accent-soft) / <alpha-value>)",
+        "on-accent": "rgb(var(--on-accent) / <alpha-value>)",
+        green: "rgb(var(--green) / <alpha-value>)",
+        "green-soft": "rgb(var(--green-soft) / <alpha-value>)",
+        amber: "rgb(var(--amber) / <alpha-value>)",
+        "amber-soft": "rgb(var(--amber-soft) / <alpha-value>)",
+        red: "rgb(var(--red) / <alpha-value>)",
+        "red-soft": "rgb(var(--red-soft) / <alpha-value>)",
+        gold: "rgb(var(--gold) / <alpha-value>)",
+        "gold-soft": "rgb(var(--gold-soft) / <alpha-value>)",
+      },
+      fontFamily: {
+        display: ["'Baloo 2'", "ui-rounded", "system-ui", "sans-serif"],
+        sans: ["Inter", "system-ui", "sans-serif"],
+      },
+      boxShadow: {
+        card: "0 1px 2px rgb(var(--shade) / 0.04), 0 8px 24px -8px rgb(var(--shade) / 0.12)",
+        "card-lg": "0 2px 4px rgb(var(--shade) / 0.05), 0 20px 48px -16px rgb(var(--shade) / 0.18)",
+        float: "0 24px 64px -20px rgb(var(--shade) / 0.28)",
+        press: "0 1px 2px rgb(var(--shade) / 0.08) inset",
+      },
+      borderRadius: { xl: "1.1rem", "2xl": "1.4rem", "3xl": "1.8rem" },
+      animation: {
+        "fade-up": "fadeUp .35s cubic-bezier(.22,1,.36,1) both",
+        "fade-in": "fadeIn .25s ease-out both",
+        "pop-in": "popIn .22s cubic-bezier(.34,1.56,.64,1) both",
+        "scale-in": "scaleIn .18s ease-out both",
+        shimmer: "shimmer 1.6s infinite",
+        "pulse-soft": "pulseSoft 2s ease-in-out infinite",
+        flip: "flip .45s cubic-bezier(.22,1,.36,1) both",
+      },
+      keyframes: {
+        fadeUp: { "0%": { opacity: 0, transform: "translateY(10px)" }, "100%": { opacity: 1, transform: "translateY(0)" } },
+        fadeIn: { "0%": { opacity: 0 }, "100%": { opacity: 1 } },
+        popIn: { "0%": { opacity: 0, transform: "scale(.94)" }, "100%": { opacity: 1, transform: "scale(1)" } },
+        scaleIn: { "0%": { opacity: 0, transform: "scale(.97)" }, "100%": { opacity: 1, transform: "scale(1)" } },
+        shimmer: { "0%": { backgroundPosition: "-200% 0" }, "100%": { backgroundPosition: "200% 0" } },
+        pulseSoft: { "0%,100%": { opacity: 1 }, "50%": { opacity: .55 } },
+        flip: { "0%": { transform: "rotateY(0deg)" }, "100%": { transform: "rotateY(180deg)" } },
+      },
+    },
+  },
+  plugins: [],
+};

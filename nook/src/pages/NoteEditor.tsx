@@ -1,0 +1,203 @@
+import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { useStore, useAllSubjects } from "../store";
+import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
+import { notify } from "../components/Toast";
+import { buildMindMap, buildStudyGuide, generateFlashcards, generateQuizFromText, keyTerms, summarize } from "../textTools";
+
+type Panel = null | "summary" | "guide" | "mindmap";
+
+export default function NoteEditor() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const notes = useStore((s) => s.notes);
+  const updateNote = useStore((s) => s.updateNote);
+  const deleteNote = useStore((s) => s.deleteNote);
+  const createDeck = useStore((s) => s.createDeck);
+  const addFlashcards = useStore((s) => s.addFlashcards);
+  const addNote = useStore((s) => s.addNote);
+  const createConversation = useStore((s) => s.createConversation);
+  const setConversationNote = useStore((s) => s.setConversationNote);
+  const subjects = useAllSubjects();
+
+  const note = notes.find((n) => n.id === id);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [expandedNode, setExpandedNode] = useState<string | null>(null);
+
+  if (!note) {
+    return (
+      <div className="flex flex-col items-center gap-4 px-6 py-16 text-center">
+        <p className="text-ink-soft">This note no longer exists.</p>
+        <button className="btn-primary" onClick={() => nav("/notes")}>Back to Notes</button>
+      </div>
+    );
+  }
+
+  const canUseTools = note.body.trim().length > 30;
+  const guide = useMemo(() => (canUseTools ? buildStudyGuide(note.body, note.subjectId, note.title) : null), [note.body, note.subjectId, note.title, canUseTools]);
+  const mindMap = useMemo(() => (canUseTools ? buildMindMap(note.title || "Note", note.body) : null), [note.body, note.title, canUseTools]);
+
+  function makeFlashcards() {
+    const cards = generateFlashcards(note!.body, 12);
+    if (cards.length === 0) {
+      notify("Add a bit more text first — I need a few sentences to build cards from.", "info");
+      return;
+    }
+    const deckId = createDeck(note!.title || "Note deck", note!.subjectId, note!.id);
+    addFlashcards(deckId, cards);
+    notify(`Created ${cards.length} flashcards.`, "success");
+    nav(`/flashcards/${deckId}`);
+  }
+
+  function makeQuiz() {
+    const questions = generateQuizFromText(note!.body, note!.subjectId, note!.title, 8);
+    if (questions.length === 0) {
+      notify("Add a bit more text first — I need a few sentences to build a quiz from.", "info");
+      return;
+    }
+    nav("/quizzes/play", { state: { questions, topic: note!.title, subjectId: note!.subjectId } });
+  }
+
+  function teachMe() {
+    const convoId = createConversation(note!.subjectId, note!.title);
+    setConversationNote(convoId, note!.id);
+    nav(`/learn/${convoId}`);
+  }
+
+  function saveGuideAsNote() {
+    if (!guide) return;
+    const body = [
+      `## Quick Overview\n${guide.overview}`,
+      `## Key Concepts\n${guide.concepts.map((c) => `- ${c}`).join("\n")}`,
+      guide.terms.length ? `## Important Terms\n${guide.terms.map((t) => `- **${t.term}** — ${t.def}`).join("\n")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    addNote({ title: `${note!.title} — Study Guide`, subjectId: note!.subjectId, body });
+    notify("Study guide saved as a new note.", "success");
+  }
+
+  return (
+    <div className="flex flex-col gap-4 px-4 pb-6 pt-6">
+      <div className="flex items-center justify-between">
+        <button className="flex items-center gap-1.5 text-sm font-semibold text-ink-soft" onClick={() => nav("/notes")}>
+          <Icon name="arrow-left" size={16} /> Notes
+        </button>
+        <button className="icon-btn" onClick={() => { deleteNote(note.id); nav("/notes"); }} aria-label="Delete note">
+          <Icon name="trash" size={16} />
+        </button>
+      </div>
+
+      <input
+        className="font-display text-xl font-bold text-ink outline-none"
+        value={note.title}
+        placeholder="Untitled note"
+        onChange={(e) => updateNote(note.id, { title: e.target.value })}
+      />
+
+      <div className="flex flex-wrap gap-1.5">
+        {subjects.map((s) => (
+          <button key={s.id} onClick={() => updateNote(note.id, { subjectId: note.subjectId === s.id ? null : s.id })} className={note.subjectId === s.id ? "chip-active" : "chip"}>
+            {s.emoji} {s.name}
+          </button>
+        ))}
+      </div>
+
+      <textarea
+        className="textarea min-h-[220px] flex-1"
+        placeholder="Type or paste your notes here…"
+        value={note.body}
+        onChange={(e) => updateNote(note.id, { body: e.target.value })}
+      />
+
+      {note.sourceImage && (
+        <img src={note.sourceImage} alt="Source scan" className="max-h-48 w-full rounded-xl object-cover" />
+      )}
+
+      <div>
+        <h2 className="mb-2 font-display text-base font-bold text-ink">AI actions</h2>
+        {!canUseTools && <p className="mb-2 text-xs text-ink-faint">Add a few sentences of notes to unlock these.</p>}
+        <div className="grid grid-cols-2 gap-2.5">
+          <ToolButton icon="sparkle" label="Summarize" disabled={!canUseTools} onClick={() => setPanel("summary")} />
+          <ToolButton icon="cards" label="Make flashcards" disabled={!canUseTools} onClick={makeFlashcards} />
+          <ToolButton icon="quiz" label="Create quiz" disabled={!canUseTools} onClick={makeQuiz} />
+          <ToolButton icon="book" label="Study guide" disabled={!canUseTools} onClick={() => setPanel("guide")} />
+          <ToolButton icon="map" label="Mind map" disabled={!canUseTools} onClick={() => setPanel("mindmap")} />
+          <ToolButton icon="sparkle" label="Teach me this" disabled={!canUseTools} onClick={teachMe} />
+        </div>
+      </div>
+
+      <Modal open={panel === "summary"} onClose={() => setPanel(null)} title="Quick Summary">
+        <p className="text-sm leading-relaxed text-ink">{summarize(note.body, 4)}</p>
+        <p className="mt-3 text-xs font-bold uppercase tracking-wide text-ink-faint">Key terms</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {keyTerms(note.body, 8).map((t) => (
+            <span key={t} className="pill">{t}</span>
+          ))}
+        </div>
+      </Modal>
+
+      <Modal open={panel === "guide"} onClose={() => setPanel(null)} title="Study Guide" wide>
+        {guide && (
+          <div className="space-y-4 text-sm">
+            <section>
+              <h3 className="mb-1 font-display font-bold text-ink">Quick Overview</h3>
+              <p className="text-ink-soft">{guide.overview}</p>
+            </section>
+            <section>
+              <h3 className="mb-1 font-display font-bold text-ink">Key Concepts</h3>
+              <div className="flex flex-wrap gap-1.5">{guide.concepts.map((c) => <span key={c} className="pill">{c}</span>)}</div>
+            </section>
+            {guide.terms.length > 0 && (
+              <section>
+                <h3 className="mb-1 font-display font-bold text-ink">Important Terms</h3>
+                <ul className="space-y-1">
+                  {guide.terms.map((t) => (
+                    <li key={t.term}><span className="font-semibold text-ink">{t.term}</span> <span className="text-ink-soft">— {t.def}</span></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section>
+              <h3 className="mb-1 font-display font-bold text-ink">Practice Questions</h3>
+              <ol className="list-decimal space-y-1 pl-4 text-ink-soft">
+                {guide.practiceQuestions.map((q) => <li key={q.id}>{q.prompt}</li>)}
+              </ol>
+            </section>
+            <button className="btn-primary w-full" onClick={saveGuideAsNote}>Save to Notes</button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={panel === "mindmap"} onClose={() => { setPanel(null); setExpandedNode(null); }} title="Mind Map">
+        {mindMap && (
+          <div className="flex flex-col items-center gap-4 py-2">
+            <div className="rounded-2xl bg-accent px-4 py-2.5 font-display font-bold text-on-accent">{mindMap.label}</div>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {mindMap.children.map((c) => (
+                <button key={c.id} onClick={() => setExpandedNode(expandedNode === c.id ? null : c.id)} className={`card-flat px-3.5 py-2 text-sm font-semibold ${expandedNode === c.id ? "border border-accent" : ""}`}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            {expandedNode && (
+              <p className="max-w-sm text-center text-sm text-ink-soft">
+                Tap another node to compare, or open this topic from Quiz/Flashcards to practice it directly.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+function ToolButton({ icon, label, onClick, disabled }: { icon: Parameters<typeof Icon>[0]["name"]; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button disabled={disabled} onClick={onClick} className="card press flex flex-col items-center gap-2 px-3 py-4 text-center disabled:opacity-40">
+      <Icon name={icon} size={19} className="text-accent-dark" />
+      <span className="text-xs font-semibold text-ink">{label}</span>
+    </button>
+  );
+}

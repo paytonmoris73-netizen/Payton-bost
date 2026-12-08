@@ -1,0 +1,107 @@
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { useStore } from "./store";
+import { BottomNav, DesktopSidebar } from "./components/BottomNav";
+import { Toaster } from "./components/Toast";
+
+import Onboarding from "./pages/Onboarding";
+import Home from "./pages/Home";
+import Learn from "./pages/Learn";
+import TutorChat from "./pages/TutorChat";
+import Scan from "./pages/Scan";
+import ScanResult from "./pages/ScanResult";
+import Planner from "./pages/Planner";
+import Profile from "./pages/Profile";
+import Notes from "./pages/Notes";
+import NoteEditor from "./pages/NoteEditor";
+import Flashcards from "./pages/Flashcards";
+import DeckStudy from "./pages/DeckStudy";
+import Quizzes from "./pages/Quizzes";
+import QuizPlay from "./pages/QuizPlay";
+import Subjects from "./pages/Subjects";
+import SubjectDashboard from "./pages/SubjectDashboard";
+import Mistakes from "./pages/Mistakes";
+import Focus from "./pages/Focus";
+import Progress from "./pages/Progress";
+import Settings from "./pages/Settings";
+import Premium from "./pages/Premium";
+
+function useThemeEffects() {
+  const theme = useStore((s) => s.theme);
+  const textScale = useStore((s) => s.textScale);
+  const reduceMotion = useStore((s) => s.reduceMotion);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = (dark: boolean) => root.classList.toggle("dark", dark);
+    if (theme === "system") {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      apply(mq.matches);
+      const onChange = (e: MediaQueryListEvent) => apply(e.matches);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    }
+    apply(theme === "dark");
+  }, [theme]);
+
+  useEffect(() => {
+    const scale = { sm: 0.925, md: 1, lg: 1.1, xl: 1.22 }[textScale];
+    document.documentElement.style.setProperty("--text-scale", String(scale));
+  }, [textScale]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+  }, [reduceMotion]);
+}
+
+function Shell() {
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-lg md:max-w-none">
+      <DesktopSidebar />
+      <main className="min-h-dvh w-full pb-20 md:mx-auto md:max-w-3xl md:pb-6">
+        <Outlet />
+      </main>
+      <BottomNav />
+    </div>
+  );
+}
+
+export default function App() {
+  useThemeEffects();
+  const onboarded = useStore((s) => s.onboarded);
+
+  return (
+    <BrowserRouter>
+      <Toaster />
+      {!onboarded ? (
+        <Onboarding />
+      ) : (
+        <Routes>
+          <Route element={<Shell />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/learn" element={<Learn />} />
+            <Route path="/learn/:conversationId" element={<TutorChat />} />
+            <Route path="/scan" element={<Scan />} />
+            <Route path="/scan/result" element={<ScanResult />} />
+            <Route path="/planner" element={<Planner />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/notes" element={<Notes />} />
+            <Route path="/notes/:id" element={<NoteEditor />} />
+            <Route path="/flashcards" element={<Flashcards />} />
+            <Route path="/flashcards/:deckId" element={<DeckStudy />} />
+            <Route path="/quizzes" element={<Quizzes />} />
+            <Route path="/quizzes/play" element={<QuizPlay />} />
+            <Route path="/subjects" element={<Subjects />} />
+            <Route path="/subjects/:id" element={<SubjectDashboard />} />
+            <Route path="/mistakes" element={<Mistakes />} />
+            <Route path="/focus" element={<Focus />} />
+            <Route path="/progress" element={<Progress />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/premium" element={<Premium />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      )}
+    </BrowserRouter>
+  );
+}

@@ -1,0 +1,62 @@
+/** Derived stats computed from raw store state — never stored twice, so they can't drift out of sync. */
+import { pct, startOfDay } from "./lib";
+import { computeStreak, levelFromXp } from "./gamify";
+import type { QuizResult, StudySession, TopicMastery } from "./types";
+
+export function topicMasteries(results: QuizResult[]): TopicMastery[] {
+  const map = new Map<string, TopicMastery>();
+  for (const r of results) {
+    const key = `${r.subjectId ?? "general"}::${r.topic}`;
+    const existing = map.get(key) ?? { subjectId: r.subjectId ?? "general", topic: r.topic, correct: 0, total: 0, lastPracticed: 0 };
+    for (const a of r.attempts) {
+      existing.total++;
+      if (a.correct) existing.correct++;
+    }
+    existing.lastPracticed = Math.max(existing.lastPracticed, r.at);
+    map.set(key, existing);
+  }
+  return [...map.values()];
+}
+
+export function weakestTopic(masteries: TopicMastery[]): TopicMastery | null {
+  const meaningful = masteries.filter((m) => m.total >= 3);
+  if (meaningful.length === 0) return null;
+  return meaningful.sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total))[0];
+}
+
+export function strongestTopic(masteries: TopicMastery[]): TopicMastery | null {
+  const meaningful = masteries.filter((m) => m.total >= 3);
+  if (meaningful.length === 0) return null;
+  return meaningful.sort((a, b) => pct(b.correct, b.total) - pct(a.correct, a.total))[0];
+}
+
+export function subjectAccuracy(masteries: TopicMastery[], subjectId: string): number {
+  const rows = masteries.filter((m) => m.subjectId === subjectId);
+  const correct = rows.reduce((s, r) => s + r.correct, 0);
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  return pct(correct, total);
+}
+
+export function activeDaysFrom(sessions: StudySession[], extra: number[] = []): number[] {
+  return [...sessions.map((s) => s.at), ...extra];
+}
+
+export function currentStreak(sessions: StudySession[], extra: number[] = [], now = Date.now()): number {
+  return computeStreak(activeDaysFrom(sessions, extra), now);
+}
+
+export function totalStudyMinutes(sessions: StudySession[], sinceMs = 0): number {
+  return sessions.filter((s) => s.at >= sinceMs).reduce((sum, s) => sum + s.minutes, 0);
+}
+
+export function todayMinutes(sessions: StudySession[], now = Date.now()): number {
+  return totalStudyMinutes(sessions, startOfDay(now));
+}
+
+export function weekMinutes(sessions: StudySession[], now = Date.now()): number {
+  return totalStudyMinutes(sessions, startOfDay(now) - 6 * 86_400_000);
+}
+
+export function levelInfo(xp: number) {
+  return levelFromXp(xp);
+}

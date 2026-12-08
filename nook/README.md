@@ -1,0 +1,63 @@
+# Nook
+
+**Your personal AI study nook.** A warm, cream-and-espresso learning app: an AI tutor that hints before it answers, a homework scanner with real OCR and a real math solver, flashcards with proper spaced repetition, adaptive quizzes, a study planner with Exam Mode, a mistake library, and honest progress analytics — all working together instead of as disconnected tools.
+
+## Features
+
+- **AI Tutor** — chat with a tutor across six teaching personalities (Simple, Visual, Step-by-Step, Socratic, Challenge, Patient) and seven modes (Explain, Hint, Step-by-step, Quiz me, Teach me, Simplify, Example). Ground a conversation in one of your notes so answers stay on-topic. Uses Claude via a server function (`api/tutor.ts`), with a real **offline tutor** fallback (`src/tutorEngine.ts`) that solves math it can parse and works from your notes — and is honest when it has no source to explain something from, instead of inventing facts.
+- **Scan homework** — real OCR in the browser (Tesseract.js, no Nook server, no API key — it does fetch its English language model from Tesseract's own CDN on first use, then caches it) that splits a photo into individual problems, flags low-confidence reads for correction, and lets you Explain / Hint / Step-by-step / Solve / get a Similar problem / Quiz yourself on each one.
+- **Math engine** — a real, from-scratch solver (`src/mathSolver.ts`) for arithmetic, linear equations and quadratics, with genuine step-by-step working (not an LLM guess). Outside that scope, it says so and hands off to the AI Tutor rather than faking a solve.
+- **Notes → everything** — paste or scan notes, then generate a real extractive summary, key terms, flashcards, a fill-in-the-blank/MCQ quiz, a study guide, or a mind map, all from the same local text-analysis engine (`src/textTools.ts`).
+- **Flashcards** — proper SM-2 spaced repetition (`src/srs.ts`, the same algorithm Anki uses), confidence grading (Again/Hard/Good/Easy), and due-date labels ("Review tomorrow", "Review next week").
+- **Quizzes** — practice tests from a built-in question bank, from a flashcard deck, or generated from your notes; a dedicated adaptive mode raises or lowers difficulty question-to-question based on your streak. Every wrong answer is saved to **My Mistakes** automatically.
+- **Mistake Library** — explain or re-practice anything you got wrong, straight from the mistake.
+- **Planner** — assignments with auto-prioritized due dates, a real daily plan built from what's actually due/weak/overdue, and **Exam Mode**: give it a date and topics and it builds a day-by-day schedule, rescheduling missed days onto what's left instead of losing them.
+- **Subjects & knowledge map** — per-subject mastery from real quiz accuracy, strong/weak topics, and a tappable topic map color-coded by how you're actually doing.
+- **Focus Mode** — a 25/5 Pomodoro timer with a post-session reflection that saves to Notes.
+- **Progress & Profile** — streaks, XP/levels, achievements, weekly study-time chart, subject breakdown, and a generated weekly report — all computed live from your real activity, nothing hardcoded.
+- **Voice** — real browser speech: read any tutor reply aloud, or dictate your question (Web Speech API, no key needed; support varies by browser).
+- **Premium (simulated, test mode)** — monthly/yearly plans that unlock unlimited AI messages/scans, Exam Mode, analytics and voice. **No real payment provider is connected and no money moves.**
+- Local-first: everything lives in your browser (`localStorage`); export/import a JSON backup from Settings.
+
+## AI Tutor setup (optional)
+
+The AI Tutor calls Claude from `api/tutor.ts` (a Vercel serverless function) so your API key never reaches the browser.
+
+1. Deploy `nook/` as a Vercel project (root directory `nook`).
+2. Add the environment variable `ANTHROPIC_API_KEY`. Optionally set `TUTOR_MODEL` (default `claude-opus-5-5`).
+
+Without the key — or under plain `npm run dev`, where `/api` doesn't run — Nook uses its offline tutor (labelled "Offline tutor" in chat), which solves math it can parse, works from attached notes, and quizzes from the built-in bank, but won't invent facts it has no source for. Everything else (scanning, flashcards, planner, notes tools) works fully offline regardless.
+
+## Tech
+
+React 18 · TypeScript (strict) · Vite · Tailwind CSS · Zustand · Tesseract.js (OCR) · Web Speech API (voice) · Anthropic SDK (server function)
+
+## Tests
+
+```bash
+cd nook
+npm run test:unit
+```
+
+Covers the spaced-repetition scheduler, math solver, text-tools generators, gamification (streaks/levels), the planner/exam-mode scheduler, and backup round-trips.
+
+## Run it
+
+```bash
+cd nook
+npm install
+npm run dev
+```
+
+Open http://localhost:5176 (best viewed at phone width).
+
+## Build
+
+```bash
+npm run build
+npm run preview
+```
+
+## What's not included
+
+No account system or cloud sync (local-only, by design, like the other apps in this repo). No real payment processing. Collaborative/social study features, a full engine-level knowledge graph, and multi-document cross-referencing from the extended spec aren't built — the local text tools work on one note/scan at a time.

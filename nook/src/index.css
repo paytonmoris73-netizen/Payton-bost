@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   NOOK · warm, calm, rounded design system
+   - Colours are RGB-triplet tokens; html.dark swaps them (a real dark espresso
+     palette, not an inversion — see below).
+   - html.reduce-motion turns decorative animation off for anyone who asked.
+   - --text-scale (set from Settings → Accessibility) scales all rem type.
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(.22,1,.36,1);
+  --ease-pop: cubic-bezier(.34,1.56,.64,1);
+  --text-scale: 1;
+
+  /* ---- light: warm ivory desk, soft beige cards, espresso ink ---- */
+  --bg: 251 244 232;          /* warm ivory page */
+  --surface: 255 251 244;     /* cream card */
+  --surface-2: 244 233 214;   /* sunken beige (inputs, pills) */
+  --ink: 58 44 34;            /* espresso */
+  --ink-soft: 120 101 84;     /* secondary text, AA on cream */
+  --ink-faint: 165 148 130;
+  --line: 233 219 196;        /* hairlines */
+  --shade: 58 44 34;
+
+  --accent: 201 140 74;       /* warm caramel */
+  --accent-dark: 171 109 48;
+  --accent-soft: 240 221 193;
+  --on-accent: 255 251 244;
+
+  --green: 108 148 92;
+  --green-soft: 223 233 210;
+  --amber: 198 141 46;
+  --amber-soft: 243 227 190;
+  --red: 190 88 72;
+  --red-soft: 243 219 212;
+  --gold: 196 150 63;
+  --gold-soft: 247 235 205;
+
+  color-scheme: light;
+}
+
+html.dark {
+  /* ---- dark: deep espresso, warm charcoal, muted cream text ---- */
+  --bg: 26 20 16;
+  --surface: 38 30 24;
+  --surface-2: 49 39 31;
+  --ink: 240 230 217;
+  --ink-soft: 190 171 153;
+  --ink-faint: 140 123 107;
+  --line: 61 49 40;
+  --shade: 0 0 0;
+
+  --accent: 224 164 103;
+  --accent-dark: 196 136 78;
+  --accent-soft: 64 50 37;
+  --on-accent: 32 24 18;
+
+  --green: 142 180 124;
+  --green-soft: 42 54 36;
+  --amber: 216 173 97;
+  --amber-soft: 56 46 28;
+  --red: 215 128 112;
+  --red-soft: 58 36 32;
+  --gold: 221 184 110;
+  --gold-soft: 54 46 28;
+  color-scheme: dark;
+}
+
+* { -webkit-tap-highlight-color: transparent; }
+html { font-size: calc(16px * var(--text-scale)); }
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  min-height: 100dvh;
+}
+h1, h2, h3, .font-display { font-family: theme("fontFamily.display"); }
+
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+::selection { background: rgb(var(--accent) / .35); }
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-surface shadow-card border border-line/60;
+  }
+  .card-flat {
+    @apply rounded-2xl bg-surface-2/70 border border-line/50;
+  }
+  .press {
+    @apply active:scale-[0.97] transition-transform duration-150;
+  }
+  .btn {
+    @apply press inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold whitespace-nowrap select-none disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-on-accent shadow-card hover:bg-accent-dark;
+  }
+  .btn-secondary {
+    @apply btn bg-surface-2 text-ink hover:bg-line/70;
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-ink-soft hover:bg-surface-2;
+  }
+  .btn-sm { @apply px-3.5 py-2 text-xs; }
+  .icon-btn {
+    @apply press grid place-items-center h-10 w-10 rounded-full bg-surface-2 text-ink hover:bg-line/70;
+  }
+  .input, .textarea {
+    @apply w-full rounded-xl bg-surface-2 border border-transparent px-4 py-3 text-sm text-ink placeholder:text-ink-faint outline-none focus:border-accent/60 focus:bg-surface transition-colors;
+  }
+  .textarea { @apply resize-none; }
+  .chip {
+    @apply press shrink-0 rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-ink-soft hover:border-accent/50 hover:text-ink whitespace-nowrap;
+  }
+  .chip-active {
+    @apply chip border-accent bg-accent-soft text-accent-dark;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-ink-soft;
+  }
+  .badge-gold {
+    @apply inline-flex items-center gap-1 rounded-full bg-gold-soft px-2.5 py-1 text-[11px] font-bold text-gold;
+  }
+  .divider { @apply h-px w-full bg-line; }
+  .skeleton {
+    @apply animate-shimmer rounded-xl bg-[length:200%_100%];
+    background-image: linear-gradient(90deg, rgb(var(--surface-2)) 25%, rgb(var(--line)) 37%, rgb(var(--surface-2)) 63%);
+  }
+  .bubble-user {
+    @apply ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-accent-soft px-4 py-3 text-[0.95rem] leading-relaxed text-ink;
+  }
+  .bubble-ai {
+    @apply mr-auto max-w-[88%] rounded-2xl rounded-bl-md bg-surface px-4 py-3 text-[0.95rem] leading-relaxed text-ink shadow-card border border-line/60;
+  }
+  .ring-progress { transform: rotate(-90deg); }
+  .nav-item {
+    @apply flex flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-ink-faint;
+  }
+  .nav-item-active { @apply text-accent-dark; }
+  .focus-ring { @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2; }
+}
