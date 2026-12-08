@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#0a3a4a">
+<meta name="theme-color" content="#072450">
 <meta name="description" content="GULP! — Eat. Grow. Evolve. Survive. An underwater survival and evolution game.">
 <title>GULP!</title>
 <link rel="icon" href="icon.svg">
@@ -14,91 +14,129 @@
 
 <div id="menu" class="screen">
   <canvas id="menuBg"></canvas>
-  <div class="menuContent">
-    <h1 class="logo">GULP<span class="bang">!</span></h1>
-    <p class="tagline">Eat. Grow. Evolve. Survive.</p>
-    <div class="menuButtons">
-      <button id="btnPlay" class="btn btnPrimary">Play</button>
-      <button id="btnCollection" class="btn">Fish Collection</button>
-      <button id="btnStats" class="btn">Statistics</button>
-      <button id="btnSettings" class="btn">Settings</button>
+  <div class="menuTopBar">
+    <div class="playerChip">
+      <div class="avatarCircle">🐟</div>
+      <div class="playerInfo">
+        <span class="playerName">Player</span>
+        <span class="playerLevelPill">Lv. <span id="menuPlayerLevel">1</span></span>
+      </div>
     </div>
-    <div class="menuFooter">Best survival: <span id="bestTime">0:00</span> &middot; Eaten: <span id="bestEaten">0</span></div>
+    <div class="currencyRow">
+      <div class="currencyPill pearl" title="Pearls earned from creatures eaten"><span class="curIcon">🦪</span><span id="pearlCount">0</span></div>
+      <div class="currencyPill gem" title="Gems earned from species discovered"><span class="curIcon">💎</span><span id="gemCount">0</span></div>
+    </div>
+  </div>
+
+  <div class="menuCenter">
+    <div class="menuCard glossyPanel">
+      <h1 class="logo">GULP<span class="bang">!</span></h1>
+      <p class="tagline">EAT. GROW. EVOLVE. <span class="accent">SURVIVE.</span></p>
+      <button id="btnPlay" class="btn3d btnPlay">▶ PLAY</button>
+      <div class="menuFooter">👑 Best survival: <span id="bestTime">0:00</span> &nbsp;·&nbsp; 🍽 Best eaten: <span id="bestEaten">0</span></div>
+    </div>
+
+    <div class="menuSideNav">
+      <button id="btnCollection" class="navBtn"><span class="navIcon">🐠</span>Fish Collection</button>
+      <button id="btnStats" class="navBtn"><span class="navIcon">🏆</span>Statistics</button>
+      <button id="btnSettings" class="navBtn"><span class="navIcon">⚙️</span>Settings</button>
+    </div>
   </div>
 </div>
 
 <div id="collectionPanel" class="panel hidden">
-  <div class="panelCard">
-    <h2>Fish Collection</h2>
-    <div id="collectionList" class="collectionGrid"></div>
-    <button class="btn btnPrimary panelClose">Close</button>
+  <div class="panelCard panelCardWide glossyPanel">
+    <div class="panelHeader">
+      <h2>🐠 Fish Collection</h2>
+      <button class="panelCloseX panelClose">✕</button>
+    </div>
+    <div class="rarityTabs" id="rarityTabs">
+      <button class="rarityTab active" data-rarity="all">All</button>
+      <button class="rarityTab" data-rarity="common">Common</button>
+      <button class="rarityTab" data-rarity="uncommon">Uncommon</button>
+      <button class="rarityTab" data-rarity="rare">Rare</button>
+      <button class="rarityTab" data-rarity="epic">Epic</button>
+      <button class="rarityTab" data-rarity="legendary">Legendary</button>
+    </div>
+    <div class="collectionLayout">
+      <div id="collectionList" class="collectionGrid"></div>
+      <div id="collectionDetail" class="collectionDetail">
+        <div class="detailPlaceholder">Select a fish to see details</div>
+      </div>
+    </div>
   </div>
 </div>
 
 <div id="statsPanel" class="panel hidden">
-  <div class="panelCard">
-    <h2>Statistics</h2>
+  <div class="panelCard glossyPanel">
+    <div class="panelHeader">
+      <h2>🏆 Statistics</h2>
+      <button class="panelCloseX panelClose">✕</button>
+    </div>
     <div id="statsList" class="statsList"></div>
-    <button class="btn btnPrimary panelClose">Close</button>
   </div>
 </div>
 
 <div id="settingsPanel" class="panel hidden">
-  <div class="panelCard">
-    <h2>Settings</h2>
-    <label class="settingRow"><span>Sound</span><input type="checkbox" id="toggleSound" checked></label>
-    <label class="settingRow"><span>Music</span><input type="checkbox" id="toggleMusic" checked></label>
-    <label class="settingRow"><span>Control scheme</span>
+  <div class="panelCard glossyPanel">
+    <div class="panelHeader">
+      <h2>⚙️ Settings</h2>
+      <button class="panelCloseX panelClose">✕</button>
+    </div>
+    <label class="settingRow"><span>🔊 Sound Effects</span><input type="checkbox" id="toggleSound" checked></label>
+    <label class="settingRow"><span>🎵 Music</span><input type="checkbox" id="toggleMusic" checked></label>
+    <label class="settingRow"><span>🎮 Control Mode</span>
       <select id="controlScheme">
         <option value="keys">WASD / Arrows</option>
         <option value="mouse">Mouse follow</option>
       </select>
     </label>
-    <button class="btn btnPrimary panelClose">Close</button>
   </div>
 </div>
 
 <div id="hud" class="hidden">
   <div class="hudTop">
-    <div class="growthWrap">
+    <div class="growthWrap glossyChip">
       <div class="levelBadge" id="levelBadge">1</div>
       <div class="growthBarOuter">
         <div class="growthBarInner" id="growthBar"></div>
         <span class="growthLabel" id="growthLabel">Fry</span>
       </div>
     </div>
-    <button id="btnPause" class="iconBtn">❙❙</button>
+    <div class="hudRightStats">
+      <div class="statPill"><span>⏱</span><span id="survivalTimer">0:00</span></div>
+      <div class="statPill"><span>🍽</span><span id="eatenCounter">0</span></div>
+      <button id="btnPause" class="iconBtn">❙❙</button>
+    </div>
   </div>
   <div class="abilityBar" id="abilityBar"></div>
-  <div class="survivalTimer" id="survivalTimer">0:00</div>
-  <div class="eatenCounter" id="eatenCounter">🍽 0</div>
   <div id="discoveryToast" class="discoveryToast hidden"></div>
 </div>
 
 <div id="pauseScreen" class="screen hidden">
-  <div class="menuContent">
-    <h2 class="logo" style="font-size:2.4rem">Paused</h2>
+  <div class="menuCard glossyPanel">
+    <h2 class="logo" style="font-size:2.2rem">Paused</h2>
     <div class="menuButtons">
-      <button id="btnResume" class="btn btnPrimary">Resume</button>
-      <button id="btnRestartFromPause" class="btn">Restart</button>
-      <button id="btnMenuFromPause" class="btn">Main Menu</button>
+      <button id="btnResume" class="btn3d btnPlay">Resume</button>
+      <button id="btnRestartFromPause" class="btn3d btnSecondary">Restart</button>
+      <button id="btnMenuFromPause" class="btn3d btnSecondary">Main Menu</button>
     </div>
   </div>
 </div>
 
 <div id="resultsScreen" class="screen hidden">
-  <div class="menuContent">
-    <h2 class="logo" style="font-size:2.6rem" id="resultsTitle">GULP'D!</h2>
+  <div class="menuCard glossyPanel">
+    <h2 class="logo" style="font-size:2.4rem" id="resultsTitle">GULP'D!</h2>
     <div class="resultsGrid">
-      <div class="resultStat"><span class="resultLabel">Time Survived</span><span class="resultValue" id="resTime">0:00</span></div>
-      <div class="resultStat"><span class="resultLabel">Creatures Eaten</span><span class="resultValue" id="resEaten">0</span></div>
-      <div class="resultStat"><span class="resultLabel">Growth Reached</span><span class="resultValue" id="resGrowth">Fry</span></div>
-      <div class="resultStat"><span class="resultLabel">Species Discovered</span><span class="resultValue" id="resDiscovered">0</span></div>
+      <div class="resultStat"><span class="resultIcon">⏱</span><span class="resultLabel">Time Survived</span><span class="resultValue" id="resTime">0:00</span></div>
+      <div class="resultStat"><span class="resultIcon">🍽</span><span class="resultLabel">Creatures Eaten</span><span class="resultValue" id="resEaten">0</span></div>
+      <div class="resultStat"><span class="resultIcon">📈</span><span class="resultLabel">Growth Reached</span><span class="resultValue" id="resGrowth">Fry</span></div>
+      <div class="resultStat"><span class="resultIcon">🔍</span><span class="resultLabel">Species Discovered</span><span class="resultValue" id="resDiscovered">0</span></div>
     </div>
-    <div id="newRecord" class="newRecord hidden">✨ New Best! ✨</div>
+    <div id="newRecord" class="newRecord hidden">👑 New Record! 👑</div>
     <div class="menuButtons">
-      <button id="btnRestart" class="btn btnPrimary">Swim Again</button>
-      <button id="btnMainMenu" class="btn">Main Menu</button>
+      <button id="btnRestart" class="btn3d btnPlay">↻ Swim Again</button>
+      <button id="btnMainMenu" class="btn3d btnSecondary">Main Menu</button>
     </div>
   </div>
 </div>

@@ -53,20 +53,29 @@ const Audio_ = (() => {
 /* ---------- SPECIES DEFINITIONS ---------- */
 // size = relative body radius (world units). Player eats anything with size < player.size*0.85.
 const SPECIES = {
-  plankton:   { name: "Plankton",        size: 3,  speed: 4,  color: "#bdf2c8", type: "food",     shape: "speck",  points: 2,  rarity: "common" },
-  shrimp:     { name: "Shrimp",          size: 6,  speed: 18, color: "#ffb3a7", type: "food",     shape: "shrimp", points: 4,  rarity: "common" },
-  crab:       { name: "Small Crab",      size: 8,  speed: 10, color: "#ff8c5a", type: "food",     shape: "crab",   points: 6,  rarity: "common" },
-  minnow:     { name: "Minnow",          size: 9,  speed: 30, color: "#ffe066", type: "food",     shape: "fish",   points: 7,  rarity: "common" },
-  tropical:   { name: "Tropical Fish",   size: 13, speed: 26, color: "#5ad1e6", type: "food",     shape: "fish",   points: 11, rarity: "common" },
-  damsel:     { name: "Damselfish",      size: 16, speed: 32, color: "#8a6bff", type: "food",     shape: "fish",   points: 15, rarity: "common" },
-  parrot:     { name: "Parrotfish",      size: 22, speed: 20, color: "#2ee6a8", type: "food",     shape: "fish",   points: 20, rarity: "uncommon" },
-  medium:     { name: "Medium Fish",     size: 28, speed: 24, color: "#f2a65a", type: "dual",     shape: "fish",   points: 26, rarity: "uncommon" },
-  grouper:    { name: "Grouper",         size: 40, speed: 18, color: "#9a7b4f", type: "dual",     shape: "fish",   points: 34, rarity: "uncommon" },
-  barracuda:  { name: "Barracuda",       size: 46, speed: 48, color: "#c9d6dd", type: "predator", shape: "torpedo",points: 0,  rarity: "rare", detect: 320, chase: 1.35 },
-  moray:      { name: "Moray Eel",       size: 50, speed: 30, color: "#5a6b2e", type: "predator", shape: "eel",    points: 0,  rarity: "rare", detect: 220, chase: 1.1, ambush: true },
-  reefshark:  { name: "Reef Shark",      size: 60, speed: 40, color: "#8fa3ad", type: "predator", shape: "shark",  points: 0,  rarity: "rare", detect: 380, chase: 1.3 },
-  hammerhead: { name: "Hammerhead",      size: 72, speed: 38, color: "#7d8f99", type: "predator", shape: "shark",  points: 0,  rarity: "epic", detect: 420, chase: 1.25 },
-  greatwhite: { name: "Great White",     size: 95, speed: 36, color: "#6b7b85", type: "predator", shape: "shark",  points: 0,  rarity: "legendary", detect: 460, chase: 1.2 },
+  plankton:   { name: "Plankton",        size: 3,  speed: 4,  color: "#bdf2c8", type: "food",     shape: "speck",  points: 2,  rarity: "common", blurb: "Barely a snack, but it's a start. Everyone's first bite." },
+  shrimp:     { name: "Shrimp",          size: 6,  speed: 18, color: "#ffb3a7", type: "food",     shape: "shrimp", points: 4,  rarity: "common", blurb: "Twitchy, quick, and slightly offended by being food." },
+  crab:       { name: "Small Crab",      size: 8,  speed: 10, color: "#ff8c5a", type: "food",     shape: "crab",   points: 6,  rarity: "common", blurb: "Sidesteps through life. Still gets gulped." },
+  minnow:     { name: "Minnow",          size: 9,  speed: 30, color: "#ffe066", type: "food",     shape: "fish",   points: 7,  rarity: "common", blurb: "Fast, golden, and gone in one bite." },
+  tropical:   { name: "Tropical Fish",   size: 13, speed: 26, color: "#5ad1e6", type: "food",     shape: "fish",   points: 11, rarity: "common", blurb: "Reef royalty, color-wise. Flavor-wise, still lunch." },
+  damsel:     { name: "Damselfish",      size: 16, speed: 32, color: "#8a6bff", type: "food",     shape: "fish",   points: 15, rarity: "common", blurb: "Fiercely territorial about a patch of coral it will not keep." },
+  parrot:     { name: "Parrotfish",      size: 22, speed: 20, color: "#2ee6a8", type: "food",     shape: "fish",   points: 20, rarity: "uncommon", blurb: "Chews coral all day. Dreams of being left alone." },
+  medium:     { name: "Medium Fish",     size: 28, speed: 24, color: "#f2a65a", type: "dual",     shape: "fish",   points: 26, rarity: "uncommon", blurb: "Big enough to bully small fry, small enough to regret it." },
+  grouper:    { name: "Grouper",         size: 40, speed: 18, color: "#9a7b4f", type: "dual",     shape: "fish",   points: 34, rarity: "uncommon", blurb: "A boulder with fins and a grudge." },
+  barracuda:  { name: "Barracuda",       size: 46, speed: 48, color: "#c9d6dd", type: "predator", shape: "torpedo",points: 0,  rarity: "rare", detect: 320, chase: 1.35, blurb: "A silver streak with opinions about your survival." },
+  moray:      { name: "Moray Eel",       size: 50, speed: 30, color: "#5a6b2e", type: "predator", shape: "eel",    points: 0,  rarity: "rare", detect: 220, chase: 1.1, ambush: true, blurb: "Waits in the rocks. Has excellent patience, terrible manners." },
+  reefshark:  { name: "Reef Shark",      size: 60, speed: 40, color: "#8fa3ad", type: "predator", shape: "shark",  points: 0,  rarity: "rare", detect: 380, chase: 1.3, blurb: "The reef's middle management. Always on patrol." },
+  hammerhead: { name: "Hammerhead",      size: 72, speed: 38, color: "#7d8f99", type: "predator", shape: "shark",  points: 0,  rarity: "epic", detect: 420, chase: 1.25, blurb: "That head shape is doing a lot of structural work." },
+  greatwhite: { name: "Great White",     size: 95, speed: 36, color: "#6b7b85", type: "predator", shape: "shark",  points: 0,  rarity: "legendary", detect: 460, chase: 1.2, blurb: "The ocean's final exam. Good luck." },
+};
+const RARITY_COLORS = {
+  common: "#9db4c0", uncommon: "#2ee6a8", rare: "#4fa8ff", epic: "#b46bff", legendary: "#ffd24a",
+};
+const ABILITY_COLORS = {
+  dash:       ["#5fe3ff", "#1d8fd1"],
+  speedboost: ["#ffe066", "#ff9d1f"],
+  camo:       ["#b4ffd9", "#2ee6a8"],
+  shield:     ["#cfe0ff", "#4fa8ff"],
 };
 const FOOD_KEYS = Object.keys(SPECIES).filter(k => SPECIES[k].type === "food" || SPECIES[k].type === "dual");
 const PREDATOR_KEYS = Object.keys(SPECIES).filter(k => SPECIES[k].type === "predator" || SPECIES[k].type === "dual");
@@ -493,7 +502,7 @@ function handleEatingCollisions() {
         discoverSpecies(e.key);
         addGrowth(e.def.points);
         runStats.eaten++;
-        document.getElementById("eatenCounter").textContent = `🍽 ${runStats.eaten}`;
+        document.getElementById("eatenCounter").textContent = runStats.eaten;
         spawnEatParticles(e.x, e.y, e.def.color, e.size > 20 ? 16 : 8);
         spawnFloatingText(e.x, e.y, `+${e.def.points}`, "#ffe066");
         (e.size > 25 ? Audio_.eatBig : Audio_.eat)();
@@ -878,6 +887,9 @@ function renderAbilityBar() {
     const ready = as.cooldownLeft <= 0;
     const slot = document.createElement("div");
     slot.className = "abilitySlot" + (ready ? " ready" : "");
+    const colors = ABILITY_COLORS[key] || ["#2c6fc9", "#184a93"];
+    slot.style.setProperty("--ability-color-1", colors[0]);
+    slot.style.setProperty("--ability-color-2", colors[1]);
     slot.innerHTML = `<span>${def.icon}</span><span class="keyHint">${i + 1}</span>`;
     if (!ready) {
       const overlay = document.createElement("div");
@@ -899,7 +911,7 @@ function startRun() {
   runStats = { time: 0, eaten: 0, startedAt: performance.now() };
   camera = { x: player.x - innerWidth / 2, y: player.y - innerHeight / 2, zoom: 1 };
   populateEcosystem();
-  document.getElementById("eatenCounter").textContent = "🍽 0";
+  document.getElementById("eatenCounter").textContent = "0";
   document.getElementById("menu").classList.add("hidden");
   document.getElementById("resultsScreen").classList.add("hidden");
   document.getElementById("pauseScreen").classList.add("hidden");
@@ -986,18 +998,58 @@ function goToMenu() {
   document.getElementById("menu").classList.remove("hidden");
   document.getElementById("bestTime").textContent = fmtTime(save.bestTime);
   document.getElementById("bestEaten").textContent = save.bestEaten;
+  document.getElementById("menuPlayerLevel").textContent = save.bestLevel;
+  // Pearls/Gems are flavor currencies derived straight from real lifetime stats —
+  // there is no purchase economy wired up behind them.
+  document.getElementById("pearlCount").textContent = save.totalEaten.toLocaleString();
+  document.getElementById("gemCount").textContent = (Object.keys(save.discovered).length * 10).toLocaleString();
 }
 
-document.getElementById("btnCollection").addEventListener("click", () => {
+let collectionFilter = "all";
+function renderCollection() {
   const grid = document.getElementById("collectionList"); grid.innerHTML = "";
   for (const key in SPECIES) {
+    const def = SPECIES[key];
+    if (collectionFilter !== "all" && def.rarity !== collectionFilter) continue;
     const discovered = !!save.discovered[key];
     const item = document.createElement("div");
     item.className = "collectionItem" + (discovered ? "" : " locked");
-    item.innerHTML = `<span class="fishIcon">🐟</span>${discovered ? SPECIES[key].name : "???"}`;
+    item.style.setProperty("--rarity-color", RARITY_COLORS[def.rarity]);
+    item.innerHTML = `<span class="fishIcon">🐟</span><span>${discovered ? def.name : "???"}</span>`;
+    item.addEventListener("click", () => showCollectionDetail(key, discovered));
     grid.appendChild(item);
   }
+}
+function showCollectionDetail(key, discovered) {
+  document.querySelectorAll(".collectionItem").forEach(el => el.classList.remove("selected"));
+  const def = SPECIES[key];
+  const detail = document.getElementById("collectionDetail");
+  if (!discovered) {
+    detail.innerHTML = `<div class="detailIcon">🔒</div><div class="detailName">Undiscovered</div><div class="detailBlurb">Eat one in a run to unlock its entry.</div>`;
+    return;
+  }
+  detail.innerHTML = `
+    <div class="detailIcon">🐟</div>
+    <div class="detailName">${def.name}</div>
+    <div class="detailRarity" style="background:${RARITY_COLORS[def.rarity]}">${def.rarity}</div>
+    <div class="detailBlurb">${def.blurb || ""}</div>
+    <div class="detailStats"><span>Size: ${def.size}</span><span>${def.type === "predator" ? "Predator" : "Prey"}</span></div>
+  `;
+}
+document.getElementById("btnCollection").addEventListener("click", () => {
+  collectionFilter = "all";
+  document.querySelectorAll(".rarityTab").forEach(t => t.classList.toggle("active", t.dataset.rarity === "all"));
+  renderCollection();
+  document.getElementById("collectionDetail").innerHTML = `<div class="detailPlaceholder">Select a fish to see details</div>`;
   document.getElementById("collectionPanel").classList.remove("hidden");
+});
+document.querySelectorAll(".rarityTab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    collectionFilter = tab.dataset.rarity;
+    document.querySelectorAll(".rarityTab").forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    renderCollection();
+  });
 });
 document.getElementById("btnStats").addEventListener("click", () => {
   const list = document.getElementById("statsList");
