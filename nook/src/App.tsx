@@ -30,6 +30,7 @@ function useThemeEffects() {
   const theme = useStore((s) => s.theme);
   const textScale = useStore((s) => s.textScale);
   const reduceMotion = useStore((s) => s.reduceMotion);
+  const highContrast = useStore((s) => s.highContrast);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -52,6 +53,10 @@ function useThemeEffects() {
   useEffect(() => {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
   }, [reduceMotion]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("high-contrast", highContrast);
+  }, [highContrast]);
 }
 
 function Shell() {

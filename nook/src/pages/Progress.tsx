@@ -4,6 +4,9 @@ import { useStore, useAllSubjects } from "../store";
 import { Icon } from "../components/Icon";
 import { subjectAccuracy, topicMasteries, totalStudyMinutes } from "../selectors";
 import { DAY_MS, pct, startOfDay } from "../lib";
+import { subjectName } from "../data";
+import { KnowledgeMap } from "../components/KnowledgeMap";
+import { RecommendationCard } from "../components/Recommendations";
 
 type Range = "week" | "month" | "all";
 
@@ -90,6 +93,15 @@ export default function Progress() {
           </div>
         </div>
       )}
+
+      {masteries.length > 0 && (
+        <div className="card p-4">
+          <h2 className="mb-3 font-display font-bold text-ink">Knowledge Map</h2>
+          <KnowledgeMap masteries={masteries} subjectLabel={(id) => subjectName(id === "general" ? null : id, subjects)} />
+        </div>
+      )}
+
+      <RecommendationCard />
 
       <div className="card p-4">
         <h2 className="mb-2 font-display font-bold text-ink">Your Week</h2>

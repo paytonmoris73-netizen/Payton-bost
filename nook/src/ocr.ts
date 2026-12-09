@@ -34,18 +34,25 @@ export async function recognizeImage(file: File | Blob, onProgress?: (p: number)
  * previous problem so single-line OCR noise doesn't become its own "problem".
  */
 export function splitProblems(text: string): string[] {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const rawLines = text.split("\n").map((l) => l.trim());
   const marker = /^(\d{1,2}[.)]|\(?[a-dA-D][.)]|Q\d{1,2}[:.]?)\s*/;
   const problems: string[] = [];
   let current = "";
-  for (const line of lines) {
-    if (marker.test(line) && current) {
-      problems.push(current.trim());
+  for (const line of rawLines) {
+    if (!line) {
+      if (current) {
+        problems.push(current.trim());
+        current = "";
+      }
+      continue;
+    }
+    if (marker.test(line)) {
+      if (current) problems.push(current.trim());
       current = line.replace(marker, "").trim();
     } else {
       current = current ? `${current} ${line}` : line;
     }
   }
   if (current) problems.push(current.trim());
-  return problems.length ? problems : lines;
+  return problems.length ? problems : rawLines.filter(Boolean);
 }

@@ -40,6 +40,7 @@ interface DataState {
   theme: ThemeMode;
   textScale: TextScale;
   reduceMotion: boolean;
+  highContrast: boolean;
   voiceEnabled: boolean;
   notificationsEnabled: boolean;
   aiMemoryEnabled: boolean;
@@ -59,6 +60,7 @@ interface DataState {
   unlockedAchievements: string[];
   xp: number;
   lastContinue: { subjectId: string | null; topic: string | null; conversationId: string | null } | null;
+  dismissedRecommendationIds: string[];
 
   subscription: Subscription;
   usageDate: string;
@@ -73,6 +75,7 @@ interface Actions {
   setTheme: (t: ThemeMode) => void;
   setTextScale: (t: TextScale) => void;
   setReduceMotion: (b: boolean) => void;
+  setHighContrast: (b: boolean) => void;
   setVoiceEnabled: (b: boolean) => void;
   setNotificationsEnabled: (b: boolean) => void;
   setTeachingPersonality: (p: TeachingPersonality) => void;
@@ -122,6 +125,7 @@ interface Actions {
   addXp: (n: number) => void;
 
   setLastContinue: (c: { subjectId: string | null; topic: string | null; conversationId: string | null }) => void;
+  dismissRecommendation: (id: string) => void;
 
   subscribeplan: (plan: "monthly" | "yearly") => void;
   cancelPlan: () => void;
@@ -150,6 +154,7 @@ const initialData: DataState = {
   theme: "system",
   textScale: "md",
   reduceMotion: false,
+  highContrast: false,
   voiceEnabled: true,
   notificationsEnabled: true,
   aiMemoryEnabled: true,
@@ -169,6 +174,7 @@ const initialData: DataState = {
   unlockedAchievements: [],
   xp: 0,
   lastContinue: null,
+  dismissedRecommendationIds: [],
 
   subscription: { plan: "free", startedAt: null, renewsAt: null },
   usageDate: todayKey(),
@@ -202,6 +208,7 @@ export const useStore = create<Store>()(
       setTheme: (t) => set({ theme: t }),
       setTextScale: (t) => set({ textScale: t }),
       setReduceMotion: (b) => set({ reduceMotion: b }),
+      setHighContrast: (b) => set({ highContrast: b }),
       setVoiceEnabled: (b) => set({ voiceEnabled: b }),
       setNotificationsEnabled: (b) => set({ notificationsEnabled: b }),
       setTeachingPersonality: (p) => set({ teachingPersonality: p }),
@@ -308,6 +315,7 @@ export const useStore = create<Store>()(
       addXp: (n) => set((s) => ({ xp: Math.max(0, s.xp + n) })),
 
       setLastContinue: (c) => set({ lastContinue: c }),
+      dismissRecommendation: (id) => set((s) => (s.dismissedRecommendationIds.includes(id) ? {} : { dismissedRecommendationIds: [...s.dismissedRecommendationIds, id] })),
 
       subscribeplan: (plan) => {
         const period = plan === "monthly" ? 30 : 365;

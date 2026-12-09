@@ -5,8 +5,9 @@ import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { notify } from "../components/Toast";
 import { buildMindMap, buildStudyGuide, generateFlashcards, generateQuizFromText, keyTerms, summarize } from "../textTools";
+import type { QuizQuestion } from "../types";
 
-type Panel = null | "summary" | "guide" | "mindmap";
+type Panel = null | "summary" | "guide" | "mindmap" | "everything";
 
 export default function NoteEditor() {
   const { id } = useParams();
@@ -19,11 +20,15 @@ export default function NoteEditor() {
   const addNote = useStore((s) => s.addNote);
   const createConversation = useStore((s) => s.createConversation);
   const setConversationNote = useStore((s) => s.setConversationNote);
+  const addMessage = useStore((s) => s.addMessage);
   const subjects = useAllSubjects();
 
   const note = notes.find((n) => n.id === id);
   const [panel, setPanel] = useState<Panel>(null);
   const [expandedNode, setExpandedNode] = useState<string | null>(null);
+  const [everything, setEverything] = useState<{ deckId: string | null; cardCount: number; questions: QuizQuestion[] } | null>(null);
+  const [selection, setSelection] = useState("");
+  const [simplified, setSimplified] = useState<string | null>(null);
 
   if (!note) {
     return (
@@ -78,6 +83,52 @@ export default function NoteEditor() {
     notify("Study guide saved as a new note.", "success");
   }
 
+  function generateEverything() {
+    const cards = generateFlashcards(note!.body, 12);
+    let deckId: string | null = null;
+    if (cards.length) {
+      deckId = createDeck(note!.title || "Note deck", note!.subjectId, note!.id);
+      addFlashcards(deckId, cards);
+    }
+    const questions = generateQuizFromText(note!.body, note!.subjectId, note!.title, 8);
+    saveGuideAsNote();
+    setEverything({ deckId, cardCount: cards.length, questions });
+    setPanel("everything");
+    notify("Generated your full study package.", "success");
+  }
+
+  function explainSelection() {
+    const convoId = createConversation(note!.subjectId, note!.title);
+    setConversationNote(convoId, note!.id);
+    addMessage(convoId, { role: "user", text: `Explain this: "${selection}"` });
+    nav(`/learn/${convoId}`);
+  }
+
+  function simplifySelection() {
+    setSimplified(summarize(selection, 2));
+  }
+
+  function quizSelection() {
+    const questions = generateQuizFromText(selection, note!.subjectId, note!.title, 5);
+    if (questions.length === 0) {
+      notify("That selection's too short to quiz on — try selecting more text.", "info");
+      return;
+    }
+    nav("/quizzes/play", { state: { questions, topic: note!.title, subjectId: note!.subjectId } });
+  }
+
+  function flashcardSelection() {
+    const cards = generateFlashcards(selection, 6);
+    if (cards.length === 0) {
+      notify("Couldn't find clear facts in that selection to build cards from.", "info");
+      return;
+    }
+    const deckId = createDeck(note!.title || "Note deck", note!.subjectId, note!.id);
+    addFlashcards(deckId, cards);
+    notify(`Created ${cards.length} flashcards from your selection.`, "success");
+    nav(`/flashcards/${deckId}`);
+  }
+
   return (
     <div className="flex flex-col gap-4 px-4 pb-6 pt-6">
       <div className="flex items-center justify-between">
@@ -109,7 +160,25 @@ export default function NoteEditor() {
         placeholder="Type or paste your notes here…"
         value={note.body}
         onChange={(e) => updateNote(note.id, { body: e.target.value })}
+        onSelect={(e) => {
+          const el = e.currentTarget;
+          const sel = el.value.slice(el.selectionStart, el.selectionEnd).trim();
+          setSelection(sel.length > 3 ? sel : "");
+        }}
       />
+
+      {selection && (
+        <div className="card-flat flex flex-wrap items-center gap-2 p-3">
+          <span className="min-w-0 flex-1 truncate text-xs text-ink-soft">"{selection}"</span>
+          <button className="chip" onClick={explainSelection}>Explain</button>
+          <button className="chip" onClick={simplifySelection}>Simplify</button>
+          <button className="chip" onClick={quizSelection}>Quiz me</button>
+          <button className="chip" onClick={flashcardSelection}>Flashcard</button>
+          <button className="icon-btn h-7 w-7" onClick={() => setSelection("")} aria-label="Dismiss selection menu">
+            <Icon name="x" size={12} />
+          </button>
+        </div>
+      )}
 
       {note.sourceImage && (
         <img src={note.sourceImage} alt="Source scan" className="max-h-48 w-full rounded-xl object-cover" />
@@ -118,6 +187,9 @@ export default function NoteEditor() {
       <div>
         <h2 className="mb-2 font-display text-base font-bold text-ink">AI actions</h2>
         {!canUseTools && <p className="mb-2 text-xs text-ink-faint">Add a few sentences of notes to unlock these.</p>}
+        <button disabled={!canUseTools} onClick={generateEverything} className="btn-primary mb-2.5 w-full disabled:opacity-40">
+          <Icon name="stars" size={16} /> Generate everything
+        </button>
         <div className="grid grid-cols-2 gap-2.5">
           <ToolButton icon="sparkle" label="Summarize" disabled={!canUseTools} onClick={() => setPanel("summary")} />
           <ToolButton icon="cards" label="Make flashcards" disabled={!canUseTools} onClick={makeFlashcards} />
@@ -168,6 +240,38 @@ export default function NoteEditor() {
             <button className="btn-primary w-full" onClick={saveGuideAsNote}>Save to Notes</button>
           </div>
         )}
+      </Modal>
+
+      <Modal open={panel === "everything"} onClose={() => setPanel(null)} title="Your Study Package" wide>
+        {everything && (
+          <div className="space-y-3 text-sm">
+            <p className="text-ink-soft">
+              Built from "{note.title}": a study guide (saved to Notes), {everything.cardCount} flashcard{everything.cardCount === 1 ? "" : "s"}, a{" "}
+              {everything.questions.length}-question quiz, and an interactive mind map.
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {everything.deckId && (
+                <button className="btn-secondary" onClick={() => nav(`/flashcards/${everything.deckId}`)}>
+                  Study flashcards
+                </button>
+              )}
+              {everything.questions.length > 0 && (
+                <button
+                  className="btn-secondary"
+                  onClick={() => nav("/quizzes/play", { state: { questions: everything.questions, topic: note.title, subjectId: note.subjectId } })}
+                >
+                  Take quiz
+                </button>
+              )}
+              <button className="btn-secondary" onClick={() => setPanel("guide")}>View study guide</button>
+              <button className="btn-secondary" onClick={() => setPanel("mindmap")}>View mind map</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!simplified} onClose={() => setSimplified(null)} title="Simplified">
+        <p className="text-sm leading-relaxed text-ink">{simplified}</p>
       </Modal>
 
       <Modal open={panel === "mindmap"} onClose={() => { setPanel(null); setExpandedNode(null); }} title="Mind Map">

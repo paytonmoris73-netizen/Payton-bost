@@ -5,6 +5,7 @@ import { EmptyState } from "../components/EmptyState";
 import { subjectName } from "../data";
 import { QUESTION_BANK } from "../data";
 import { fmtDateTime } from "../lib";
+import { detectMistakePatterns } from "../selectors";
 
 export default function Mistakes() {
   const nav = useNavigate();
@@ -17,6 +18,7 @@ export default function Mistakes() {
 
   const active = mistakes.filter((m) => !m.resolved);
   const resolved = mistakes.filter((m) => m.resolved);
+  const patterns = detectMistakePatterns(mistakes);
 
   function explain(topic: string, subjectId: string | null) {
     const id = createConversation(subjectId, topic);
@@ -39,6 +41,24 @@ export default function Mistakes() {
         <h1 className="font-display text-2xl font-bold text-ink">My Mistakes</h1>
         <p className="text-sm text-ink-soft">Every mistake is a shortcut to what to practice next.</p>
       </div>
+
+      {patterns.length > 0 && (
+        <div className="card flex flex-col gap-2.5 border-amber/40 bg-amber-soft/40 p-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+            <Icon name="bolt" size={15} className="text-amber" /> Patterns spotted
+          </p>
+          {patterns.map((p) => (
+            <div key={p.key} className="flex items-center gap-2">
+              <span className="flex-1 text-sm text-ink">
+                You've missed <span className="font-semibold">{p.topic}</span> {p.count} times.
+              </span>
+              <button className="btn-sm btn-secondary shrink-0" onClick={() => practice(p.topic, p.subjectId)}>
+                Practice
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {active.length === 0 ? (
         <EmptyState icon="mistake" title="Nothing to review" body="Mistakes from quizzes automatically land here so you can turn them into practice." />

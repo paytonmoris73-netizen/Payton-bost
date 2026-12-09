@@ -7,7 +7,7 @@ export type IconName =
   | "cards" | "quiz" | "note" | "target" | "clock" | "trophy" | "settings" | "bulb" | "bolt" | "map"
   | "alert" | "crown" | "play" | "pause" | "volume" | "search" | "trash" | "edit" | "download" | "upload"
   | "sun" | "moon" | "arrow-left" | "arrow-right" | "refresh" | "bookmark" | "layers" | "graph" | "shield"
-  | "scan-line" | "mistake" | "stars" | "square" | "list" | "copy" | "zap";
+  | "scan-line" | "mistake" | "stars" | "square" | "list" | "copy" | "zap" | "code";
 
 const paths: Record<IconName, ReactNode> = {
   home: <path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z" />,
@@ -65,6 +65,7 @@ const paths: Record<IconName, ReactNode> = {
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M5.5 15.5h-1a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
   zap: <path d="M13 2 4 14h6l-1 8 9-12h-6z" />,
+  code: <path d="M8.5 7.5 3 12l5.5 4.5M15.5 7.5 21 12l-5.5 4.5M13.5 5l-3 14" />,
 };
 
 export function Icon({ name, size = 20, className = "", strokeWidth = 1.8 }: { name: IconName; size?: number; className?: string; strokeWidth?: number }) {

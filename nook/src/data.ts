@@ -49,6 +49,10 @@ export const QUESTION_BANK: QuizQuestion[] = [
   { id: "c1", type: "mcq", prompt: "What is the chemical symbol for gold?", choices: ["Go", "Gd", "Au", "Ag"], answer: "Au", explanation: "From the Latin 'aurum'.", subjectId: "chemistry", topic: "Periodic table", difficulty: 1 },
   { id: "p1", type: "mcq", prompt: "What is the SI unit of force?", choices: ["Joule", "Watt", "Newton", "Pascal"], answer: "Newton", explanation: "F = ma, measured in newtons (N).", subjectId: "physics", topic: "Mechanics", difficulty: 1 },
   { id: "cs1", type: "mcq", prompt: "What does 'O(n)' describe in algorithm analysis?", choices: ["Memory in bytes", "Linear time complexity", "A syntax error", "Constant space"], answer: "Linear time complexity", explanation: "Runtime grows proportionally with input size n.", subjectId: "cs", topic: "Big-O notation", difficulty: 2 },
+
+  { id: "m6", type: "multiselect", prompt: "Which of these are prime numbers?", choices: ["2", "4", "7", "9", "10"], answer: "2,7", explanation: "A prime has exactly two factors, 1 and itself. 4=2×2, 9=3×3, 10=2×5 are all composite.", subjectId: "math", topic: "Number properties", difficulty: 2 },
+  { id: "b5", type: "multiselect", prompt: "Which of these are found in plant cells but NOT animal cells?", choices: ["Cell wall", "Chloroplast", "Nucleus", "Mitochondria"], answer: "Cell wall,Chloroplast", explanation: "Both cell types have a nucleus and mitochondria. Only plant cells have a rigid cell wall and chloroplasts for photosynthesis.", subjectId: "biology", topic: "Cell structure", difficulty: 2 },
+  { id: "c2", type: "multiselect", prompt: "Which of these elements are noble gases?", choices: ["Helium", "Oxygen", "Neon", "Nitrogen"], answer: "Helium,Neon", explanation: "Noble gases (group 18) are nearly inert. Helium and neon are noble gases; oxygen and nitrogen are reactive diatomic gases.", subjectId: "chemistry", topic: "Periodic table", difficulty: 2 },
 ];
 
 export const GRADES = ["6th grade", "7th grade", "8th grade", "9th grade", "10th grade", "11th grade", "12th grade", "College"];

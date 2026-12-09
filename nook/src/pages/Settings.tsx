@@ -98,6 +98,7 @@ export default function Settings() {
 
       <Section title="Accessibility">
         <Toggle label="Reduce motion" checked={state.reduceMotion} onChange={state.setReduceMotion} />
+        <Toggle label="High contrast" checked={state.highContrast} onChange={state.setHighContrast} />
       </Section>
 
       <Section title="Goals & notifications">

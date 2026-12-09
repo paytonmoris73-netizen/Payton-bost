@@ -1,12 +1,16 @@
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
-import { greeting, fmtDue } from "../lib";
+import { greeting, fmtDue, startOfDay } from "../lib";
 import { Icon } from "../components/Icon";
 import { ProgressRing } from "../components/ProgressRing";
 import { subjectEmoji, subjectName } from "../data";
 import { currentStreak, todayMinutes, topicMasteries, weakestTopic } from "../selectors";
 import { buildDailyPlan, dueFlashcards } from "../planner";
 import { EmptyState } from "../components/EmptyState";
+import { RecommendationCard } from "../components/Recommendations";
+import { SearchSheet } from "../components/SearchSheet";
+import { pickDailyChallenge, DAILY_CHALLENGE_TOPIC } from "../challenge";
 
 export default function Home() {
   const nav = useNavigate();
@@ -20,6 +24,12 @@ export default function Home() {
   const lastContinue = useStore((s) => s.lastContinue);
   const conversations = useStore((s) => s.conversations);
   const examPlans = useStore((s) => s.examPlans);
+  const mySubjects = useStore((s) => s.mySubjects);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const challengeQuestions = useMemo(() => pickDailyChallenge(mySubjects, todayKey), [mySubjects, todayKey]);
+  const todayChallengeResult = quizResults.find((r) => r.topic === DAILY_CHALLENGE_TOPIC && startOfDay(r.at) === startOfDay(Date.now()));
 
   const minutesToday = todayMinutes(sessions);
   const streak = currentStreak(sessions);
@@ -46,9 +56,40 @@ export default function Home() {
           </h1>
           <p className="text-sm text-ink-soft">Ready to learn something today?</p>
         </div>
-        <Link to="/profile" className="flex items-center gap-1.5 rounded-full bg-amber-soft px-3 py-1.5 text-xs font-bold text-amber">
-          <Icon name="flame" size={16} /> {streak}
-        </Link>
+        <div className="flex items-center gap-2">
+          <button className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search">
+            <Icon name="search" size={17} />
+          </button>
+          <Link to="/profile" className="flex items-center gap-1.5 rounded-full bg-amber-soft px-3 py-1.5 text-xs font-bold text-amber">
+            <Icon name="flame" size={16} /> {streak}
+          </Link>
+        </div>
+      </div>
+
+      <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      <div className="card flex items-center gap-4 p-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gold-soft text-xl">
+          <Icon name="stars" size={22} className="text-gold" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-display font-bold text-ink">Daily Challenge</p>
+          <p className="text-xs text-ink-soft">
+            {todayChallengeResult
+              ? `${todayChallengeResult.attempts.filter((a) => a.correct).length}/${todayChallengeResult.attempts.length} correct today`
+              : "5 quick questions, picked for you"}
+          </p>
+        </div>
+        {todayChallengeResult ? (
+          <Icon name="check" size={18} className="shrink-0 text-green" />
+        ) : (
+          <button
+            className="btn-sm btn-primary shrink-0"
+            onClick={() => nav("/quizzes/play", { state: { questions: challengeQuestions, topic: DAILY_CHALLENGE_TOPIC, subjectId: null } })}
+          >
+            Start
+          </button>
+        )}
       </div>
 
       {nextExam && (
@@ -100,6 +141,8 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      <RecommendationCard />
 
       {upcomingAssignments.length > 0 && (
         <div>

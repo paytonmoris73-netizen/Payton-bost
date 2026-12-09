@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { summarize, keyTerms, generateFlashcards, generateQuizFromText, buildStudyGuide, buildMindMap } from "../src/textTools";
+import { summarize, keyTerms, generateFlashcards, generateQuizFromText, buildStudyGuide, buildMindMap, generateMatchingQuestion } from "../src/textTools";
 
 const TEXT =
   "Photosynthesis is the process plants use to convert sunlight into energy. Chlorophyll is the green pigment that absorbs light in plant cells. " +
@@ -38,5 +38,14 @@ assert.ok(map.children.length > 0, "mind map has child nodes");
 // Short / empty text degrades gracefully instead of throwing.
 assert.strictEqual(summarize("", 3), "");
 assert.deepStrictEqual(generateFlashcards("", 5), []);
+
+const matching = generateMatchingQuestion(TEXT, "biology", "Photosynthesis", 4);
+assert.ok(matching, "builds a matching question when there's enough real definition material");
+assert.strictEqual(matching!.type, "matching");
+assert.ok(matching!.pairs && matching!.pairs.length >= 3, "has at least 3 real term/definition pairs");
+for (const p of matching!.pairs!) {
+  assert.ok(p.left.length > 0 && p.right.length > 0, "every pair has a non-empty term and definition");
+}
+assert.strictEqual(generateMatchingQuestion("Too short.", null, "X"), null, "refuses to fabricate a matching question from thin material");
 
 console.log("textTools.test.ts passed");

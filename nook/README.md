@@ -4,19 +4,22 @@
 
 ## Features
 
-- **AI Tutor** — chat with a tutor across six teaching personalities (Simple, Visual, Step-by-Step, Socratic, Challenge, Patient) and seven modes (Explain, Hint, Step-by-step, Quiz me, Teach me, Simplify, Example). Ground a conversation in one of your notes so answers stay on-topic. Uses Claude via a server function (`api/tutor.ts`), with a real **offline tutor** fallback (`src/tutorEngine.ts`) that solves math it can parse and works from your notes — and is honest when it has no source to explain something from, instead of inventing facts.
+- **AI Tutor** — chat with a tutor across six teaching personalities (Simple, Visual, Step-by-Step, Socratic, Challenge, Patient) and nine modes (Explain, Hint, Step-by-step, Quiz me, Teach me, Simplify, Example, Writing help, Code help), plus slash commands (`/quiz`, `/hint`, `/write`, …). Ground a conversation in one of your notes so answers stay on-topic. Uses Claude via a server function (`api/tutor.ts`), with a real **offline tutor** fallback (`src/tutorEngine.ts`) that solves math it can parse, checks writing (`src/writingTools.ts`) and code (`src/codeTools.ts`) with real rule-based analysis, and works from your notes — and is honest when it has no source to explain something from, instead of inventing facts.
+- **AI Coach** — ranked, dismissible, fully-explainable recommendations (due flashcards, weakest topic, an exam plan running out of days, an overdue assignment) computed live from your own data, shown on Home and in Progress. A **Daily Challenge** (5 questions, date-seeded so it's stable all day) sits right alongside it.
+- **Universal search** — one search box (tap the icon on Home) across every conversation, note, flashcard deck, assignment and mistake, plain substring matching so every result is explainable.
 - **Scan homework** — real OCR in the browser (Tesseract.js, no Nook server, no API key — it does fetch its English language model from Tesseract's own CDN on first use, then caches it) that splits a photo into individual problems, flags low-confidence reads for correction, and lets you Explain / Hint / Step-by-step / Solve / get a Similar problem / Quiz yourself on each one.
 - **Math engine** — a real, from-scratch solver (`src/mathSolver.ts`) for arithmetic, linear equations and quadratics, with genuine step-by-step working (not an LLM guess). Outside that scope, it says so and hands off to the AI Tutor rather than faking a solve.
-- **Notes → everything** — paste or scan notes, then generate a real extractive summary, key terms, flashcards, a fill-in-the-blank/MCQ quiz, a study guide, or a mind map, all from the same local text-analysis engine (`src/textTools.ts`).
+- **Notes → everything** — paste or scan notes, then generate a real extractive summary, key terms, flashcards, a fill-in-the-blank/MCQ/matching quiz, a study guide, or a mind map, all from the same local text-analysis engine (`src/textTools.ts`) — or hit **Generate everything** to build the whole package in one tap. Select any snippet of text to Explain / Simplify / Quiz / Flashcard just that selection.
 - **Flashcards** — proper SM-2 spaced repetition (`src/srs.ts`, the same algorithm Anki uses), confidence grading (Again/Hard/Good/Easy), and due-date labels ("Review tomorrow", "Review next week").
-- **Quizzes** — practice tests from a built-in question bank, from a flashcard deck, or generated from your notes; a dedicated adaptive mode raises or lowers difficulty question-to-question based on your streak. Every wrong answer is saved to **My Mistakes** automatically.
-- **Mistake Library** — explain or re-practice anything you got wrong, straight from the mistake.
+- **Quizzes** — practice tests from a built-in question bank, from a flashcard deck, or generated from your notes, now including matching and multi-select questions alongside MCQ/true-false/fill-in; a dedicated adaptive mode raises or lowers difficulty question-to-question based on your streak. Every wrong answer is saved to **My Mistakes** automatically.
+- **Mistake Library** — explain or re-practice anything you got wrong, straight from the mistake. Repeated misses on the same topic are clustered into a **pattern** you can one-tap practice.
 - **Planner** — assignments with auto-prioritized due dates, a real daily plan built from what's actually due/weak/overdue, and **Exam Mode**: give it a date and topics and it builds a day-by-day schedule, rescheduling missed days onto what's left instead of losing them.
 - **Subjects & knowledge map** — per-subject mastery from real quiz accuracy, strong/weak topics, and a tappable topic map color-coded by how you're actually doing.
 - **Focus Mode** — a 25/5 Pomodoro timer with a post-session reflection that saves to Notes.
 - **Progress & Profile** — streaks, XP/levels, achievements, weekly study-time chart, subject breakdown, and a generated weekly report — all computed live from your real activity, nothing hardcoded.
 - **Voice** — real browser speech: read any tutor reply aloud, or dictate your question (Web Speech API, no key needed; support varies by browser).
 - **Premium (simulated, test mode)** — monthly/yearly plans that unlock unlimited AI messages/scans, Exam Mode, analytics and voice. **No real payment provider is connected and no money moves.**
+- **Accessibility** — light/dark/system theme, 4-step text scaling, reduce-motion, a high-contrast mode, and keyboard focus rings on every interactive element.
 - Local-first: everything lives in your browser (`localStorage`); export/import a JSON backup from Settings.
 
 ## AI Tutor setup (optional)
@@ -39,7 +42,7 @@ cd nook
 npm run test:unit
 ```
 
-Covers the spaced-repetition scheduler, math solver, text-tools generators, gamification (streaks/levels), the planner/exam-mode scheduler, and backup round-trips.
+Covers the spaced-repetition scheduler, math solver, text-tools generators (including matching questions), the recommendation engine, writing/code checkers, mistake-pattern detection, gamification (streaks/levels), the planner/exam-mode scheduler, and backup round-trips.
 
 ## Run it
 

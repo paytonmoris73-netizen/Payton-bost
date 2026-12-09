@@ -1,7 +1,7 @@
 /** Derived stats computed from raw store state — never stored twice, so they can't drift out of sync. */
 import { pct, startOfDay } from "./lib";
 import { computeStreak, levelFromXp } from "./gamify";
-import type { QuizResult, StudySession, TopicMastery } from "./types";
+import type { Mistake, QuizResult, StudySession, TopicMastery } from "./types";
 
 export function topicMasteries(results: QuizResult[]): TopicMastery[] {
   const map = new Map<string, TopicMastery>();
@@ -59,4 +59,25 @@ export function weekMinutes(sessions: StudySession[], now = Date.now()): number 
 
 export function levelInfo(xp: number) {
   return levelFromXp(xp);
+}
+
+export interface MistakePattern {
+  key: string;
+  topic: string;
+  subjectId: string | null;
+  count: number;
+  mistakeIds: string[];
+}
+
+/** Clusters unresolved mistakes by topic so a repeated weak spot surfaces as one pattern, not N separate entries. */
+export function detectMistakePatterns(mistakes: Mistake[]): MistakePattern[] {
+  const map = new Map<string, MistakePattern>();
+  for (const m of mistakes.filter((m) => !m.resolved)) {
+    const key = m.topic.toLowerCase().trim();
+    const existing = map.get(key) ?? { key, topic: m.topic, subjectId: m.subjectId, count: 0, mistakeIds: [] };
+    existing.count++;
+    existing.mistakeIds.push(m.id);
+    map.set(key, existing);
+  }
+  return [...map.values()].filter((p) => p.count >= 2).sort((a, b) => b.count - a.count);
 }

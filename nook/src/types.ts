@@ -31,7 +31,7 @@ export interface ChatMessage {
   quiz?: QuizQuestion[]; // inline quiz the assistant attached to this message
 }
 
-export type TutorMode = "explain" | "hint" | "step" | "quiz" | "teach" | "simplify" | "example" | "socratic";
+export type TutorMode = "explain" | "hint" | "step" | "quiz" | "teach" | "simplify" | "example" | "socratic" | "write" | "code";
 
 export interface Conversation {
   id: string;
@@ -77,14 +77,17 @@ export interface Deck {
   sourceNoteId?: string;
 }
 
-export type QuestionType = "mcq" | "truefalse" | "short" | "fill";
+export type QuestionType = "mcq" | "truefalse" | "short" | "fill" | "matching" | "multiselect";
 
 export interface QuizQuestion {
   id: string;
   type: QuestionType;
   prompt: string;
   choices?: string[];
+  /** For "multiselect": the correct choices, comma-separated. Unused (empty) for "matching". */
   answer: string;
+  /** Only for "matching": the term/definition pairs to connect. */
+  pairs?: { left: string; right: string }[];
   explanation: string;
   subjectId: string | null;
   topic: string;

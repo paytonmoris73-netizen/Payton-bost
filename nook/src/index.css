@@ -84,7 +84,23 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
   scroll-behavior: auto !important;
 }
 
+html.high-contrast {
+  --ink-soft: var(--ink);
+  --ink-faint: var(--ink-soft);
+  --line: var(--ink-soft);
+}
+html.high-contrast .card, html.high-contrast .card-flat, html.high-contrast .chip, html.high-contrast .chip-active,
+html.high-contrast .input, html.high-contrast .textarea, html.high-contrast .btn-secondary, html.high-contrast .icon-btn {
+  border-width: 1.5px;
+}
+
 ::selection { background: rgb(var(--accent) / .35); }
+
+/* Every interactive element gets a visible keyboard focus ring, independent of per-component .focus-ring usage. */
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [role="switch"]:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 2px;
+}
 
 @layer components {
   .card {

@@ -12,7 +12,7 @@ import { speak, stopSpeech, speechSupported, recognitionSupported, createRecogni
 import { renderInline } from "../markdown";
 import type { ChatMessage, QuizQuestion, TeachingPersonality, TutorMode } from "../types";
 
-const QUICK_ACTIONS: { mode: TutorMode; label: string; icon: "bulb" | "list" | "quiz" | "sparkle" | "zap" | "layers" }[] = [
+const QUICK_ACTIONS: { mode: TutorMode; label: string; icon: "bulb" | "list" | "quiz" | "sparkle" | "zap" | "layers" | "edit" | "code" }[] = [
   { mode: "explain", label: "Explain", icon: "sparkle" },
   { mode: "hint", label: "Hint", icon: "bulb" },
   { mode: "step", label: "Step-by-step", icon: "list" },
@@ -20,7 +20,22 @@ const QUICK_ACTIONS: { mode: TutorMode; label: string; icon: "bulb" | "list" | "
   { mode: "teach", label: "Teach me", icon: "layers" },
   { mode: "simplify", label: "Simplify", icon: "zap" },
   { mode: "example", label: "Example", icon: "sparkle" },
+  { mode: "write", label: "Writing help", icon: "edit" },
+  { mode: "code", label: "Code help", icon: "code" },
 ];
+
+const SLASH_COMMANDS: Partial<Record<string, TutorMode>> = {
+  quiz: "quiz",
+  hint: "hint",
+  step: "step",
+  simplify: "simplify",
+  example: "example",
+  teach: "teach",
+  explain: "explain",
+  socratic: "socratic",
+  write: "write",
+  code: "code",
+};
 
 const PERSONALITIES: { id: TeachingPersonality; label: string }[] = [
   { id: "simple", label: "Simple Teacher" },
@@ -83,8 +98,14 @@ export default function TutorChat() {
 
   const c = convo;
 
-  async function send(mode: TutorMode, overrideText?: string) {
-    const text = (overrideText ?? input).trim();
+  async function send(initialMode: TutorMode, overrideText?: string) {
+    let mode = initialMode;
+    let text = (overrideText ?? input).trim();
+    const slashMatch = text.match(/^\/(\w+)\s*([\s\S]*)$/);
+    if (slashMatch && SLASH_COMMANDS[slashMatch[1].toLowerCase()]) {
+      mode = SLASH_COMMANDS[slashMatch[1].toLowerCase()]!;
+      text = slashMatch[2].trim() || c.topic || c.title;
+    }
     if (!text && mode !== "quiz") return;
     if (!premium && remaining <= 0) {
       notify("You've used today's free AI messages — upgrade for unlimited.", "info");
@@ -319,21 +340,31 @@ function MessageBubble({
 function InlineQuiz({ questions, subjectId, topic }: { questions: QuizQuestion[]; conversationId: string; subjectId: string | null; topic: string }) {
   const recordQuizResult = useStore((s) => s.recordQuizResult);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [multiAnswers, setMultiAnswers] = useState<Record<string, string[]>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
 
+  function isCorrect(q: QuizQuestion): boolean {
+    if (q.type === "multiselect") {
+      const given = (multiAnswers[q.id] ?? []).map((s) => s.toLowerCase()).sort();
+      const correctSet = q.answer.split(",").map((s) => s.trim().toLowerCase()).sort();
+      return JSON.stringify(given) === JSON.stringify(correctSet);
+    }
+    return (answers[q.id] ?? "").trim().toLowerCase() === q.answer.trim().toLowerCase();
+  }
+
   function check() {
     const attempts = questions.map((q) => {
-      const given = answers[q.id] ?? "";
-      const correct = given.trim().toLowerCase() === q.answer.trim().toLowerCase();
-      return { id: `${q.id}-${Date.now()}`, questionId: q.id, question: q, givenAnswer: given, correct, at: Date.now() };
+      const correct = isCorrect(q);
+      const givenAnswer = q.type === "multiselect" ? (multiAnswers[q.id] ?? []).join(", ") : answers[q.id] ?? "";
+      return { id: `${q.id}-${Date.now()}`, questionId: q.id, question: q, givenAnswer, correct, at: Date.now() };
     });
     recordQuizResult(subjectId, topic, attempts);
     setRevealed(Object.fromEntries(questions.map((q) => [q.id, true])));
     setSubmitted(true);
   }
 
-  const score = questions.filter((q) => revealed[q.id] && (answers[q.id] ?? "").trim().toLowerCase() === q.answer.trim().toLowerCase()).length;
+  const score = questions.filter((q) => revealed[q.id] && isCorrect(q)).length;
 
   return (
     <div className="mr-auto mt-2 w-full max-w-[88%] space-y-3">
@@ -342,7 +373,29 @@ function InlineQuiz({ questions, subjectId, topic }: { questions: QuizQuestion[]
           <p className="mb-2 text-sm font-semibold text-ink">
             {i + 1}. {q.prompt}
           </p>
-          {q.choices ? (
+          {q.type === "multiselect" && q.choices ? (
+            <div className="grid grid-cols-1 gap-1.5">
+              {q.choices.map((c) => {
+                const sel = multiAnswers[q.id] ?? [];
+                const checked = sel.includes(c);
+                const correctSet = q.answer.split(",").map((s) => s.trim().toLowerCase());
+                const isCorrectChoice = revealed[q.id] && correctSet.includes(c.toLowerCase());
+                const isWrongChecked = revealed[q.id] && checked && !isCorrectChoice;
+                return (
+                  <button
+                    key={c}
+                    disabled={revealed[q.id]}
+                    onClick={() => setMultiAnswers((m) => ({ ...m, [q.id]: checked ? sel.filter((x) => x !== c) : [...sel, c] }))}
+                    className={`rounded-xl border px-3 py-2 text-left text-sm ${
+                      isCorrectChoice ? "border-green bg-green-soft text-ink" : isWrongChecked ? "border-red bg-red-soft text-ink" : checked ? "border-accent bg-accent-soft" : "border-line bg-surface-2"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          ) : q.choices ? (
             <div className="grid grid-cols-1 gap-1.5">
               {q.choices.map((c) => {
                 const chosen = answers[q.id] === c;

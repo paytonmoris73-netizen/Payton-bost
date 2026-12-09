@@ -9,6 +9,8 @@
  */
 import { detectAndSolve } from "./mathSolver";
 import { keyTerms, summarize } from "./textTools";
+import { checkWriting, buildOutline } from "./writingTools";
+import { checkCodeBalance, checkCommonMistakes, extractCodeBlock } from "./codeTools";
 import { QUESTION_BANK, subjectName } from "./data";
 import { SUBJECTS } from "./data";
 import type { QuizQuestion, TeachingPersonality, TutorMode } from "./types";
@@ -59,6 +61,35 @@ export function localTutorReply(input: EngineInput): EngineOutput {
       return { text: `I don't have practice questions for ${subj} yet — paste some notes or scan a page and I'll build a quiz straight from them.` };
     }
     return { text: `Here's a quick ${subj} quiz pulled from the built-in question bank. Answer each one, then check the explanation.`, quiz: picked };
+  }
+
+  // --- writing help: real rule-based checks on the draft text itself ---
+  if (mode === "write") {
+    const toCheck = context && context.trim().length > 40 ? context : message;
+    if (toCheck.trim().length < 20) {
+      return {
+        text: "Paste a paragraph or two of your draft (or attach a note) and I'll check it for passive voice, run-on sentences, repeated words, and vague filler — or ask for an outline from your brainstorm notes.",
+      };
+    }
+    if (/\boutline\b/i.test(message)) {
+      return { text: `Here's a starting outline built from your own notes:\n\n${buildOutline(subj, toCheck)}` };
+    }
+    const issues = checkWriting(toCheck);
+    if (issues.length === 0) {
+      return { text: "I didn't catch any of the common issues I check for (passive voice, run-on sentences, repeated words, vague filler) — reads clean. Want me to build an outline instead?" };
+    }
+    const lines = issues.slice(0, 6).map((iss) => `• ${iss.note}${iss.sentence ? ` ("${iss.sentence.slice(0, 80)}${iss.sentence.length > 80 ? "…" : ""}")` : ""}`);
+    return { text: `Here's what stood out (rule-based checks, not a full grammar engine):\n\n${lines.join("\n")}\n\nWant me to turn this into an outline instead?` };
+  }
+
+  // --- coding help: static checks only, never claims to run the code ---
+  if (mode === "code") {
+    const block = extractCodeBlock(message) ?? { code: message, lang: null };
+    const issues = [...checkCodeBalance(block.code), ...checkCommonMistakes(block.code)];
+    if (issues.length === 0) {
+      return { text: "I didn't find any bracket/quote mismatches or the common issues I check for. I can't actually run this code, so if it's still failing, paste the exact error message and I'll help trace it from there." };
+    }
+    return { text: `Here's what stood out from a quick static check (not a real interpreter — I can't run this):\n\n${issues.slice(0, 8).map((i) => `• ${i.note}`).join("\n")}` };
   }
 
   // --- math the engine can actually solve ---

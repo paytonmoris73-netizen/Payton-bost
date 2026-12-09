@@ -143,10 +143,34 @@ export function generateQuizFromText(text: string, subjectId: string | null, top
       difficulty: 2,
     });
   }
+  const matching = generateMatchingQuestion(text, subjectId, topic);
+  if (matching && out.length < max) out.push(matching);
   return out.slice(0, max);
 }
 
-function shuffle<T>(arr: T[]): T[] {
+/**
+ * One "match the term to its definition" question built straight from the
+ * same real definition sentences used for flashcards/MCQs — never invented
+ * pairings. Only returned when there's enough real material (>=3 pairs).
+ */
+export function generateMatchingQuestion(text: string, subjectId: string | null, topic: string, pairCount = 4): QuizQuestion | null {
+  const defs = definitionSentences(text);
+  if (defs.length < 3) return null;
+  const pairs = defs.slice(0, pairCount).map((d) => ({ left: d.term, right: d.def.charAt(0).toUpperCase() + d.def.slice(1) }));
+  return {
+    id: uid(),
+    type: "matching",
+    prompt: "Match each term to its definition.",
+    pairs,
+    answer: "",
+    explanation: pairs.map((p) => `${p.left} — ${p.right}`).join(" | "),
+    subjectId,
+    topic,
+    difficulty: 2,
+  };
+}
+
+export function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
