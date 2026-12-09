@@ -8,13 +8,45 @@ export function recognitionSupported(): boolean {
   return typeof window !== "undefined" && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 }
 
-export function speak(text: string, opts: { rate?: number; onEnd?: () => void } = {}): void {
+export function speak(
+  text: string,
+  opts: { rate?: number; voice?: SpeechSynthesisVoice; onEnd?: () => void; onBoundary?: (charIndex: number, charLength: number) => void } = {},
+): void {
   if (!speechSupported()) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(stripMarkdown(text));
   u.rate = opts.rate ?? 1;
+  if (opts.voice) u.voice = opts.voice;
   u.onend = () => opts.onEnd?.();
+  // Word-boundary events let the lesson player highlight the word currently
+  // being spoken. Support is real but inconsistent across browsers (reliable
+  // in Chrome/Edge, absent in most mobile Safari) — callers must treat the
+  // absence of any boundary events as normal, not an error.
+  if (opts.onBoundary) {
+    u.onboundary = (e: SpeechSynthesisEvent) => {
+      if (e.name === "word" || e.name === undefined) opts.onBoundary!(e.charIndex, e.charLength ?? 0);
+    };
+  }
   window.speechSynthesis.speak(u);
+}
+
+/** Resolves once the browser's voice list is populated (some browsers load it asynchronously). */
+export function getVoicesAsync(): Promise<SpeechSynthesisVoice[]> {
+  if (!speechSupported()) return Promise.resolve([]);
+  const existing = window.speechSynthesis.getVoices();
+  if (existing.length > 0) return Promise.resolve(existing);
+  return new Promise((resolve) => {
+    const handler = () => {
+      window.speechSynthesis.removeEventListener("voiceschanged", handler);
+      resolve(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.addEventListener("voiceschanged", handler);
+    // Fallback in case the event never fires (some browsers never emit it).
+    setTimeout(() => {
+      window.speechSynthesis.removeEventListener("voiceschanged", handler);
+      resolve(window.speechSynthesis.getVoices());
+    }, 1000);
+  });
 }
 
 export function pauseSpeech(): void {

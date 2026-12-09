@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
@@ -49,6 +49,7 @@ const PERSONALITIES: { id: TeachingPersonality; label: string }[] = [
 export default function TutorChat() {
   const { conversationId } = useParams();
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const subjects = useAllSubjects();
   const conversations = useStore((s) => s.conversations);
   const notes = useStore((s) => s.notes);
@@ -77,6 +78,14 @@ export default function TutorChat() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => resetUsageIfNewDay(), [resetUsageIfNewDay]);
+  useEffect(() => {
+    const ask = searchParams.get("ask");
+    if (ask) {
+      setInput(ask);
+      setSearchParams((p) => { p.delete("ask"); return p; }, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [convo?.messages.length]);

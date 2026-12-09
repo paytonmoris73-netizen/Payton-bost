@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview --port 5176",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:unit": "tsx tests/srs.test.ts && tsx tests/mathSolver.test.ts && tsx tests/textTools.test.ts && tsx tests/gamify.test.ts && tsx tests/planner.test.ts && tsx tests/backup.test.ts && tsx tests/recommend.test.ts && tsx tests/writingTools.test.ts && tsx tests/codeTools.test.ts && tsx tests/selectors.test.ts",
+    "test:unit": "tsx tests/srs.test.ts && tsx tests/mathSolver.test.ts && tsx tests/textTools.test.ts && tsx tests/gamify.test.ts && tsx tests/planner.test.ts && tsx tests/backup.test.ts && tsx tests/recommend.test.ts && tsx tests/writingTools.test.ts && tsx tests/codeTools.test.ts && tsx tests/selectors.test.ts && tsx tests/lessonEngine.test.ts",
     "verify": "npm run build && npm run test:unit"
   },
   "dependencies": {

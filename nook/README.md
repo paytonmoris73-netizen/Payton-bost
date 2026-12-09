@@ -4,6 +4,7 @@
 
 ## Features
 
+- **Visual Lessons** — type any topic and get an animated whiteboard lesson: real progressive canvas drawing (lines, shapes and equations draw themselves in, not static images) synced to a genuine elapsed-time clock, with narration, section navigation, speed control, freehand draw/annotate, and an in-lesson knowledge check. Content is honestly sourced and the source is always shown: hand-authored, fact-checked lessons for common topics (Pythagorean theorem, fractions, photosynthesis, circuits), a real derivation for any math expression via the math engine, a real extraction from notes you paste in, or — only once a server key is configured — a constrained AI path restricted to safe text primitives, never fabricated diagrams. From a finished lesson, export the notes, generate flashcards or a quiz from it, or ask the AI tutor about the section you're on. See `src/lessonEngine.ts`, `src/components/Whiteboard.tsx`, `src/pages/LessonPlayer.tsx`.
 - **AI Tutor** — chat with a tutor across six teaching personalities (Simple, Visual, Step-by-Step, Socratic, Challenge, Patient) and nine modes (Explain, Hint, Step-by-step, Quiz me, Teach me, Simplify, Example, Writing help, Code help), plus slash commands (`/quiz`, `/hint`, `/write`, …). Ground a conversation in one of your notes so answers stay on-topic. Uses Claude via a server function (`api/tutor.ts`), with a real **offline tutor** fallback (`src/tutorEngine.ts`) that solves math it can parse, checks writing (`src/writingTools.ts`) and code (`src/codeTools.ts`) with real rule-based analysis, and works from your notes — and is honest when it has no source to explain something from, instead of inventing facts.
 - **AI Coach** — ranked, dismissible, fully-explainable recommendations (due flashcards, weakest topic, an exam plan running out of days, an overdue assignment) computed live from your own data, shown on Home and in Progress. A **Daily Challenge** (5 questions, date-seeded so it's stable all day) sits right alongside it.
 - **Universal search** — one search box (tap the icon on Home) across every conversation, note, flashcard deck, assignment and mistake, plain substring matching so every result is explainable.
@@ -31,6 +32,8 @@ The AI Tutor calls Claude from `api/tutor.ts` (a Vercel serverless function) so 
 
 Without the key — or under plain `npm run dev`, where `/api` doesn't run — Nook uses its offline tutor (labelled "Offline tutor" in chat), which solves math it can parse, works from attached notes, and quizzes from the built-in bank, but won't invent facts it has no source for. Everything else (scanning, flashcards, planner, notes tools) works fully offline regardless.
 
+The same `ANTHROPIC_API_KEY` also powers Visual Lessons' AI path (`api/lesson.ts`) for topics the offline lesson engine can't honestly build (no flagship match, no solvable math, no attached notes). Without a key, those topics get a clear decline instead of a fabricated lesson — everything else in Visual Lessons works fully offline.
+
 ## Tech
 
 React 18 · TypeScript (strict) · Vite · Tailwind CSS · Zustand · Tesseract.js (OCR) · Web Speech API (voice) · Anthropic SDK (server function)
@@ -42,7 +45,7 @@ cd nook
 npm run test:unit
 ```
 
-Covers the spaced-repetition scheduler, math solver, text-tools generators (including matching questions), the recommendation engine, writing/code checkers, mistake-pattern detection, gamification (streaks/levels), the planner/exam-mode scheduler, and backup round-trips.
+Covers the spaced-repetition scheduler, math solver, text-tools generators (including matching questions), the recommendation engine, writing/code checkers, mistake-pattern detection, gamification (streaks/levels), the planner/exam-mode scheduler, backup round-trips, and the visual-lesson engine (flagship lesson structure, math-derivation correctness, notes-derivation, and the honest null-fallback when nothing applies).
 
 ## Run it
 

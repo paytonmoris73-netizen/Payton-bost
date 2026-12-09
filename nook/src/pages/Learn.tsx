@@ -29,6 +29,10 @@ export default function Learn() {
         <Icon name="sparkle" size={20} /> Ask your AI tutor
       </button>
 
+      <button onClick={() => nav("/learn/lessons")} className="btn-secondary w-full justify-start px-5 py-4 text-base">
+        <Icon name="map" size={20} /> Animated visual lessons
+      </button>
+
       <div>
         <h2 className="mb-2 font-display text-base font-bold text-ink">Start by subject</h2>
         <div className="flex flex-wrap gap-2">

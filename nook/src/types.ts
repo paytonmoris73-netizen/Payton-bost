@@ -185,3 +185,55 @@ export interface Subscription {
   startedAt: number | null;
   renewsAt: number | null;
 }
+
+/**
+ * Visual lesson / animated whiteboard data model.
+ *
+ * Coordinates for every DrawAction are in a resolution-independent 0-100
+ * virtual unit space (x/y as % of board width/height) — the renderer scales
+ * to the real canvas, so authoring never depends on pixel sizes.
+ */
+export type DrawActionType = "line" | "arrow" | "connector" | "rect" | "circle" | "polygon" | "point" | "path" | "axes" | "text" | "equation" | "label" | "highlight";
+
+export interface DrawAction {
+  id: string;
+  type: DrawActionType;
+  at: number; // ms from section start when this action begins drawing
+  duration: number; // ms for the draw-in animation (0 = appears instantly)
+  x?: number;
+  y?: number;
+  x2?: number;
+  y2?: number;
+  w?: number;
+  h?: number;
+  r?: number;
+  points?: { x: number; y: number }[];
+  text?: string;
+  fontSize?: number;
+  color?: "ink" | "accent" | "green" | "amber" | "red" | "gold";
+  fill?: boolean;
+}
+
+export interface LessonSection {
+  id: string;
+  title: string;
+  narration: string;
+  durationMs: number;
+  actions: DrawAction[];
+  vocabulary?: { term: string; def: string }[];
+  knowledgeCheck?: QuizQuestion;
+}
+
+/** Where a lesson's content came from — always disclosed, never silently invented. */
+export type LessonSource = "builtin" | "math" | "notes" | "ai";
+
+export interface VisualLesson {
+  id: string;
+  topic: string;
+  subjectId: string | null;
+  source: LessonSource;
+  sections: LessonSection[];
+  takeaways: string[];
+  difficulty: Difficulty;
+  createdAt: number;
+}

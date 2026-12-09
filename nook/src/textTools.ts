@@ -68,7 +68,7 @@ export function keyTerms(text: string, max = 8): string[] {
 }
 
 /** Definition-style sentences: "X is/are/means/refers to Y" — good flashcard and term material. */
-function definitionSentences(text: string): { term: string; def: string }[] {
+export function definitionSentences(text: string): { term: string; def: string }[] {
   const out: { term: string; def: string }[] = [];
   for (const s of splitSentences(text)) {
     const m = s.match(/^([A-Z][\w\s'-]{2,40}?)\s+(?:is|are|means|refers to|is defined as)\s+(.+)$/);

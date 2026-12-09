@@ -23,6 +23,7 @@ import type {
   TeachingPersonality,
   TextScale,
   ThemeMode,
+  VisualLesson,
 } from "./types";
 import { SUBJECTS } from "./data";
 
@@ -57,6 +58,7 @@ interface DataState {
   assignments: Assignment[];
   studySessions: StudySession[];
   examPlans: ExamPlan[];
+  lessons: VisualLesson[];
   unlockedAchievements: string[];
   xp: number;
   lastContinue: { subjectId: string | null; topic: string | null; conversationId: string | null } | null;
@@ -121,6 +123,9 @@ interface Actions {
   updateExamPlan: (id: string, patch: Partial<ExamPlan>) => void;
   deleteExamPlan: (id: string) => void;
 
+  addLesson: (l: Omit<VisualLesson, "id" | "createdAt">) => string;
+  deleteLesson: (id: string) => void;
+
   unlockAchievement: (id: string) => void;
   addXp: (n: number) => void;
 
@@ -171,6 +176,7 @@ const initialData: DataState = {
   assignments: [],
   studySessions: [],
   examPlans: [],
+  lessons: [],
   unlockedAchievements: [],
   xp: 0,
   lastContinue: null,
@@ -310,6 +316,13 @@ export const useStore = create<Store>()(
       createExamPlan: (p) => set((s) => ({ examPlans: [...s.examPlans, { ...p, id: uid(), createdAt: Date.now() }] })),
       updateExamPlan: (id, patch) => set((s) => ({ examPlans: s.examPlans.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
       deleteExamPlan: (id) => set((s) => ({ examPlans: s.examPlans.filter((p) => p.id !== id) })),
+
+      addLesson: (l) => {
+        const id = uid();
+        set((s) => ({ lessons: [{ ...l, id, createdAt: Date.now() }, ...s.lessons] }));
+        return id;
+      },
+      deleteLesson: (id) => set((s) => ({ lessons: s.lessons.filter((l) => l.id !== id) })),
 
       unlockAchievement: (id) => set((s) => (s.unlockedAchievements.includes(id) ? {} : { unlockedAchievements: [...s.unlockedAchievements, id] })),
       addXp: (n) => set((s) => ({ xp: Math.max(0, s.xp + n) })),

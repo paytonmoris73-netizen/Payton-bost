@@ -23,6 +23,7 @@ export const XP = {
   tutorTurn: 2,
   noteCreated: 5,
   topicMastered: 40,
+  lessonCompleted: 10,
 };
 
 /**

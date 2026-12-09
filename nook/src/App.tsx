@@ -8,6 +8,8 @@ import Onboarding from "./pages/Onboarding";
 import Home from "./pages/Home";
 import Learn from "./pages/Learn";
 import TutorChat from "./pages/TutorChat";
+import LessonStart from "./pages/LessonStart";
+import LessonPlayer from "./pages/LessonPlayer";
 import Scan from "./pages/Scan";
 import ScanResult from "./pages/ScanResult";
 import Planner from "./pages/Planner";
@@ -85,6 +87,8 @@ export default function App() {
           <Route element={<Shell />}>
             <Route path="/" element={<Home />} />
             <Route path="/learn" element={<Learn />} />
+            <Route path="/learn/lessons" element={<LessonStart />} />
+            <Route path="/learn/lessons/:id" element={<LessonPlayer />} />
             <Route path="/learn/:conversationId" element={<TutorChat />} />
             <Route path="/scan" element={<Scan />} />
             <Route path="/scan/result" element={<ScanResult />} />
