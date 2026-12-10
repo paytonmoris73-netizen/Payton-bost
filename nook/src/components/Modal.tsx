@@ -11,9 +11,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/30 p-0 animate-fade-in sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/35 p-0 backdrop-blur-[2px] animate-fade-in sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className={`w-full ${wide ? "sm:max-w-xl" : "sm:max-w-sm"} max-h-[88vh] overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-float animate-fade-up sm:rounded-3xl`}
+        className={`glass-modal w-full ${wide ? "sm:max-w-xl" : "sm:max-w-sm"} max-h-[88vh] overflow-y-auto rounded-t-3xl p-5 animate-glass-in sm:rounded-3xl`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

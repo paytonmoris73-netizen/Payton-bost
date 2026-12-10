@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom
 import { useStore } from "./store";
 import { BottomNav, DesktopSidebar } from "./components/BottomNav";
 import { Toaster } from "./components/Toast";
+import { mountRipple } from "./ripple";
 
 import Onboarding from "./pages/Onboarding";
 import Home from "./pages/Home";
@@ -68,13 +69,15 @@ function useThemeEffects() {
   useEffect(() => {
     document.documentElement.classList.toggle("high-contrast", highContrast);
   }, [highContrast]);
+
+  useEffect(() => mountRipple(), []);
 }
 
 function Shell() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg md:max-w-none">
       <DesktopSidebar />
-      <main className="min-h-dvh w-full pb-20 md:mx-auto md:max-w-3xl md:pb-6">
+      <main className="min-h-dvh w-full pb-24 md:mx-auto md:max-w-3xl md:pb-6">
         <Outlet />
       </main>
       <BottomNav />

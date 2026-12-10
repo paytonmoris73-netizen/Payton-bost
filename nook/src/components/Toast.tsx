@@ -33,8 +33,8 @@ export function Toaster() {
       {items.map((t) => (
         <div
           key={t.id}
-          className={`pointer-events-auto flex max-w-sm items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow-float animate-fade-up ${
-            t.kind === "success" ? "bg-green text-on-accent" : t.kind === "error" ? "bg-red text-on-accent" : "bg-ink text-bg"
+          className={`pointer-events-auto flex max-w-sm items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold shadow-glass-float backdrop-blur-xl border border-white/10 animate-bubble ${
+            t.kind === "success" ? "bg-green/90 text-on-accent" : t.kind === "error" ? "bg-red/90 text-on-accent" : "bg-ink/90 text-bg"
           }`}
         >
           {t.kind === "success" && <Icon name="check" size={16} />}
