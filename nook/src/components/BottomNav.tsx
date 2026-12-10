@@ -13,7 +13,7 @@ const TABS: { to: string; label: string; icon: IconName; end?: boolean }[] = [
 export function BottomNav() {
   return (
     <nav
-      className="glass-nav fixed inset-x-2 bottom-2 z-40 mx-auto flex max-w-lg items-stretch rounded-[1.6rem] px-1 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden"
+      className="glass-nav fixed inset-x-2 bottom-2 z-40 mx-auto flex max-w-lg items-stretch rounded-[1.6rem] px-1 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1.5 lg:hidden"
       aria-label="Primary"
     >
       {TABS.map((t) => (
@@ -39,7 +39,7 @@ export function BottomNav() {
 
 export function DesktopSidebar() {
   return (
-    <nav className="glass-nav sticky top-3 ml-3 hidden w-60 shrink-0 flex-col gap-1 rounded-[1.75rem] px-3 py-6 md:flex">
+    <nav className="glass-nav sticky top-3 ml-3 hidden w-60 shrink-0 flex-col gap-1 rounded-[1.75rem] px-3 py-6 lg:flex">
       <div className="mb-6 px-2">
         <span className="font-display text-2xl font-bold text-ink">Nook</span>
       </div>
