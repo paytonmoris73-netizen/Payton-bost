@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { useStore } from "./store";
 import { BottomNav, DesktopSidebar } from "./components/BottomNav";
@@ -14,6 +14,8 @@ import Universe from "./pages/Universe";
 import ExamSimulator from "./pages/ExamSimulator";
 import Predictor from "./pages/Predictor";
 import VoiceClassroom from "./pages/VoiceClassroom";
+// Lazy-loaded: pulls in three.js, which is large and only needed on this one route.
+const Lab3D = lazy(() => import("./pages/Lab3D"));
 import Scan from "./pages/Scan";
 import ScanResult from "./pages/ScanResult";
 import Planner from "./pages/Planner";
@@ -107,6 +109,14 @@ export default function App() {
             <Route path="/exam" element={<ExamSimulator />} />
             <Route path="/predictor" element={<Predictor />} />
             <Route path="/voice" element={<VoiceClassroom />} />
+            <Route
+              path="/lab3d"
+              element={
+                <Suspense fallback={<div className="grid h-64 place-items-center text-sm text-ink-soft">Loading 3D lab…</div>}>
+                  <Lab3D />
+                </Suspense>
+              }
+            />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/subjects/:id" element={<SubjectDashboard />} />
             <Route path="/universe" element={<Universe />} />
