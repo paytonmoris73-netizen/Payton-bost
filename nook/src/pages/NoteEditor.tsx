@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { notify } from "../components/Toast";
 import { buildMindMap, buildStudyGuide, generateFlashcards, generateQuizFromText, keyTerms, summarize } from "../textTools";
+import { buildOfflineLesson } from "../lessonEngine";
+import { fetchAiLesson, LessonApiError } from "../lessonApi";
+import { speak, stopSpeech, pauseSpeech, resumeSpeech, speechSupported } from "../speech";
 import type { QuizQuestion } from "../types";
 
 type Panel = null | "summary" | "guide" | "mindmap" | "everything";
@@ -21,6 +24,7 @@ export default function NoteEditor() {
   const createConversation = useStore((s) => s.createConversation);
   const setConversationNote = useStore((s) => s.setConversationNote);
   const addMessage = useStore((s) => s.addMessage);
+  const addLesson = useStore((s) => s.addLesson);
   const subjects = useAllSubjects();
 
   const note = notes.find((n) => n.id === id);
@@ -29,6 +33,12 @@ export default function NoteEditor() {
   const [everything, setEverything] = useState<{ deckId: string | null; cardCount: number; questions: QuizQuestion[] } | null>(null);
   const [selection, setSelection] = useState("");
   const [simplified, setSimplified] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [buildingLesson, setBuildingLesson] = useState(false);
+  const [lessonError, setLessonError] = useState<string | null>(null);
+
+  useEffect(() => () => stopSpeech(), []);
 
   if (!note) {
     return (
@@ -62,6 +72,51 @@ export default function NoteEditor() {
       return;
     }
     nav("/quizzes/play", { state: { questions, topic: note!.title, subjectId: note!.subjectId } });
+  }
+
+  function toggleReadAloud() {
+    if (!speechSupported()) {
+      notify("Your browser doesn't support read-aloud.", "info");
+      return;
+    }
+    if (speaking && !paused) {
+      pauseSpeech();
+      setPaused(true);
+      return;
+    }
+    if (speaking && paused) {
+      resumeSpeech();
+      setPaused(false);
+      return;
+    }
+    setSpeaking(true);
+    setPaused(false);
+    speak(note!.body, {
+      onEnd: () => {
+        setSpeaking(false);
+        setPaused(false);
+      },
+    });
+  }
+
+  async function buildVisualLesson() {
+    setLessonError(null);
+    setBuildingLesson(true);
+    try {
+      const offline = buildOfflineLesson({ topic: note!.title || "Untitled note", subjectId: note!.subjectId, context: note!.body });
+      if (offline) {
+        const lessonId = addLesson(offline);
+        nav(`/learn/lessons/${lessonId}`);
+        return;
+      }
+      const ai = await fetchAiLesson({ topic: note!.title || "Untitled note", subjectId: note!.subjectId });
+      const lessonId = addLesson(ai);
+      nav(`/learn/lessons/${lessonId}`);
+    } catch (e) {
+      setLessonError(e instanceof LessonApiError ? e.message : "Couldn't build a visual lesson from this right now.");
+    } finally {
+      setBuildingLesson(false);
+    }
   }
 
   function teachMe() {
@@ -197,7 +252,15 @@ export default function NoteEditor() {
           <ToolButton icon="book" label="Study guide" disabled={!canUseTools} onClick={() => setPanel("guide")} />
           <ToolButton icon="map" label="Mind map" disabled={!canUseTools} onClick={() => setPanel("mindmap")} />
           <ToolButton icon="sparkle" label="Teach me this" disabled={!canUseTools} onClick={teachMe} />
+          <ToolButton
+            icon={speaking && !paused ? "pause" : "volume"}
+            label={speaking && !paused ? "Pause reading" : speaking && paused ? "Resume reading" : "Read aloud"}
+            disabled={!canUseTools}
+            onClick={toggleReadAloud}
+          />
+          <ToolButton icon="layers" label={buildingLesson ? "Building…" : "Visual lesson"} disabled={!canUseTools || buildingLesson} onClick={buildVisualLesson} />
         </div>
+        {lessonError && <p className="mt-2 text-xs text-red">{lessonError}</p>}
       </div>
 
       <Modal open={panel === "summary"} onClose={() => setPanel(null)} title="Quick Summary">
