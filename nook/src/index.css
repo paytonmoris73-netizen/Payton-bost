@@ -40,11 +40,11 @@
   --gold-soft: 247 235 205;
 
   /* ---- liquid glass tokens: centralised so every surface stays consistent ---- */
-  --glass-bg-a: 0.72;     /* main-surface translucency (.card, modal, nav) */
-  --glass-bg2-a: 0.62;    /* interactive-surface translucency (input, chip, icon-btn) */
-  --glass-border-a: 0.55; /* fine glass border opacity */
+  --glass-bg-a: 0.55;     /* main-surface translucency (.card, modal, nav) */
+  --glass-bg2-a: 0.4;     /* interactive-surface translucency (input, chip, icon-btn) */
+  --glass-border-a: 0.8;  /* fine glass border opacity */
   --glass-hi: 255 255 255;
-  --glass-hi-a: 0.55;     /* top inner-highlight ("light reflection") opacity */
+  --glass-hi-a: 0.8;      /* top inner-highlight ("light reflection") opacity */
   --ease-glass: cubic-bezier(.25,1,.3,1);
 
   color-scheme: light;
@@ -75,11 +75,11 @@ html.dark {
   --gold: 221 184 110;
   --gold-soft: 54 46 28;
 
-  --glass-bg-a: 0.6;
-  --glass-bg2-a: 0.5;
-  --glass-border-a: 0.4;
+  --glass-bg-a: 0.42;
+  --glass-bg2-a: 0.3;
+  --glass-border-a: 0.6;
   --glass-hi: 255 255 255;
-  --glass-hi-a: 0.08;
+  --glass-hi-a: 0.16;
   color-scheme: dark;
 }
 
@@ -145,12 +145,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 @layer components {
   /* ---- Layer 2: main surfaces ---- */
   .card {
-    @apply relative rounded-2xl backdrop-blur-md shadow-glass border transition-shadow duration-200;
-    background-color: rgb(var(--surface) / var(--glass-bg-a));
+    @apply relative rounded-2xl backdrop-blur-lg shadow-glass border transition-shadow duration-200;
+    background: linear-gradient(165deg, rgb(var(--glass-hi) / calc(var(--glass-hi-a) * .22)), transparent 45%),
+      rgb(var(--surface) / var(--glass-bg-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .card-flat {
-    @apply relative rounded-2xl backdrop-blur-sm border;
+    @apply relative rounded-2xl backdrop-blur-md border;
     background-color: rgb(var(--surface-2) / var(--glass-bg2-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
@@ -168,39 +169,39 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     backdrop-filter: blur(6px);
   }
   .btn-secondary {
-    @apply btn backdrop-blur-sm text-ink border hover:brightness-[1.03];
+    @apply btn backdrop-blur-md text-ink border hover:brightness-[1.03];
     background-color: rgb(var(--surface-2) / var(--glass-bg2-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .btn-ghost {
-    @apply btn bg-transparent text-ink-soft hover:backdrop-blur-sm;
+    @apply btn bg-transparent text-ink-soft hover:backdrop-blur-md;
   }
-  .btn-ghost:hover { background-color: rgb(var(--surface-2) / 0.4); }
+  .btn-ghost:hover { background-color: rgb(var(--surface-2) / 0.3); }
   .btn-sm { @apply px-3.5 py-2 text-xs; }
   .icon-btn {
-    @apply press relative grid place-items-center h-10 w-10 rounded-full backdrop-blur-sm text-ink border overflow-hidden transition-colors duration-150;
+    @apply press relative grid place-items-center h-10 w-10 rounded-full backdrop-blur-md text-ink border overflow-hidden transition-colors duration-150;
     background-color: rgb(var(--surface-2) / var(--glass-bg2-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
-  .icon-btn:hover { background-color: rgb(var(--line) / 0.5); }
+  .icon-btn:hover { background-color: rgb(var(--line) / 0.45); }
   .input, .textarea {
-    @apply w-full rounded-xl backdrop-blur-sm border px-4 py-3 text-sm text-ink placeholder:text-ink-faint outline-none focus:border-accent/60 transition-colors;
+    @apply w-full rounded-xl backdrop-blur-md border px-4 py-3 text-sm text-ink placeholder:text-ink-faint outline-none focus:border-accent/60 transition-colors;
     background-color: rgb(var(--surface-2) / var(--glass-bg2-a));
-    border-color: transparent;
+    border-color: rgb(var(--line) / calc(var(--glass-border-a) * .5));
   }
   .input:focus, .textarea:focus { background-color: rgb(var(--surface) / var(--glass-bg-a)); }
   .textarea { @apply resize-none; }
   .chip {
-    @apply press shrink-0 relative rounded-full backdrop-blur-sm border px-3.5 py-2 text-xs font-semibold text-ink-soft hover:border-accent/50 hover:text-ink whitespace-nowrap overflow-hidden;
+    @apply press shrink-0 relative rounded-full backdrop-blur-md border px-3.5 py-2 text-xs font-semibold text-ink-soft hover:border-accent/50 hover:text-ink whitespace-nowrap overflow-hidden;
     background-color: rgb(var(--surface) / var(--glass-bg-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .chip-active {
     @apply chip border-accent text-accent-dark shadow-glass-sm;
-    background-color: rgb(var(--accent-soft) / 0.85);
+    background-color: rgb(var(--accent-soft) / 0.7);
   }
   .pill {
-    @apply inline-flex items-center gap-1 rounded-full backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold text-ink-soft;
+    @apply inline-flex items-center gap-1 rounded-full backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-ink-soft;
     background-color: rgb(var(--surface-2) / var(--glass-bg2-a));
   }
   .badge-gold {
@@ -212,12 +213,13 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
     background-image: linear-gradient(90deg, rgb(var(--surface-2)) 25%, rgb(var(--line)) 37%, rgb(var(--surface-2)) 63%);
   }
   .bubble-user {
-    @apply ml-auto max-w-[85%] rounded-2xl rounded-br-md backdrop-blur-sm px-4 py-3 text-[0.95rem] leading-relaxed text-ink;
-    background-color: rgb(var(--accent-soft) / 0.85);
+    @apply ml-auto max-w-[85%] rounded-2xl rounded-br-md backdrop-blur-md px-4 py-3 text-[0.95rem] leading-relaxed text-ink;
+    background-color: rgb(var(--accent-soft) / 0.68);
   }
   .bubble-ai {
-    @apply mr-auto max-w-[88%] rounded-2xl rounded-bl-md backdrop-blur-md px-4 py-3 text-[0.95rem] leading-relaxed text-ink shadow-glass-sm border;
-    background-color: rgb(var(--surface) / var(--glass-bg-a));
+    @apply mr-auto max-w-[88%] rounded-2xl rounded-bl-md backdrop-blur-lg px-4 py-3 text-[0.95rem] leading-relaxed text-ink shadow-glass-sm border;
+    background: linear-gradient(165deg, rgb(var(--glass-hi) / calc(var(--glass-hi-a) * .2)), transparent 45%),
+      rgb(var(--surface) / var(--glass-bg-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .ring-progress { transform: rotate(-90deg); }
@@ -231,24 +233,27 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 
   /* ---- Named glass surfaces (Section 5: reusable glass primitives) ---- */
   .glass-panel {
-    @apply relative rounded-3xl backdrop-blur-xl shadow-glass-float border;
-    background-color: rgb(var(--surface) / var(--glass-bg-a));
+    @apply relative rounded-3xl backdrop-blur-2xl shadow-glass-float border;
+    background: linear-gradient(165deg, rgb(var(--glass-hi) / calc(var(--glass-hi-a) * .22)), transparent 45%),
+      rgb(var(--surface) / var(--glass-bg-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .glass-nav {
-    @apply relative backdrop-blur-xl shadow-glass-float border;
-    background-color: rgb(var(--surface) / var(--glass-bg-a));
+    @apply relative backdrop-blur-2xl shadow-glass-float border;
+    background: linear-gradient(165deg, rgb(var(--glass-hi) / calc(var(--glass-hi-a) * .22)), transparent 45%),
+      rgb(var(--surface) / var(--glass-bg-a));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .glass-modal {
-    @apply relative backdrop-blur-xl shadow-glass-lg border;
-    background-color: rgb(var(--surface) / clamp(0.86, var(--glass-bg-a), 1));
+    @apply relative backdrop-blur-2xl shadow-glass-lg border;
+    background: linear-gradient(165deg, rgb(var(--glass-hi) / calc(var(--glass-hi-a) * .25)), transparent 50%),
+      rgb(var(--surface) / clamp(0.7, var(--glass-bg-a), 1));
     border-color: rgb(var(--line) / var(--glass-border-a));
   }
   .glass-tooltip {
-    @apply rounded-xl backdrop-blur-md border px-2.5 py-1.5 text-xs font-semibold shadow-glass-sm;
-    background-color: rgb(var(--ink) / 0.92);
+    @apply rounded-xl backdrop-blur-lg border px-2.5 py-1.5 text-xs font-semibold shadow-glass-sm;
+    background-color: rgb(var(--ink) / 0.85);
     color: rgb(var(--bg));
-    border-color: rgb(var(--glass-hi) / 0.12);
+    border-color: rgb(var(--glass-hi) / 0.16);
   }
 }
