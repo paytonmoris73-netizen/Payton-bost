@@ -1,14 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
 import { Icon } from "../components/Icon";
 import { Modal } from "../components/Modal";
 import { notify } from "../components/Toast";
+import { Whiteboard } from "../components/Whiteboard";
 import { buildMindMap, buildStudyGuide, generateFlashcards, generateQuizFromText, keyTerms, summarize } from "../textTools";
 import { buildOfflineLesson } from "../lessonEngine";
 import { fetchAiLesson, LessonApiError } from "../lessonApi";
 import { speak, stopSpeech, pauseSpeech, resumeSpeech, speechSupported } from "../speech";
-import type { QuizQuestion } from "../types";
+import { uid } from "../lib";
+import type { DrawAction, QuizQuestion } from "../types";
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 type Panel = null | "summary" | "guide" | "mindmap" | "everything";
 
@@ -37,8 +48,21 @@ export default function NoteEditor() {
   const [paused, setPaused] = useState(false);
   const [buildingLesson, setBuildingLesson] = useState(false);
   const [lessonError, setLessonError] = useState<string | null>(null);
+  const [drawOpen, setDrawOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordStartRef = useRef(0);
+  const zeroElapsed = useRef(() => 0).current;
 
-  useEffect(() => () => stopSpeech(), []);
+  useEffect(
+    () => () => {
+      stopSpeech();
+      mediaRecorderRef.current?.stop();
+    },
+    [],
+  );
 
   if (!note) {
     return (
@@ -117,6 +141,65 @@ export default function NoteEditor() {
     } finally {
       setBuildingLesson(false);
     }
+  }
+
+  function onImageSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    blobToDataUrl(file).then((dataUrl) => {
+      updateNote(note!.id, { images: [...(note!.images ?? []), dataUrl] });
+    });
+  }
+
+  function removeImage(index: number) {
+    updateNote(note!.id, { images: (note!.images ?? []).filter((_, i) => i !== index) });
+  }
+
+  function addDrawingStroke(a: DrawAction) {
+    updateNote(note!.id, { drawing: [...(note!.drawing ?? []), a] });
+  }
+
+  function clearDrawing() {
+    updateNote(note!.id, { drawing: [] });
+  }
+
+  async function startRecording() {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      notify("Voice memos aren't supported in this browser.", "info");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" });
+        const dataUrl = await blobToDataUrl(blob);
+        const durationSec = Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000));
+        updateNote(note!.id, { audioClips: [...(note!.audioClips ?? []), { id: uid(), dataUrl, durationSec, createdAt: Date.now() }] });
+      };
+      mediaRecorderRef.current = rec;
+      recordStartRef.current = Date.now();
+      rec.start();
+      setRecording(true);
+    } catch {
+      notify("Couldn't access the microphone — check your browser's permission settings.", "error");
+    }
+  }
+
+  function stopRecording() {
+    mediaRecorderRef.current?.stop();
+    mediaRecorderRef.current = null;
+    setRecording(false);
+  }
+
+  function removeAudioClip(clipId: string) {
+    updateNote(note!.id, { audioClips: (note!.audioClips ?? []).filter((c) => c.id !== clipId) });
   }
 
   function teachMe() {
@@ -237,6 +320,59 @@ export default function NoteEditor() {
 
       {note.sourceImage && (
         <img src={note.sourceImage} alt="Source scan" className="max-h-48 w-full rounded-xl object-cover" />
+      )}
+
+      {(note.images?.length ?? 0) > 0 && (
+        <div className="grid grid-cols-3 gap-2">
+          {note.images!.map((src, i) => (
+            <div key={i} className="group relative">
+              <img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" />
+              <button
+                className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-ink/70 text-white"
+                onClick={() => removeImage(i)}
+                aria-label="Remove image"
+              >
+                <Icon name="x" size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {(note.audioClips?.length ?? 0) > 0 && (
+        <div className="space-y-2">
+          {note.audioClips!.map((clip) => (
+            <div key={clip.id} className="card-flat flex items-center gap-2 p-2.5">
+              <audio controls src={clip.dataUrl} className="h-9 flex-1" />
+              <span className="text-xs text-ink-faint">{clip.durationSec}s</span>
+              <button className="icon-btn h-7 w-7" onClick={() => removeAudioClip(clip.id)} aria-label="Delete voice memo">
+                <Icon name="trash" size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button className="chip" onClick={() => fileInputRef.current?.click()}>
+          <Icon name="image" size={14} /> Add image
+        </button>
+        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onImageSelected} />
+        <button className={recording ? "chip-active" : "chip"} onClick={recording ? stopRecording : startRecording}>
+          <Icon name={recording ? "mic-off" : "mic"} size={14} /> {recording ? "Stop recording" : "Record voice memo"}
+        </button>
+        <button className={drawOpen ? "chip-active" : "chip"} onClick={() => setDrawOpen((v) => !v)}>
+          <Icon name="edit" size={14} /> {drawOpen ? "Hide drawing" : "Draw"}
+        </button>
+      </div>
+
+      {drawOpen && (
+        <div className="space-y-2">
+          <Whiteboard actions={[]} getElapsedMs={zeroElapsed} annotations={note.drawing ?? []} onAddAnnotation={addDrawingStroke} drawMode className="min-h-[220px]" />
+          <button className="chip" onClick={clearDrawing} disabled={!note.drawing?.length}>
+            Clear drawing
+          </button>
+        </div>
       )}
 
       <div>

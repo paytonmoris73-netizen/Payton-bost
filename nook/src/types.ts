@@ -53,6 +53,16 @@ export interface Note {
   createdAt: number;
   updatedAt: number;
   sourceImage?: string; // data URL, if created from a scan
+  drawing?: DrawAction[]; // freehand strokes drawn directly on the note's canvas
+  images?: string[]; // embedded image data URLs
+  audioClips?: NoteAudioClip[]; // voice memos recorded in the note
+}
+
+export interface NoteAudioClip {
+  id: string;
+  dataUrl: string;
+  durationSec: number;
+  createdAt: number;
 }
 
 export interface Flashcard {
