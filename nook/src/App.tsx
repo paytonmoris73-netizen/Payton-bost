@@ -75,7 +75,7 @@ function useThemeEffects() {
 
 function Shell() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg items-start lg:max-w-none">
+    <div className="mx-auto flex min-h-dvh w-full items-start">
       <DesktopSidebar />
       <main className="min-h-dvh w-full pb-24 lg:mx-auto lg:max-w-3xl lg:pb-6">
         <Outlet />
