@@ -207,4 +207,16 @@ const FEATURE_GROUPS: { label: string; items: { to: string; icon: IconName; labe
       { to: "/premium", icon: "crown", label: "Premium" },
     ],
   },
+  {
+    label: "New",
+    items: [
+      { to: "/lab3d", icon: "layers", label: "3D Learning Lab" },
+      { to: "/universe", icon: "stars", label: "Knowledge Universe" },
+      { to: "/exam", icon: "target", label: "Exam Simulator" },
+      { to: "/voice", icon: "mic", label: "Voice Classroom" },
+      { to: "/academy", icon: "zap", label: "Build Academy" },
+      { to: "/predictor", icon: "refresh", label: "Knowledge Predictor" },
+      { to: "/studypacks", icon: "upload", label: "Study Packs" },
+    ],
+  },
 ];

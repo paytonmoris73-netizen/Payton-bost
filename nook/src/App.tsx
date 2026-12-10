@@ -15,6 +15,7 @@ import ExamSimulator from "./pages/ExamSimulator";
 import Predictor from "./pages/Predictor";
 import Academy from "./pages/Academy";
 import AcademyProject from "./pages/AcademyProject";
+import StudyPacks from "./pages/StudyPacks";
 import VoiceClassroom from "./pages/VoiceClassroom";
 // Lazy-loaded: pulls in three.js, which is large and only needed on this one route.
 const Lab3D = lazy(() => import("./pages/Lab3D"));
@@ -112,6 +113,7 @@ export default function App() {
             <Route path="/predictor" element={<Predictor />} />
             <Route path="/academy" element={<Academy />} />
             <Route path="/academy/:projectId" element={<AcademyProject />} />
+            <Route path="/studypacks" element={<StudyPacks />} />
             <Route path="/voice" element={<VoiceClassroom />} />
             <Route
               path="/lab3d"

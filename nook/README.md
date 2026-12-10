@@ -23,6 +23,18 @@
 - **Accessibility** — light/dark/system theme, 4-step text scaling, reduce-motion, a high-contrast mode, and keyboard focus rings on every interactive element.
 - Local-first: everything lives in your browser (`localStorage`); export/import a JSON backup from Settings.
 
+### Newer systems
+
+- **3D Learning Lab** (`/lab3d`) — real interactive Three.js scenes, not static images: geometry solids (volume/surface-area formulas on tap), a schematic solar system, and a labeled animal cell. Drag to rotate, scroll/pinch to zoom, tap a hotspot for a real fact plus an "ask the tutor more" hand-off. `src/labs3d.ts`, `src/components/Scene3D.tsx`.
+- **Knowledge Universe** (`/universe`) — a real relationship explorer, not a decorative graph: pick a subject/topic and see your actual linked notes, visual lessons, open mistakes and goals for it, color-coded by real quiz-accuracy mastery.
+- **Exam Simulator** (`/exam`) — build a timed or untimed practice exam from selected subjects or pasted material, take it through the existing quiz player (now with a countdown and exam-mode review recommendations), and see past exam results.
+- **Live Voice Classroom** (`/voice`) — a hands-free voice tutor: listen → transcribe → reply → speak → listen again, on a loop, with tap-to-interrupt, built on the same tutor engine (server AI + offline fallback) as the text chat and the browser's native speech APIs.
+- **Smart Notebook 2.0** — notes now support freehand drawing (reusing the Visual Lessons whiteboard canvas), embedded images, and recorded voice memos, alongside the existing text tools.
+- **Build Anything Academy** (`/academy`) — real guided project templates across coding, science, math, writing and creative tracks, with concrete ordered checkpoints, honest feedback (real static code/writing checks where that's possible, a self-check rubric plus a real tutor review where it isn't), and persisted progress.
+- **Future Knowledge Predictor** (`/predictor`) — a transparent, explainable forecast (not a black-box model) of which topics are due for review based on your own practice history, with a suggested revision pace. Always labeled as an estimate, never a guarantee.
+- **Living Textbooks** — paste a whole document into Notes and it becomes a living textbook: summary, key terms, flashcards, a quiz, a visual lesson, and read-aloud, all generated from exactly what you pasted.
+- **Study Packs** (`/studypacks`) — the honest version of "study rooms": Nook has no realtime server, so instead of faking live collaboration, bundle notes/flashcards/a quiz into a share code or file a friend imports on their own device.
+
 ## AI Tutor setup (optional)
 
 The AI Tutor calls Claude from `api/tutor.ts` (a Vercel serverless function) so your API key never reaches the browser.
@@ -36,7 +48,7 @@ The same `ANTHROPIC_API_KEY` also powers Visual Lessons' AI path (`api/lesson.ts
 
 ## Tech
 
-React 18 · TypeScript (strict) · Vite · Tailwind CSS · Zustand · Tesseract.js (OCR) · Web Speech API (voice) · Anthropic SDK (server function)
+React 18 · TypeScript (strict) · Vite · Tailwind CSS · Zustand · Tesseract.js (OCR) · Three.js (3D Learning Lab, lazy-loaded) · Web Speech API (voice) · Anthropic SDK (server function)
 
 ## Tests
 
@@ -45,7 +57,7 @@ cd nook
 npm run test:unit
 ```
 
-Covers the spaced-repetition scheduler, math solver, text-tools generators (including matching questions), the recommendation engine, writing/code checkers, mistake-pattern detection, gamification (streaks/levels), the planner/exam-mode scheduler, backup round-trips, and the visual-lesson engine (flagship lesson structure, math-derivation correctness, notes-derivation, and the honest null-fallback when nothing applies).
+Covers the spaced-repetition scheduler, math solver, text-tools generators (including matching questions), the recommendation engine, writing/code checkers, mistake-pattern detection, gamification (streaks/levels), the planner/exam-mode scheduler, backup round-trips, the visual-lesson engine (flagship lesson structure, math-derivation correctness, notes-derivation, and the honest null-fallback when nothing applies), the knowledge predictor's forecast/revision-schedule logic, and study-pack build/parse/share-code round-trips (including rejection of corrupted or foreign data).
 
 ## Run it
 
@@ -66,4 +78,4 @@ npm run preview
 
 ## What's not included
 
-No account system or cloud sync (local-only, by design, like the other apps in this repo). No real payment processing. Collaborative/social study features, a full engine-level knowledge graph, and multi-document cross-referencing from the extended spec aren't built — the local text tools work on one note/scan at a time.
+No account system or cloud sync (local-only, by design, like the other apps in this repo). No real payment processing. No live/simultaneous multi-user collaboration — Nook has no realtime backend (only stateless serverless functions for AI calls), so "Study Rooms" from the extended spec is deliberately built as async share packs (`/studypacks`) instead of faking live presence. Multi-document cross-referencing works one note/scan at a time, not across an uploaded library.
