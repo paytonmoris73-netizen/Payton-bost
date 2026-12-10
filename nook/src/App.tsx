@@ -13,6 +13,7 @@ import LessonPlayer from "./pages/LessonPlayer";
 import Universe from "./pages/Universe";
 import ExamSimulator from "./pages/ExamSimulator";
 import Predictor from "./pages/Predictor";
+import VoiceClassroom from "./pages/VoiceClassroom";
 import Scan from "./pages/Scan";
 import ScanResult from "./pages/ScanResult";
 import Planner from "./pages/Planner";
@@ -105,6 +106,7 @@ export default function App() {
             <Route path="/quizzes/play" element={<QuizPlay />} />
             <Route path="/exam" element={<ExamSimulator />} />
             <Route path="/predictor" element={<Predictor />} />
+            <Route path="/voice" element={<VoiceClassroom />} />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/subjects/:id" element={<SubjectDashboard />} />
             <Route path="/universe" element={<Universe />} />
