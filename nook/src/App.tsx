@@ -10,6 +10,9 @@ import Learn from "./pages/Learn";
 import TutorChat from "./pages/TutorChat";
 import LessonStart from "./pages/LessonStart";
 import LessonPlayer from "./pages/LessonPlayer";
+import Universe from "./pages/Universe";
+import ExamSimulator from "./pages/ExamSimulator";
+import Predictor from "./pages/Predictor";
 import Scan from "./pages/Scan";
 import ScanResult from "./pages/ScanResult";
 import Planner from "./pages/Planner";
@@ -100,8 +103,11 @@ export default function App() {
             <Route path="/flashcards/:deckId" element={<DeckStudy />} />
             <Route path="/quizzes" element={<Quizzes />} />
             <Route path="/quizzes/play" element={<QuizPlay />} />
+            <Route path="/exam" element={<ExamSimulator />} />
+            <Route path="/predictor" element={<Predictor />} />
             <Route path="/subjects" element={<Subjects />} />
             <Route path="/subjects/:id" element={<SubjectDashboard />} />
+            <Route path="/universe" element={<Universe />} />
             <Route path="/mistakes" element={<Mistakes />} />
             <Route path="/focus" element={<Focus />} />
             <Route path="/progress" element={<Progress />} />

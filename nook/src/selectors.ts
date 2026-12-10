@@ -30,6 +30,20 @@ export function strongestTopic(masteries: TopicMastery[]): TopicMastery | null {
   return meaningful.sort((a, b) => pct(b.correct, b.total) - pct(a.correct, a.total))[0];
 }
 
+/** Tailwind classes for a topic chip, color-coded by real measured accuracy — shared by KnowledgeMap and Universe so the two stay visually consistent. */
+export function masteryColorClass(m: TopicMastery): string {
+  if (m.total < 3) return "border-line bg-surface-2 text-ink-faint";
+  const p = pct(m.correct, m.total);
+  if (p >= 75) return "border-green/50 bg-green-soft text-ink";
+  if (p >= 50) return "border-amber/50 bg-amber-soft text-ink";
+  return "border-red/50 bg-red-soft text-ink";
+}
+
+/** Topics with enough attempts to mean something, but real accuracy below a passing bar — the honest "needs practice" list. */
+export function topicsNeedingPractice(masteries: TopicMastery[], subjectId?: string): TopicMastery[] {
+  return masteries.filter((m) => m.total >= 3 && pct(m.correct, m.total) < 60 && (subjectId === undefined || m.subjectId === subjectId)).sort((a, b) => pct(a.correct, a.total) - pct(b.correct, b.total));
+}
+
 export function subjectAccuracy(masteries: TopicMastery[], subjectId: string): number {
   const rows = masteries.filter((m) => m.subjectId === subjectId);
   const correct = rows.reduce((s, r) => s + r.correct, 0);

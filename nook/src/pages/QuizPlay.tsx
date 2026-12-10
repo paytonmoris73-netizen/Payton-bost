@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "../store";
 import { Icon } from "../components/Icon";
@@ -14,6 +14,16 @@ interface LocationState {
   subjectId?: string | null;
   startDifficulty?: Difficulty;
   topic?: string;
+  /** Exam Simulator extension: a total time budget in minutes. When set, a countdown shows and the exam auto-submits at zero. Omitted everywhere else — fully backward compatible. */
+  timerMinutes?: number;
+  /** Exam Simulator extension: shows a fuller review-recommendations screen on finish instead of the plain practice-quiz summary. */
+  examMode?: boolean;
+}
+
+function fmtClock(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 const ADAPTIVE_LENGTH = 8;
@@ -36,6 +46,18 @@ export default function QuizPlay() {
   const [activeLeft, setActiveLeft] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(state.timerMinutes ? Math.round(state.timerMinutes * 60) : null);
+
+  useEffect(() => {
+    if (secondsLeft === null || done) return;
+    if (secondsLeft <= 0) {
+      finish();
+      return;
+    }
+    const t = setTimeout(() => setSecondsLeft((s) => (s === null ? null : s - 1)), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft, done]);
 
   const currentQuestion = useMemo<QuizQuestion | null>(() => {
     if (staticQuestions) return staticQuestions[index] ?? null;
@@ -95,26 +117,45 @@ export default function QuizPlay() {
 
   function finish() {
     const subjectId = state.adaptive ? state.subjectId ?? null : currentQuestion?.subjectId ?? null;
-    recordQuizResult(subjectId ?? null, topic, attempts, "practice");
+    recordQuizResult(subjectId ?? null, topic, attempts, state.examMode ? "exam" : "practice");
     setDone(true);
   }
 
   if (done) {
     const correct = attempts.filter((a) => a.correct).length;
+    const missedTopics = [...new Set(attempts.filter((a) => !a.correct).map((a) => a.question.topic))];
     return (
       <div className="flex flex-col items-center gap-5 px-6 py-14 text-center">
         <span className="grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-2xl font-bold text-accent-dark">
-          {Math.round((correct / attempts.length) * 100)}%
+          {attempts.length > 0 ? Math.round((correct / attempts.length) * 100) : 0}%
         </span>
         <h1 className="font-display text-2xl font-bold text-ink">
           {correct} / {attempts.length} correct
         </h1>
         <p className="max-w-xs text-sm text-ink-soft">
-          {correct === attempts.length ? "Perfect score — nice work!" : "Missed questions were saved to My Mistakes so you can practice them again."}
+          {attempts.length === 0
+            ? "Time ran out before you answered any questions."
+            : correct === attempts.length
+              ? "Perfect score — nice work!"
+              : "Missed questions were saved to My Mistakes so you can practice them again."}
         </p>
+
+        {state.examMode && missedTopics.length > 0 && (
+          <div className="card w-full max-w-xs p-4 text-left">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">Review recommendations</p>
+            <div className="flex flex-col gap-1.5">
+              {missedTopics.map((t) => (
+                <div key={t} className="flex items-center gap-2 rounded-lg bg-red-soft px-3 py-2 text-xs font-semibold text-red">
+                  <Icon name="alert" size={13} className="shrink-0" /> {t}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex gap-2">
           <button className="btn-secondary" onClick={() => nav("/mistakes")}>Review mistakes</button>
-          <button className="btn-primary" onClick={() => nav("/quizzes")}>Done</button>
+          <button className="btn-primary" onClick={() => nav(state.examMode ? "/exam" : "/quizzes")}>Done</button>
         </div>
       </div>
     );
@@ -138,7 +179,13 @@ export default function QuizPlay() {
         <span className="text-sm font-semibold text-ink-soft">
           Question {(staticQuestions ? index : attempts.length) + 1} of {total}
         </span>
-        <span className="pill">{subjectName(currentQuestion.subjectId, subjects)}</span>
+        {secondsLeft !== null ? (
+          <span className={`pill ${secondsLeft < 60 ? "bg-red-soft text-red" : ""}`}>
+            <Icon name="clock" size={12} /> {fmtClock(Math.max(0, secondsLeft))}
+          </span>
+        ) : (
+          <span className="pill">{subjectName(currentQuestion.subjectId, subjects)}</span>
+        )}
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(((staticQuestions ? index : attempts.length)) / total) * 100}%` }} />

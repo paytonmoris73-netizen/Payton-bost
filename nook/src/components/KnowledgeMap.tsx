@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { pct } from "../lib";
+import { masteryColorClass } from "../selectors";
 import type { TopicMastery } from "../types";
 
 /** A tap-to-expand knowledge map: real topics grouped by subject, color-coded by actual measured mastery — not a decorative graph. */
@@ -14,14 +15,6 @@ export function KnowledgeMap({ masteries, subjectLabel }: { masteries: TopicMast
     bySubject.set(m.subjectId, arr);
   }
 
-  function colorFor(m: TopicMastery): string {
-    if (m.total < 3) return "border-line bg-surface-2 text-ink-faint";
-    const p = pct(m.correct, m.total);
-    if (p >= 75) return "border-green/50 bg-green-soft text-ink";
-    if (p >= 50) return "border-amber/50 bg-amber-soft text-ink";
-    return "border-red/50 bg-red-soft text-ink";
-  }
-
   return (
     <div className="flex flex-col gap-4">
       {[...bySubject.entries()].map(([sid, topics]) => (
@@ -34,7 +27,7 @@ export function KnowledgeMap({ masteries, subjectLabel }: { masteries: TopicMast
                 <button
                   key={key}
                   onClick={() => setActive(active === key ? null : key)}
-                  className={`max-w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold ${colorFor(m)}`}
+                  className={`max-w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold ${masteryColorClass(m)}`}
                 >
                   <span className="block truncate">{m.topic}</span>
                   {active === key && (

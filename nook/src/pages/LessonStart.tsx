@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
 import { Icon } from "../components/Icon";
 import { EmptyState } from "../components/EmptyState";
@@ -17,8 +17,9 @@ export default function LessonStart() {
   const addLesson = useStore((s) => s.addLesson);
   const deleteLesson = useStore((s) => s.deleteLesson);
 
-  const [topic, setTopic] = useState("");
-  const [subjectId, setSubjectId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [topic, setTopic] = useState(searchParams.get("topic") ?? "");
+  const [subjectId, setSubjectId] = useState<string | null>(searchParams.get("subject"));
   const [context, setContext] = useState("");
   const [showContext, setShowContext] = useState(false);
   const [busy, setBusy] = useState(false);

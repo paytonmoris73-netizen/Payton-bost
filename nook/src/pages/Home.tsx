@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore, useAllSubjects } from "../store";
 import { greeting, fmtDue, startOfDay } from "../lib";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 import { ProgressRing } from "../components/ProgressRing";
 import { subjectEmoji, subjectName } from "../data";
 import { currentStreak, todayMinutes, topicMasteries, weakestTopic } from "../selectors";
@@ -159,23 +159,52 @@ export default function Home() {
         </div>
       )}
 
-      <div>
-        <h2 className="mb-2 font-display text-base font-bold text-ink">Quick actions</h2>
-        <div className="grid grid-cols-3 gap-2.5">
-          <button onClick={() => nav("/learn")} className="card press flex flex-col items-center gap-1.5 py-4">
-            <Icon name="sparkle" size={20} className="text-accent-dark" />
-            <span className="text-xs font-semibold text-ink">Ask tutor</span>
-          </button>
-          <button onClick={() => nav("/scan")} className="card press flex flex-col items-center gap-1.5 py-4">
-            <Icon name="scan-line" size={20} className="text-accent-dark" />
-            <span className="text-xs font-semibold text-ink">Scan</span>
-          </button>
-          <button onClick={() => nav("/planner")} className="card press flex flex-col items-center gap-1.5 py-4">
-            <Icon name="calendar" size={20} className="text-accent-dark" />
-            <span className="text-xs font-semibold text-ink">Plan</span>
-          </button>
-        </div>
+      <div className="flex flex-col gap-4">
+        <h2 className="font-display text-base font-bold text-ink">Everything you can do</h2>
+        {FEATURE_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-faint">{group.label}</p>
+            <div className="grid grid-cols-3 gap-2.5">
+              {group.items.map((item) => (
+                <button key={item.to} onClick={() => nav(item.to)} className="card press flex flex-col items-center gap-1.5 py-4 text-center">
+                  <Icon name={item.icon} size={20} className="text-accent-dark" />
+                  <span className="text-xs font-semibold leading-tight text-ink">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
+
+const FEATURE_GROUPS: { label: string; items: { to: string; icon: IconName; label: string }[] }[] = [
+  {
+    label: "Learn",
+    items: [
+      { to: "/learn", icon: "sparkle", label: "AI Tutor" },
+      { to: "/learn/lessons", icon: "map", label: "Visual Lessons" },
+      { to: "/scan", icon: "scan-line", label: "Scan homework" },
+      { to: "/notes", icon: "note", label: "Notebook" },
+    ],
+  },
+  {
+    label: "Practice",
+    items: [
+      { to: "/flashcards", icon: "cards", label: "Flashcards" },
+      { to: "/quizzes", icon: "quiz", label: "Quizzes" },
+      { to: "/mistakes", icon: "mistake", label: "My Mistakes" },
+      { to: "/focus", icon: "clock", label: "Focus Mode" },
+    ],
+  },
+  {
+    label: "Plan & grow",
+    items: [
+      { to: "/planner", icon: "calendar", label: "Planner" },
+      { to: "/subjects", icon: "graph", label: "Knowledge Map" },
+      { to: "/progress", icon: "trophy", label: "Progress" },
+      { to: "/premium", icon: "crown", label: "Premium" },
+    ],
+  },
+];
