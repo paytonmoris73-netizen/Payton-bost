@@ -39,7 +39,7 @@ export function BottomNav() {
 
 export function DesktopSidebar() {
   return (
-    <nav className="glass-nav sticky top-3 ml-3 hidden h-[calc(100dvh-1.5rem)] w-60 shrink-0 flex-col gap-1 rounded-[1.75rem] px-3 py-6 md:flex">
+    <nav className="glass-nav sticky top-3 ml-3 hidden w-60 shrink-0 flex-col gap-1 rounded-[1.75rem] px-3 py-6 md:flex">
       <div className="mb-6 px-2">
         <span className="font-display text-2xl font-bold text-ink">Nook</span>
       </div>
