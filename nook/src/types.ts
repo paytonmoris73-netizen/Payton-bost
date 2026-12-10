@@ -65,6 +65,17 @@ export interface NoteAudioClip {
   createdAt: number;
 }
 
+/** A learner's in-progress or finished run through a Build Anything Academy project template. */
+export interface ActiveProject {
+  id: string;
+  templateId: string;
+  startedAt: number;
+  updatedAt: number;
+  currentCheckpointIndex: number;
+  checkpointSubmissions: Record<string, string>; // checkpoint id -> what the learner wrote/pasted
+  completedCheckpointIds: string[];
+}
+
 export interface Flashcard {
   id: string;
   deckId: string;
@@ -152,7 +163,7 @@ export interface StudySession {
   topic: string;
   minutes: number;
   at: number;
-  kind: "tutor" | "flashcards" | "quiz" | "focus" | "notes" | "scan";
+  kind: "tutor" | "flashcards" | "quiz" | "focus" | "notes" | "scan" | "project";
 }
 
 export interface ExamPlan {

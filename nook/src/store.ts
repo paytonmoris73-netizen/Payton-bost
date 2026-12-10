@@ -5,6 +5,7 @@ import { uid, startOfDay, DAY_MS } from "./lib";
 import { applyGrade, newCardState, type Grade } from "./srs";
 import { XP } from "./gamify";
 import type {
+  ActiveProject,
   Assignment,
   ChatMessage,
   Conversation,
@@ -59,6 +60,7 @@ interface DataState {
   studySessions: StudySession[];
   examPlans: ExamPlan[];
   lessons: VisualLesson[];
+  academyProjects: ActiveProject[];
   unlockedAchievements: string[];
   xp: number;
   lastContinue: { subjectId: string | null; topic: string | null; conversationId: string | null } | null;
@@ -126,6 +128,10 @@ interface Actions {
   addLesson: (l: Omit<VisualLesson, "id" | "createdAt">) => string;
   deleteLesson: (id: string) => void;
 
+  startAcademyProject: (templateId: string) => string;
+  updateAcademyProject: (id: string, patch: Partial<ActiveProject>) => void;
+  deleteAcademyProject: (id: string) => void;
+
   unlockAchievement: (id: string) => void;
   addXp: (n: number) => void;
 
@@ -177,6 +183,7 @@ const initialData: DataState = {
   studySessions: [],
   examPlans: [],
   lessons: [],
+  academyProjects: [],
   unlockedAchievements: [],
   xp: 0,
   lastContinue: null,
@@ -323,6 +330,24 @@ export const useStore = create<Store>()(
         return id;
       },
       deleteLesson: (id) => set((s) => ({ lessons: s.lessons.filter((l) => l.id !== id) })),
+
+      startAcademyProject: (templateId) => {
+        const id = uid();
+        const project: ActiveProject = {
+          id,
+          templateId,
+          startedAt: Date.now(),
+          updatedAt: Date.now(),
+          currentCheckpointIndex: 0,
+          checkpointSubmissions: {},
+          completedCheckpointIds: [],
+        };
+        set((s) => ({ academyProjects: [project, ...s.academyProjects] }));
+        return id;
+      },
+      updateAcademyProject: (id, patch) =>
+        set((s) => ({ academyProjects: s.academyProjects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)) })),
+      deleteAcademyProject: (id) => set((s) => ({ academyProjects: s.academyProjects.filter((p) => p.id !== id) })),
 
       unlockAchievement: (id) => set((s) => (s.unlockedAchievements.includes(id) ? {} : { unlockedAchievements: [...s.unlockedAchievements, id] })),
       addXp: (n) => set((s) => ({ xp: Math.max(0, s.xp + n) })),
