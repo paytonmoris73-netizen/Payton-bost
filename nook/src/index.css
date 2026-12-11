@@ -3,9 +3,12 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   NOOK · warm, calm, rounded design system
-   - Colours are RGB-triplet tokens; html.dark swaps them (a real dark espresso
+   NOOK · clear, calm, rounded design system
+   - Colours are RGB-triplet tokens; html.dark swaps them (a real dark
      palette, not an inversion — see below).
+   - The glass itself (--bg/--surface/--line/--shade) is neutral/cool, like
+     real clear glass — colour lives only in --ink (warm brown text) and
+     --accent (caramel), which are brand voice, not glass tint.
    - html.reduce-motion turns decorative animation off for anyone who asked.
    - --text-scale (set from Settings → Accessibility) scales all rem type.
    ========================================================================== */
@@ -15,15 +18,15 @@
   --ease-pop: cubic-bezier(.34,1.56,.64,1);
   --text-scale: 1;
 
-  /* ---- light: warm ivory desk, soft beige cards, espresso ink ---- */
-  --bg: 251 244 232;          /* warm ivory page */
-  --surface: 255 251 244;     /* cream card */
-  --surface-2: 244 233 214;   /* sunken beige (inputs, pills) */
+  /* ---- light: neutral paper desk, clear glass cards, espresso ink ---- */
+  --bg: 246 247 249;          /* cool neutral page */
+  --surface: 253 253 254;     /* clear card */
+  --surface-2: 236 238 241;   /* sunken neutral (inputs, pills) */
   --ink: 58 44 34;            /* espresso */
   --ink-soft: 120 101 84;     /* secondary text, AA on cream */
   --ink-faint: 165 148 130;
-  --line: 233 219 196;        /* hairlines */
-  --shade: 58 44 34;
+  --line: 227 230 235;        /* hairlines */
+  --shade: 30 30 33;          /* neutral shadow tint — decoupled from --ink so glass stays colourless */
 
   --accent: 201 140 74;       /* warm caramel */
   --accent-dark: 171 109 48;
@@ -51,14 +54,14 @@
 }
 
 html.dark {
-  /* ---- dark: deep espresso, warm charcoal, muted cream text ---- */
-  --bg: 26 20 16;
-  --surface: 38 30 24;
-  --surface-2: 49 39 31;
+  /* ---- dark: neutral charcoal glass, muted cream text ---- */
+  --bg: 18 18 20;
+  --surface: 32 32 35;
+  --surface-2: 42 42 46;
   --ink: 240 230 217;
   --ink-soft: 190 171 153;
   --ink-faint: 140 123 107;
-  --line: 61 49 40;
+  --line: 56 57 62;
   --shade: 0 0 0;
 
   --accent: 224 164 103;
