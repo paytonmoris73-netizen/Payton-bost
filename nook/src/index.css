@@ -98,10 +98,36 @@ html.dark {
 }
 
 * { -webkit-tap-highlight-color: transparent; }
-html { font-size: calc(16px * var(--text-scale)); }
+html { font-size: calc(16px * var(--text-scale)); background: rgb(var(--bg)); }
 body {
-  @apply bg-bg text-ink font-sans antialiased;
+  @apply text-ink font-sans antialiased;
   min-height: 100dvh;
+  background: transparent;
+}
+/* ---------- liquid glass ambient backdrop ----------
+   backdrop-blur on .card/.glass-* only reads as glass if there's something behind it to distort.
+   A flat --bg gives the blur nothing to grab, so every "glass" surface looked like a flat tinted
+   rectangle. This is the thing the blur bends: soft, monochrome light/dark masses (no colour, so
+   it stays "pure glass" — fixed so it doesn't move with scroll, one paint, no live cost. */
+body::before {
+  content: "";
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(55vmax 48vmax at -10% -15%, rgb(255 255 255 / 1), transparent 55%),
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(205 210 220 / 0.9), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(150 156 168 / 0.62), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(190 196 208 / 0.7), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(255 255 255 / 0.85), transparent 65%),
+    linear-gradient(160deg, rgb(250 251 252), rgb(222 225 231));
+}
+html.dark body::before {
+  background:
+    radial-gradient(55vmax 48vmax at -10% -15%, rgb(92 96 104 / 0.8), transparent 55%),
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(50 53 60 / 0.85), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(8 8 10 / 0.9), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(40 42 48 / 0.7), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(112 116 126 / 0.6), transparent 65%),
+    linear-gradient(160deg, rgb(26 26 29), rgb(10 10 11));
 }
 h1, h2, h3, .font-display { font-family: theme("fontFamily.display"); }
 
