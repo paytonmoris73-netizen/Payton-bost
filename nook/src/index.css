@@ -80,9 +80,9 @@ html.dark {
 
   --glass-bg-a: 0.42;
   --glass-bg2-a: 0.3;
-  --glass-border-a: 0.6;
+  --glass-border-a: 0.72;
   --glass-hi: 255 255 255;
-  --glass-hi-a: 0.16;
+  --glass-hi-a: 0.22;
   color-scheme: dark;
 }
 
@@ -114,20 +114,20 @@ body::before {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
     radial-gradient(55vmax 48vmax at -10% -15%, rgb(255 255 255 / 1), transparent 55%),
-    radial-gradient(50vmax 44vmax at 105% -10%, rgb(205 210 220 / 0.9), transparent 58%),
-    radial-gradient(58vmax 50vmax at 100% 100%, rgb(150 156 168 / 0.62), transparent 60%),
-    radial-gradient(45vmax 42vmax at 0% 105%, rgb(190 196 208 / 0.7), transparent 62%),
-    radial-gradient(30vmax 30vmax at 50% 38%, rgb(255 255 255 / 0.85), transparent 65%),
-    linear-gradient(160deg, rgb(250 251 252), rgb(222 225 231));
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(190 197 210 / 0.95), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(118 126 142 / 0.72), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(172 180 196 / 0.78), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(255 255 255 / 0.9), transparent 65%),
+    linear-gradient(160deg, rgb(250 251 252), rgb(202 207 217));
 }
 html.dark body::before {
   background:
-    radial-gradient(55vmax 48vmax at -10% -15%, rgb(92 96 104 / 0.8), transparent 55%),
-    radial-gradient(50vmax 44vmax at 105% -10%, rgb(50 53 60 / 0.85), transparent 58%),
-    radial-gradient(58vmax 50vmax at 100% 100%, rgb(8 8 10 / 0.9), transparent 60%),
-    radial-gradient(45vmax 42vmax at 0% 105%, rgb(40 42 48 / 0.7), transparent 62%),
-    radial-gradient(30vmax 30vmax at 50% 38%, rgb(112 116 126 / 0.6), transparent 65%),
-    linear-gradient(160deg, rgb(26 26 29), rgb(10 10 11));
+    radial-gradient(55vmax 48vmax at -10% -15%, rgb(108 113 124 / 0.85), transparent 55%),
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(56 60 70 / 0.9), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(5 5 6 / 0.95), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(36 38 45 / 0.78), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(132 137 150 / 0.68), transparent 65%),
+    linear-gradient(160deg, rgb(28 28 31), rgb(7 7 8));
 }
 h1, h2, h3, .font-display { font-family: theme("fontFamily.display"); }
 
