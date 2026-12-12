@@ -596,26 +596,25 @@ html.fx-lite .page-enter { animation-duration: 200ms; }
 }
 
 /* ==========================================================================
-   GLOSS LAYER: the glassy, golden "liquid glass" finish.
-   Paint-only: gradients, inner highlights and warm shadows. It adds NO live blur and no animation,
+   GLOSS LAYER: the clear, colourless "liquid glass" finish.
+   Paint-only: gradients, inner highlights and neutral shadows. It adds NO live blur and no animation,
    so it costs the same to scroll as the flat version (see tests/perf-scroll.cjs).
    ========================================================================== */
 :root {
   --gloss: 0.55;          /* strength of white reflections */
   --gloss-soft: 0.16;
-  --edge-glow: 0.8;       /* warm rim */
-  --rim-gloss: linear-gradient(145deg, rgb(var(--rim) / var(--rim-a)) 0%, rgb(var(--orange-light) / calc(var(--edge-glow) * 0.8)) 30%, rgb(var(--rim) / 0) 55%, rgb(var(--orange-light) / var(--edge-glow)) 100%);
+  --edge-glow: 0.8;       /* crystal rim intensity (colourless) */
+  --rim-gloss: linear-gradient(145deg, rgb(var(--rim) / calc(var(--rim-a) * var(--edge-glow))) 0%, rgb(var(--rim) / calc(var(--rim-a) * var(--edge-glow) * 0.3)) 30%, rgb(var(--rim) / 0) 55%, rgb(var(--rim) / calc(var(--rim-a) * var(--edge-glow) * 0.55)) 100%);
   --swirl-a: 0.9;
 }
-html:not(.dark) { --shade: 104 64 30; }                      /* shadows tinted warm instead of grey */
 html.dark { --gloss: 0.1; --gloss-soft: 0.04; --edge-glow: 0.35; --swirl-a: 0.22; }
 html.fx-lite { --swirl-a: 0.6; }
 
 @layer base {
-  /* golden glass ribbons drifting behind everything (static image, composited once) */
+  /* crystal glass ribbons drifting behind everything (static image, composited once) — colourless, so they read as light caught in glass, not tinted glow */
   body::after {
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--swirl-a);
-    background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22 fill=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.25%22 stop-color=%22%23fff%22 stop-opacity=%22.95%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%23FFC878%22 stop-opacity=%22.9%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g2%22 x1=%221%22 y1=%220%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23FFD9A0%22 stop-opacity=%22.9%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%23fff%22 stop-opacity=%22.95%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg stroke-linecap=%22round%22%3E%3Cpath d=%22M-120 230C260-50 640 30 880 170S1400 330 1740 110%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.28%22 stroke-width=%2240%22/%3E%3Cpath d=%22M-120 230C260-50 640 30 880 170S1400 330 1740 110%22 stroke=%22url%28%23g1%29%22 stroke-width=%223.5%22/%3E%3Cpath d=%22M-120 252C260-30 640 52 880 192S1400 352 1740 132%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.6%22 stroke-width=%221.5%22/%3E%3Cpath d=%22M-80 905C280 690 800 1030 1120 830S1520 610 1760 720%22 stroke=%22url%28%23g2%29%22 stroke-opacity=%22.26%22 stroke-width=%2246%22/%3E%3Cpath d=%22M-80 905C280 690 800 1030 1120 830S1520 610 1760 720%22 stroke=%22url%28%23g2%29%22 stroke-width=%223.5%22/%3E%3Cpath d=%22M-80 928C280 713 800 1053 1120 853S1520 633 1760 743%22 stroke=%22url%28%23g2%29%22 stroke-opacity=%22.6%22 stroke-width=%221.5%22/%3E%3Cellipse cx=%22800%22 cy=%22540%22 rx=%22760%22 ry=%22250%22 transform=%22rotate%28-7 800 540%29%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat;
+    background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 1000%22 preserveAspectRatio=%22xMidYMid slice%22 fill=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.25%22 stop-color=%22%23fff%22 stop-opacity=%22.95%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%23EEF1F5%22 stop-opacity=%22.9%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22g2%22 x1=%221%22 y1=%220%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3Cstop offset=%22.35%22 stop-color=%22%23F0F2F6%22 stop-opacity=%22.9%22/%3E%3Cstop offset=%22.75%22 stop-color=%22%23fff%22 stop-opacity=%22.95%22/%3E%3Cstop offset=%221%22 stop-color=%22%23fff%22 stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg stroke-linecap=%22round%22%3E%3Cpath d=%22M-120 230C260-50 640 30 880 170S1400 330 1740 110%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.28%22 stroke-width=%2240%22/%3E%3Cpath d=%22M-120 230C260-50 640 30 880 170S1400 330 1740 110%22 stroke=%22url%28%23g1%29%22 stroke-width=%223.5%22/%3E%3Cpath d=%22M-120 252C260-30 640 52 880 192S1400 352 1740 132%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.6%22 stroke-width=%221.5%22/%3E%3Cpath d=%22M-80 905C280 690 800 1030 1120 830S1520 610 1760 720%22 stroke=%22url%28%23g2%29%22 stroke-opacity=%22.26%22 stroke-width=%2246%22/%3E%3Cpath d=%22M-80 905C280 690 800 1030 1120 830S1520 610 1760 720%22 stroke=%22url%28%23g2%29%22 stroke-width=%223.5%22/%3E%3Cpath d=%22M-80 928C280 713 800 1053 1120 853S1520 633 1760 743%22 stroke=%22url%28%23g2%29%22 stroke-opacity=%22.6%22 stroke-width=%221.5%22/%3E%3Cellipse cx=%22800%22 cy=%22540%22 rx=%22760%22 ry=%22250%22 transform=%22rotate%28-7 800 540%29%22 stroke=%22url%28%23g1%29%22 stroke-opacity=%22.5%22 stroke-width=%222%22/%3E%3C/g%3E%3C/svg%3E") center / cover no-repeat;
   }
 }
 
@@ -693,27 +692,22 @@ html.fx-lite { --swirl-a: 0.6; }
    Classic theme only for the palette; seasonal themes and dark mode keep their own colours.
    ========================================================================== */
 html:not(.dark):not([data-crunch-theme]) {
-  --bg: 252 239 226;
-  --ivory: 255 250 243;
-  --cream: 248 234 218;
-  --cream-dark: 240 220 198;
-  --surface: 255 245 234;
-  --brown: 117 84 60;             /* 5.7:1 on the page background */
-  --brown-light: 184 150 124;
+  /* canvas + glass stay neutral/cool (pure glass); --orange* below is the accent brand keeps on buttons and pills */
+  --bg: 246 247 249;
+  --ivory: 252 252 253;
+  --cream: 240 241 244;
+  --cream-dark: 230 232 237;
+  --surface: 249 250 251;
   --orange: 241 152 82;
   --orange-dark: 222 120 48;
   --orange-light: 253 216 180;
   --accent-hi: 251 184 118;
   --accent-lo: 233 130 60;
-  --sage: 196 178 140;            /* warm olive-gold instead of green, so the whole app reads warm */
-  --sage-dark: 150 128 84;
-  --sage-light: 240 228 200;
-  --sage-hi: 218 200 160;
-  --glow-1: 255 190 140; --glow-1a: 0.85;
-  --glow-2: 255 222 186; --glow-2a: 0.95;
-  --glow-3: 246 156 86;  --glow-3a: 0.38;
-  --glow-4: 255 214 150; --glow-4a: 0.5;
-  --edge-glow: 0.95;
+  --glow-1: 255 255 255; --glow-1a: 0.55;
+  --glow-2: 234 238 244; --glow-2a: 0.55;
+  --glow-3: 224 230 240; --glow-3a: 0.32;
+  --glow-4: 238 240 245; --glow-4a: 0.28;
+  --edge-glow: 0.85;
   --gloss: 0.62;
 }
 
@@ -721,18 +715,18 @@ html:not(.dark):not([data-crunch-theme]) {
   /* rounded heavy headings, like the mockup */
   .h-display { font-weight: 800; letter-spacing: -0.022em; }
 
-  /* champagne glass card: brighter top reflection, peach body, golden rim + warm bloom underneath */
+  /* clear glass card: brighter top reflection, neutral body, crystal rim (superseded below; kept in sync) */
   html:not(.dark) .card {
     background:
       linear-gradient(118deg, rgb(255 255 255 / var(--gloss)) 0%, rgb(255 255 255 / var(--gloss-soft)) 22%, rgb(255 255 255 / 0) 38%) padding-box,
       radial-gradient(120% 60% at 0% 0%, rgb(255 255 255 / 0.55), transparent 50%) padding-box,
-      radial-gradient(90% 60% at 100% 112%, rgb(var(--glow-3) / 0.24), transparent 64%) padding-box,
-      linear-gradient(180deg, rgb(255 251 245 / 0.78), rgb(255 238 218 / 0.5)) padding-box,
+      radial-gradient(90% 60% at 100% 112%, rgb(var(--glow-3) / 0.18), transparent 64%) padding-box,
+      linear-gradient(180deg, rgb(var(--white) / 0.55), rgb(var(--white) / 0.3)) padding-box,
       var(--rim-gloss) border-box;
     box-shadow: inset 0 1px 0 rgb(255 255 255), inset 0 -1px 0 rgb(255 255 255 / 0.4), inset 0 0 28px rgb(255 255 255 / 0.22),
-      0 1px 1px rgb(var(--shade) / 0.04), 0 18px 40px -18px rgb(var(--orange-dark) / 0.42);
+      0 1px 1px rgb(var(--shade) / 0.04), 0 18px 40px -18px rgb(var(--shade) / 0.28);
   }
-  html.fx-lite:not(.dark) .card { background: linear-gradient(118deg, rgb(255 255 255 / var(--gloss)) 0%, rgb(255 255 255 / 0) 38%) padding-box, rgb(255 247 238) padding-box, var(--rim-gloss) border-box; }
+  html.fx-lite:not(.dark) .card { background: linear-gradient(118deg, rgb(255 255 255 / var(--gloss)) 0%, rgb(255 255 255 / 0) 38%) padding-box, rgb(var(--white) / 0.97) padding-box, var(--rim-gloss) border-box; }
 
   /* hero panels: espresso-to-caramel glass with a golden glow (classic theme) */
   html:not([data-crunch-theme]) .hero-fill {
@@ -797,7 +791,7 @@ html:not(.dark):not([data-crunch-theme]) {
   html.dark .cover-plate { background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.16) 0 52%, rgb(255 255 255 / 0.08) 53% 100%); box-shadow: 0 14px 24px -10px rgb(0 0 0 / 0.6); }
   .cover-food { filter: drop-shadow(0 6px 6px rgb(80 40 10 / 0.28)); }
 
-  /* tags / sage chips stay warm */
+  /* sage tag chips: natural herb green, not forced warm */
   html:not(.dark):not([data-crunch-theme]) .bg-sage-light { background-color: rgb(var(--sage-light) / 0.9); }
 }
 
@@ -809,44 +803,43 @@ html:not(.dark):not([data-crunch-theme]) {
 .chip[class*="hover:bg-"]:hover, .pick[class*="hover:bg-"]:hover { background-image: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0) 60%); }
 .chip.nav-pill { background-image: radial-gradient(110% 80% at 50% -25%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 58%), linear-gradient(180deg, rgb(var(--accent-hi)), rgb(var(--accent-lo))); }
 
-/* Dark buttons / thumbs become glossy espresso-caramel in the classic light theme. */
+/* Dark buttons / thumbs: neutral ink-black glass, same as every other theme — no espresso tint. */
 html:not(.dark):not([data-crunch-theme]) .btn-dark,
 html:not(.dark):not([data-crunch-theme]) .ink-fill,
 html:not(.dark):not([data-crunch-theme]) .seg-thumb.dark {
   background:
-    radial-gradient(110% 80% at 50% -30%, rgb(255 220 180 / 0.35), rgb(255 255 255 / 0) 58%),
+    radial-gradient(110% 80% at 50% -30%, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0) 58%),
     linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.03) 48%, rgb(255 255 255 / 0) 52%),
-    linear-gradient(180deg, #6E4529, #3A2216);
-  color: #FFF6EA;
-  box-shadow: inset 0 1px 0 rgb(255 225 190 / 0.45), inset 0 -2px 4px rgb(0 0 0 / 0.25), 0 0 0 1px rgb(60 30 12 / 0.3), 0 10px 22px -10px rgb(110 55 20 / 0.75);
+    linear-gradient(180deg, rgb(var(--ink-hi)), rgb(var(--charcoal)));
+  color: rgb(var(--ivory));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -2px 4px rgb(0 0 0 / 0.25), 0 0 0 1px rgb(0 0 0 / 0.2), 0 10px 22px -10px rgb(var(--shade) / 0.6);
 }
-html:not(.dark):not([data-crunch-theme]) .bg-charcoal { background-color: #4A2C1B; background-image: linear-gradient(180deg, rgb(255 220 180 / 0.22), rgb(255 255 255 / 0) 55%); }
 
 /* ==========================================================================
-   REAL GLASS: see-through frosted panels over a warm, glowing backdrop.
+   REAL GLASS: see-through frosted panels over a clear, neutral-lit backdrop.
    Live blur is on in "full" mode only; html.fx-lite (weak devices, slow probe, user choice)
    keeps the transparent look but drops the blur, so frame rate is protected.
    ========================================================================== */
 @layer base {
-  /* warm backdrop with bokeh light, so the glass has something beautiful to show through */
+  /* cool, colourless bokeh light — the glass stays true-clear, no colour cast from behind it */
   html:not(.dark) body::before {
     background:
-      radial-gradient(5vmax 5vmax at 12% 18%, rgb(255 255 255 / 0.9), rgb(255 230 200 / 0.4) 40%, transparent 70%),
-      radial-gradient(3.2vmax 3.2vmax at 86% 12%, rgb(255 248 235 / 0.95), transparent 70%),
-      radial-gradient(7vmax 7vmax at 78% 46%, rgb(255 205 150 / 0.75), transparent 70%),
-      radial-gradient(4vmax 4vmax at 22% 62%, rgb(255 240 220 / 0.9), transparent 70%),
-      radial-gradient(9vmax 9vmax at 52% 88%, rgb(255 180 110 / 0.55), transparent 70%),
+      radial-gradient(5vmax 5vmax at 12% 18%, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.3) 40%, transparent 70%),
+      radial-gradient(3.2vmax 3.2vmax at 86% 12%, rgb(255 255 255 / 0.95), transparent 70%),
+      radial-gradient(7vmax 7vmax at 78% 46%, rgb(230 234 240 / 0.65), transparent 70%),
+      radial-gradient(4vmax 4vmax at 22% 62%, rgb(255 255 255 / 0.85), transparent 70%),
+      radial-gradient(9vmax 9vmax at 52% 88%, rgb(220 226 236 / 0.5), transparent 70%),
       radial-gradient(2.6vmax 2.6vmax at 64% 28%, rgb(255 255 255 / 0.95), transparent 70%),
-      radial-gradient(3.4vmax 3.4vmax at 6% 84%, rgb(255 236 210 / 0.95), transparent 70%),
+      radial-gradient(3.4vmax 3.4vmax at 6% 84%, rgb(255 255 255 / 0.9), transparent 70%),
       radial-gradient(60vmax 48vmax at -5% -10%, rgb(var(--glow-1) / var(--glow-1a)), transparent 62%),
       radial-gradient(52vmax 44vmax at 105% 0%, rgb(var(--glow-2) / var(--glow-2a)), transparent 60%),
       radial-gradient(58vmax 50vmax at 80% 105%, rgb(var(--glow-3) / var(--glow-3a)), transparent 62%),
       radial-gradient(40vmax 40vmax at 30% 45%, rgb(var(--glow-4) / var(--glow-4a)), transparent 70%),
-      linear-gradient(160deg, rgb(253 236 218), rgb(248 222 196));
+      linear-gradient(160deg, rgb(250 250 252), rgb(241 242 246));
   }
 }
 
-:root { --glass-blur: blur(18px) saturate(170%); }
+:root { --glass-blur: blur(18px) saturate(130%); }
 html.fx-lite { --glass-blur: none; }
 
 @layer components {
@@ -854,16 +847,16 @@ html.fx-lite { --glass-blur: none; }
   html:not(.dark) .card {
     background:
       linear-gradient(118deg, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0.12) 22%, rgb(255 255 255 / 0) 38%) padding-box,
-      radial-gradient(90% 60% at 100% 112%, rgb(var(--glow-3) / 0.18), transparent 64%) padding-box,
-      linear-gradient(180deg, rgb(255 250 244 / 0.36), rgb(255 236 214 / 0.16)) padding-box,
-      linear-gradient(145deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.35) 30%, rgb(255 210 160 / 0.25) 60%, rgb(255 255 255 / 0.85) 100%) border-box;
-    box-shadow: inset 0 1px 0 rgb(255 255 255), inset 0 0 0 1px rgb(255 255 255 / 0.25), inset 0 -10px 24px -14px rgb(255 255 255 / 0.6),
-      0 18px 40px -20px rgb(var(--orange-dark) / 0.45);
+      radial-gradient(90% 60% at 100% 112%, rgb(var(--glow-3) / 0.14), transparent 64%) padding-box,
+      linear-gradient(180deg, rgb(var(--white) / 0.4), rgb(var(--white) / 0.2)) padding-box,
+      linear-gradient(145deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.4) 30%, rgb(226 231 239 / 0.3) 60%, rgb(255 255 255 / 0.9) 100%) border-box;
+    box-shadow: inset 0 1px 0 rgb(255 255 255), inset 0 0 0 1px rgb(255 255 255 / 0.3), inset 0 -10px 24px -14px rgb(255 255 255 / 0.65),
+      0 18px 40px -20px rgb(var(--shade) / 0.3);
   }
   html:not(.dark) .tile, html:not(.dark) .glass {
     background:
       linear-gradient(120deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 40%) padding-box,
-      linear-gradient(180deg, rgb(255 252 247 / 0.42), rgb(255 238 218 / 0.2)) padding-box,
+      linear-gradient(180deg, rgb(var(--white) / 0.42), rgb(var(--white) / 0.2)) padding-box,
       linear-gradient(145deg, rgb(255 255 255) 0%, rgb(255 255 255 / 0.3) 45%, rgb(255 255 255 / 0.8) 100%) border-box;
   }
   /* Cards stay blur-free: the backdrop is already soft light, so they read as frosted glass at zero cost.
@@ -873,17 +866,17 @@ html.fx-lite { --glass-blur: none; }
   }
   /* weak devices: no blur, so give the glass a little more body to stay readable */
   html.fx-lite:not(.dark) .card {
-    background: linear-gradient(118deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 38%) padding-box, linear-gradient(180deg, rgb(255 250 244 / 0.7), rgb(255 238 218 / 0.5)) padding-box, var(--rim-gloss) border-box;
+    background: linear-gradient(118deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 38%) padding-box, linear-gradient(180deg, rgb(var(--white) / 0.85), rgb(var(--white) / 0.65)) padding-box, var(--rim-gloss) border-box;
   }
 
   /* top bar + floating tab bar: clear frosted glass */
-  html:not(.dark) .glass-bar { background: linear-gradient(180deg, rgb(255 246 236 / 0.62), rgb(255 240 226 / 0.42)); }
+  html:not(.dark) .glass-bar { background: linear-gradient(180deg, rgb(255 255 255 / 0.62), rgb(255 255 255 / 0.42)); }
   html:not(.dark) .glass-thick, html:not(.dark) .menu {
-    --glass-strong: rgb(255 248 240 / 0.55);
-    box-shadow: inset 0 1px 0 rgb(255 255 255), inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 20px 44px -18px rgb(var(--orange-dark) / 0.5);
+    --glass-strong: rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 1px 0 rgb(255 255 255), inset 0 0 0 1px rgb(255 255 255 / 0.4), 0 20px 44px -18px rgb(var(--shade) / 0.35);
   }
-  html.fx-lite:not(.dark) .glass-bar { background: rgb(255 244 232 / 0.94); }
-  html.fx-lite:not(.dark) .glass-thick, html.fx-lite:not(.dark) .menu { --glass-strong: rgb(255 247 238 / 0.95); }
+  html.fx-lite:not(.dark) .glass-bar { background: rgb(255 255 255 / 0.94); }
+  html.fx-lite:not(.dark) .glass-thick, html.fx-lite:not(.dark) .menu { --glass-strong: rgb(255 255 255 / 0.95); }
 
   /* dark mode: smoky see-through glass */
   html.dark .card {
@@ -915,20 +908,20 @@ html .chip.nav-pill, html.dark .chip.nav-pill {
 html[data-glass="frosted"]:not(.dark) .card {
   background:
     linear-gradient(118deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0.12) 22%, rgb(255 255 255 / 0) 38%) padding-box,
-    linear-gradient(180deg, rgb(255 251 246 / 0.72), rgb(255 240 224 / 0.55)) padding-box,
-    linear-gradient(145deg, rgb(255 255 255) 0%, rgb(255 255 255 / 0.35) 30%, rgb(255 210 160 / 0.25) 60%, rgb(255 255 255 / 0.85) 100%) border-box;
+    linear-gradient(180deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.55)) padding-box,
+    linear-gradient(145deg, rgb(255 255 255) 0%, rgb(255 255 255 / 0.35) 30%, rgb(226 231 239 / 0.25) 60%, rgb(255 255 255 / 0.85) 100%) border-box;
 }
 html[data-glass="frosted"]:not(.dark) .tile, html[data-glass="frosted"]:not(.dark) .glass {
-  background: linear-gradient(120deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 40%) padding-box, linear-gradient(180deg, rgb(255 252 247 / 0.75), rgb(255 240 224 / 0.6)) padding-box, linear-gradient(145deg, #fff, rgb(255 255 255 / 0.4)) border-box;
+  background: linear-gradient(120deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 40%) padding-box, linear-gradient(180deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.6)) padding-box, linear-gradient(145deg, #fff, rgb(255 255 255 / 0.4)) border-box;
 }
 html[data-glass="frosted"].dark .card { background: linear-gradient(118deg, rgb(255 255 255 / 0.08) 0%, rgb(255 255 255 / 0) 36%) padding-box, rgb(var(--white) / 0.78) padding-box, var(--rim-gloss) border-box; }
 html[data-glass="solid"]:not(.dark) .card {
-  background: linear-gradient(118deg, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0) 38%) padding-box, rgb(255 248 240) padding-box, var(--rim-gloss) border-box;
+  background: linear-gradient(118deg, rgb(255 255 255 / 0.55) 0%, rgb(255 255 255 / 0) 38%) padding-box, rgb(252 252 253) padding-box, var(--rim-gloss) border-box;
 }
-html[data-glass="solid"]:not(.dark) .tile, html[data-glass="solid"]:not(.dark) .glass { background: linear-gradient(120deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 40%) padding-box, rgb(255 250 244) padding-box, var(--rim-gloss) border-box; }
+html[data-glass="solid"]:not(.dark) .tile, html[data-glass="solid"]:not(.dark) .glass { background: linear-gradient(120deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 40%) padding-box, rgb(255 255 255) padding-box, var(--rim-gloss) border-box; }
 html[data-glass="solid"].dark .card { background: rgb(var(--white)); }
-html[data-glass="solid"]:not(.dark) .glass-bar { background: rgb(255 244 232 / 0.97); }
-html[data-glass="solid"]:not(.dark) .glass-thick, html[data-glass="solid"]:not(.dark) .menu { --glass-strong: rgb(255 247 238 / 0.97); }
+html[data-glass="solid"]:not(.dark) .glass-bar { background: rgb(252 252 253 / 0.97); }
+html[data-glass="solid"]:not(.dark) .glass-thick, html[data-glass="solid"]:not(.dark) .menu { --glass-strong: rgb(253 253 254 / 0.97); }
 
 /* ---------- micro-animations ---------- */
 .fly-glyph { position: fixed; z-index: 90; pointer-events: none; font-size: 26px; line-height: 1; will-change: transform, opacity; filter: drop-shadow(0 6px 8px rgb(120 60 20 / 0.3)); }
@@ -948,12 +941,12 @@ html.fx-lite .pop-ring::after, html.fx-lite .fly-glyph { display: none; }
 @media (prefers-reduced-motion: reduce) { .strike { transition: none; } }
 
 /* Bars: frosted enough that text scrolling underneath becomes soft colour, never readable "ghost" text. */
-:root { --bar-blur: blur(26px) saturate(180%); }
+:root { --bar-blur: blur(26px) saturate(140%); }
 html.fx-lite { --bar-blur: none; }
 .glass-bar { -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
-html:not(.dark) .glass-bar { background: linear-gradient(180deg, rgb(255 246 236 / 0.86), rgb(255 241 228 / 0.76)); }
+html:not(.dark) .glass-bar { background: linear-gradient(180deg, rgb(255 255 255 / 0.86), rgb(255 255 255 / 0.76)); }
 html.dark .glass-bar { background: rgb(var(--bg) / 0.8); }
-html:not(.dark) .glass-thick { --glass-strong: rgb(255 248 240 / 0.7); }
+html:not(.dark) .glass-thick { --glass-strong: rgb(255 255 255 / 0.7); }
 html.dark .glass-thick { --glass-strong: rgb(var(--surface) / 0.75); }
 
 /* ---------- Bites (Shorts-style feed) ---------- */

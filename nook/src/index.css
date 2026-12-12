@@ -3,9 +3,12 @@
 @tailwind utilities;
 
 /* ==========================================================================
-   NOOK · warm, calm, rounded design system
-   - Colours are RGB-triplet tokens; html.dark swaps them (a real dark espresso
+   NOOK · clear, calm, rounded design system
+   - Colours are RGB-triplet tokens; html.dark swaps them (a real dark
      palette, not an inversion — see below).
+   - The glass itself (--bg/--surface/--line/--shade) is neutral/cool, like
+     real clear glass — colour lives only in --ink (warm brown text) and
+     --accent (caramel), which are brand voice, not glass tint.
    - html.reduce-motion turns decorative animation off for anyone who asked.
    - --text-scale (set from Settings → Accessibility) scales all rem type.
    ========================================================================== */
@@ -15,15 +18,15 @@
   --ease-pop: cubic-bezier(.34,1.56,.64,1);
   --text-scale: 1;
 
-  /* ---- light: warm ivory desk, soft beige cards, espresso ink ---- */
-  --bg: 251 244 232;          /* warm ivory page */
-  --surface: 255 251 244;     /* cream card */
-  --surface-2: 244 233 214;   /* sunken beige (inputs, pills) */
+  /* ---- light: neutral paper desk, clear glass cards, espresso ink ---- */
+  --bg: 246 247 249;          /* cool neutral page */
+  --surface: 253 253 254;     /* clear card */
+  --surface-2: 236 238 241;   /* sunken neutral (inputs, pills) */
   --ink: 58 44 34;            /* espresso */
   --ink-soft: 120 101 84;     /* secondary text, AA on cream */
   --ink-faint: 165 148 130;
-  --line: 233 219 196;        /* hairlines */
-  --shade: 58 44 34;
+  --line: 227 230 235;        /* hairlines */
+  --shade: 30 30 33;          /* neutral shadow tint — decoupled from --ink so glass stays colourless */
 
   --accent: 201 140 74;       /* warm caramel */
   --accent-dark: 171 109 48;
@@ -51,14 +54,14 @@
 }
 
 html.dark {
-  /* ---- dark: deep espresso, warm charcoal, muted cream text ---- */
-  --bg: 26 20 16;
-  --surface: 38 30 24;
-  --surface-2: 49 39 31;
+  /* ---- dark: neutral charcoal glass, muted cream text ---- */
+  --bg: 18 18 20;
+  --surface: 32 32 35;
+  --surface-2: 42 42 46;
   --ink: 240 230 217;
   --ink-soft: 190 171 153;
   --ink-faint: 140 123 107;
-  --line: 61 49 40;
+  --line: 56 57 62;
   --shade: 0 0 0;
 
   --accent: 224 164 103;
@@ -77,9 +80,9 @@ html.dark {
 
   --glass-bg-a: 0.42;
   --glass-bg2-a: 0.3;
-  --glass-border-a: 0.6;
+  --glass-border-a: 0.72;
   --glass-hi: 255 255 255;
-  --glass-hi-a: 0.16;
+  --glass-hi-a: 0.22;
   color-scheme: dark;
 }
 
@@ -95,29 +98,37 @@ html.dark {
 }
 
 * { -webkit-tap-highlight-color: transparent; }
-html { font-size: calc(16px * var(--text-scale)); }
+html { font-size: calc(16px * var(--text-scale)); background: rgb(var(--bg)); }
 body {
-  @apply bg-bg text-ink font-sans antialiased;
+  @apply text-ink font-sans antialiased;
   min-height: 100dvh;
-  position: relative;
+  background: transparent;
 }
-/* Ambient colour behind everything: glass only reads as glass when there's
-   something with actual colour variation for it to blur/saturate. A flat
-   page background gives backdrop-blur nothing to show. Fixed + static (no
-   animation loop) so it costs one paint, never repaints on scroll/resize. */
+/* ---------- liquid glass ambient backdrop ----------
+   backdrop-blur on .card/.glass-* only reads as glass if there's something behind it to distort.
+   A flat --bg gives the blur nothing to grab, so every "glass" surface looked like a flat tinted
+   rectangle. This is the thing the blur bends: soft, monochrome light/dark masses (no colour, so
+   it stays "pure glass" — fixed so it doesn't move with scroll, one paint, no live cost. */
 body::before {
   content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(42% 36% at 12% 8%, rgb(var(--accent) / .4), transparent 70%),
-    radial-gradient(38% 32% at 92% 14%, rgb(var(--gold) / .32), transparent 70%),
-    radial-gradient(46% 38% at 20% 92%, rgb(var(--green) / .26), transparent 70%),
-    radial-gradient(40% 34% at 96% 88%, rgb(var(--red) / .22), transparent 70%);
+    radial-gradient(55vmax 48vmax at -10% -15%, rgb(255 255 255 / 1), transparent 55%),
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(190 197 210 / 0.95), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(118 126 142 / 0.72), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(172 180 196 / 0.78), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(255 255 255 / 0.9), transparent 65%),
+    linear-gradient(160deg, rgb(250 251 252), rgb(202 207 217));
 }
-#root { position: relative; z-index: 1; }
+html.dark body::before {
+  background:
+    radial-gradient(55vmax 48vmax at -10% -15%, rgb(108 113 124 / 0.85), transparent 55%),
+    radial-gradient(50vmax 44vmax at 105% -10%, rgb(56 60 70 / 0.9), transparent 58%),
+    radial-gradient(58vmax 50vmax at 100% 100%, rgb(5 5 6 / 0.95), transparent 60%),
+    radial-gradient(45vmax 42vmax at 0% 105%, rgb(36 38 45 / 0.78), transparent 62%),
+    radial-gradient(30vmax 30vmax at 50% 38%, rgb(132 137 150 / 0.68), transparent 65%),
+    linear-gradient(160deg, rgb(28 28 31), rgb(7 7 8));
+}
 h1, h2, h3, .font-display { font-family: theme("fontFamily.display"); }
 
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
