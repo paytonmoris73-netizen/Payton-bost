@@ -43,8 +43,8 @@
   --gold-soft: 247 235 205;
 
   /* ---- liquid glass tokens: centralised so every surface stays consistent ---- */
-  --glass-bg-a: 0.55;     /* main-surface translucency (.card, modal, nav) */
-  --glass-bg2-a: 0.4;     /* interactive-surface translucency (input, chip, icon-btn) */
+  --glass-bg-a: 0.34;     /* main-surface translucency (.card, modal, nav) */
+  --glass-bg2-a: 0.24;    /* interactive-surface translucency (input, chip, icon-btn) */
   --glass-border-a: 0.8;  /* fine glass border opacity */
   --glass-hi: 255 255 255;
   --glass-hi-a: 0.8;      /* top inner-highlight ("light reflection") opacity */
@@ -78,8 +78,8 @@ html.dark {
   --gold: 221 184 110;
   --gold-soft: 54 46 28;
 
-  --glass-bg-a: 0.42;
-  --glass-bg2-a: 0.3;
+  --glass-bg-a: 0.26;
+  --glass-bg2-a: 0.18;
   --glass-border-a: 0.72;
   --glass-hi: 255 255 255;
   --glass-hi-a: 0.22;
@@ -171,6 +171,39 @@ html.reduce-motion .glass-ambient { animation: none !important; }
     transform: translateY(-2px);
     box-shadow: 0 1px 0 0 rgb(var(--glass-hi) / var(--glass-hi-a)) inset, 0 16px 36px -14px rgb(var(--shade) / 0.32);
   }
+}
+
+/* Shine: a one-shot specular sweep on hover (cards/buttons — costs nothing
+   while idle, transform/opacity-adjacent background-position only, never an
+   animation loop), plus one persistent slow shine on the nav bar since it's
+   the one glass surface that's always on screen. Both die instantly under
+   reduce-motion via the global rule above (animation/transition-duration). */
+.card::after, .btn-primary::after, .glass-nav::after, .glass-modal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 32%, rgb(var(--glass-hi) / .55) 48%, transparent 64%);
+  background-size: 260% 260%;
+  mix-blend-mode: overlay;
+}
+.card::after, .btn-primary::after {
+  background-position: 130% 130%;
+  transition: background-position .7s var(--ease-glass);
+}
+.glass-modal::after { background-position: 130% 130%; animation: sheenSweep .9s .1s var(--ease-glass) both; }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover::after, .btn-primary:hover::after { background-position: -30% -30%; }
+}
+.glass-nav::after {
+  animation: navShine 10s linear infinite;
+}
+@keyframes sheenSweep { from { background-position: 130% 130%; } to { background-position: -30% -30%; } }
+@keyframes navShine {
+  0% { background-position: -40% -40%; }
+  50% { background-position: 140% 140%; }
+  100% { background-position: -40% -40%; }
 }
 
 /* Tap Bubble: one delegated ripple per press, mounted once in App.tsx (see
