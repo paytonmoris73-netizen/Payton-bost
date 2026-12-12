@@ -99,7 +99,25 @@ html { font-size: calc(16px * var(--text-scale)); }
 body {
   @apply bg-bg text-ink font-sans antialiased;
   min-height: 100dvh;
+  position: relative;
 }
+/* Ambient colour behind everything: glass only reads as glass when there's
+   something with actual colour variation for it to blur/saturate. A flat
+   page background gives backdrop-blur nothing to show. Fixed + static (no
+   animation loop) so it costs one paint, never repaints on scroll/resize. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 36% at 12% 8%, rgb(var(--accent) / .4), transparent 70%),
+    radial-gradient(38% 32% at 92% 14%, rgb(var(--gold) / .32), transparent 70%),
+    radial-gradient(46% 38% at 20% 92%, rgb(var(--green) / .26), transparent 70%),
+    radial-gradient(40% 34% at 96% 88%, rgb(var(--red) / .22), transparent 70%);
+}
+#root { position: relative; z-index: 1; }
 h1, h2, h3, .font-display { font-family: theme("fontFamily.display"); }
 
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
