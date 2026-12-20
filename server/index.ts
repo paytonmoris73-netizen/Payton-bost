@@ -1,85 +1,62 @@
-import "dotenv/config";
-import express from "express";
-import Anthropic from "@anthropic-ai/sdk";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { SYSTEM_PROMPT } from "./systemPrompt.js";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 8787;
-const MODEL = process.env.BUNNYX_MODEL || "claude-sonnet-5";
-
-interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
-}
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { getDb, closeDb } from './db/schema.js';
+import { devAuthMiddleware } from './middleware/auth.js';
+import { startScheduler, stopScheduler } from './services/scheduler.js';
+import websitesRouter from './routes/websites.js';
+import issuesRouter from './routes/issues.js';
+import alertsRouter from './routes/alerts.js';
+import dashboardRouter from './routes/dashboard.js';
+import scannerRouter from './routes/scanner.js';
 
 const app = express();
-app.use(express.json({ limit: "2mb" }));
+const PORT = parseInt(process.env.PORT || '3001', 10);
 
-app.get("/api/config", (_req, res) => {
-  res.json({ model: MODEL, hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY) });
-});
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors());
+app.use(express.json());
 
-app.post("/api/generate", async (req, res) => {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    res.status(500).json({
-      error: "ANTHROPIC_API_KEY is not set on the server. Add it to .env and restart the server.",
-    });
-    return;
-  }
-
-  const { messages } = req.body as { messages?: ChatTurn[] };
-  if (!Array.isArray(messages) || messages.length === 0) {
-    res.status(400).json({ error: "messages must be a non-empty array." });
-    return;
-  }
-
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
-    Connection: "keep-alive",
-  });
-
-  const send = (payload: Record<string, unknown>) => {
-    res.write(`data: ${JSON.stringify(payload)}\n\n`);
-  };
-
-  const client = new Anthropic({ apiKey });
-  const stream = client.messages.stream({
-    model: MODEL,
-    max_tokens: 8192,
-    system: SYSTEM_PROMPT,
-    messages: messages.map((m) => ({ role: m.role, content: m.content })),
-  });
-
-  res.on("close", () => {
-    if (!res.writableEnded) stream.controller.abort();
-  });
-
-  stream.on("text", (delta) => {
-    send({ type: "delta", text: delta });
-  });
-
+app.get('/api/health', (_req, res) => {
   try {
-    await stream.finalMessage();
-    send({ type: "done" });
-  } catch (err) {
-    send({ type: "error", message: err instanceof Error ? err.message : "Generation failed." });
-  } finally {
-    res.end();
+    getDb().prepare('SELECT 1').get();
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  } catch (err: any) {
+    res.status(503).json({ status: 'error', error: err.message });
   }
 });
 
-if (process.env.NODE_ENV === "production") {
-  const clientDist = path.join(__dirname, "..", "dist", "client");
-  app.use(express.static(clientDist));
-  app.get("*", (_req, res) => {
-    res.sendFile(path.join(clientDist, "index.html"));
+app.use('/api/scanner', scannerRouter);
+
+app.use('/api', devAuthMiddleware);
+app.use('/api/websites', websitesRouter);
+app.use('/api/issues', issuesRouter);
+app.use('/api/alerts', alertsRouter);
+app.use('/api/dashboard', dashboardRouter);
+
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('[server] Error:', err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`[server] LeadGuard API running on port ${PORT}`);
+  getDb();
+  console.log('[server] Database initialized');
+  startScheduler();
+});
+
+function shutdown() {
+  console.log('[server] Shutting down...');
+  stopScheduler();
+  server.close(() => {
+    closeDb();
+    process.exit(0);
   });
+  setTimeout(() => process.exit(1), 5000);
 }
 
-app.listen(PORT, () => {
-  console.log(`BunnyX server listening on http://localhost:${PORT}`);
-});
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+export default app;
