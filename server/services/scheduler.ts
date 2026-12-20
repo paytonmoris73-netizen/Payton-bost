@@ -1,5 +1,6 @@
 import { getDb } from '../db/schema.js';
 import { runAvailabilityCheck, runPageCheck, checkSsl, checkLinks } from './monitor.js';
+import { runProtectionAnalysis } from './protectionService.js';
 
 const MAX_CONCURRENT_CHECKS = 5;
 const POLL_INTERVAL_MS = 10000;
@@ -114,6 +115,12 @@ async function runWebsiteChecks(website: any): Promise<void> {
       try { await checkLinks(website.id); } catch (err) {
         console.error(`[scheduler] Link check failed for ${website.id}:`, err);
       }
+    }
+    // Run AI protection analysis after all checks
+    try {
+      await runProtectionAnalysis(website.id);
+    } catch (err) {
+      console.error(`[scheduler] Protection analysis failed for ${website.id}:`, err);
     }
   } catch (err) {
     console.error(`[scheduler] Check failed for website ${website.id}:`, err);

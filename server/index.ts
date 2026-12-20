@@ -9,6 +9,8 @@ import issuesRouter from './routes/issues.js';
 import alertsRouter from './routes/alerts.js';
 import dashboardRouter from './routes/dashboard.js';
 import scannerRouter from './routes/scanner.js';
+import aiRouter from './routes/ai.js';
+import automationRouter from './routes/automation.js';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3001', 10);
@@ -33,6 +35,8 @@ app.use('/api/websites', websitesRouter);
 app.use('/api/issues', issuesRouter);
 app.use('/api/alerts', alertsRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/ai', aiRouter);
+app.use('/api/automation', automationRouter);
 
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('[server] Error:', err);

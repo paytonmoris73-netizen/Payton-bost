@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 
 interface BadgeProps {
   children: ReactNode;
-  variant?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'muted';
+  variant?: 'default' | 'success' | 'warning' | 'danger' | 'info' | 'muted' | 'primary';
   size?: 'sm' | 'md';
 }
 
@@ -13,6 +13,7 @@ const variantStyles: Record<string, React.CSSProperties> = {
   danger: { background: 'var(--color-danger-muted)', color: 'var(--color-danger)' },
   info: { background: 'var(--color-info-muted)', color: 'var(--color-info)' },
   muted: { background: 'rgba(255,255,255,0.05)', color: 'var(--color-text-tertiary)' },
+  primary: { background: 'var(--color-primary-muted)', color: 'var(--color-primary)' },
 };
 
 export function Badge({ children, variant = 'default', size = 'sm' }: BadgeProps) {

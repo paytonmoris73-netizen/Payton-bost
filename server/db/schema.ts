@@ -162,4 +162,159 @@ const migrations: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    sql: `
+      -- Performance baselines: stores learned normal behavior per website
+      CREATE TABLE performance_baselines (
+        id TEXT PRIMARY KEY,
+        website_id TEXT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+        metric_type TEXT NOT NULL CHECK (metric_type IN ('response_time','uptime_rate','error_rate','ssl_days_remaining','broken_link_count')),
+        baseline_mean REAL NOT NULL,
+        baseline_stddev REAL NOT NULL,
+        sample_count INTEGER NOT NULL DEFAULT 0,
+        window_hours INTEGER NOT NULL DEFAULT 168,
+        last_calculated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX idx_baselines_website_metric ON performance_baselines(website_id, metric_type);
+
+      -- Anomalies detected by AI engine
+      CREATE TABLE anomalies (
+        id TEXT PRIMARY KEY,
+        website_id TEXT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+        anomaly_type TEXT NOT NULL CHECK (anomaly_type IN ('response_time_spike','response_time_degradation','error_rate_spike','availability_drop','ssl_expiry_accelerated','traffic_pattern_change','content_change')),
+        severity TEXT NOT NULL CHECK (severity IN ('low','medium','high','critical')),
+        metric_value REAL,
+        baseline_value REAL,
+        deviation_factor REAL,
+        description TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','acknowledged','resolved','false_positive')),
+        detected_at TEXT NOT NULL DEFAULT (datetime('now')),
+        resolved_at TEXT,
+        metadata TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_anomalies_website ON anomalies(website_id);
+      CREATE INDEX idx_anomalies_status ON anomalies(status);
+      CREATE INDEX idx_anomalies_detected ON anomalies(detected_at);
+
+      -- Predictive alerts: future problems the AI anticipates
+      CREATE TABLE predictions (
+        id TEXT PRIMARY KEY,
+        website_id TEXT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+        prediction_type TEXT NOT NULL CHECK (prediction_type IN ('ssl_expiry','performance_degradation','potential_outage','error_trend','capacity_concern')),
+        severity TEXT NOT NULL CHECK (severity IN ('low','medium','high','critical')),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        predicted_at TEXT,
+        confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+        status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','acknowledged','mitigated','expired','occurred')),
+        recommendation TEXT,
+        metadata TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_predictions_website ON predictions(website_id);
+      CREATE INDEX idx_predictions_status ON predictions(status);
+
+      -- AI-generated insights and recommendations
+      CREATE TABLE insights (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        website_id TEXT REFERENCES websites(id) ON DELETE CASCADE,
+        insight_type TEXT NOT NULL CHECK (insight_type IN ('performance_trend','reliability_summary','security_recommendation','optimization_suggestion','weekly_digest','anomaly_pattern','cost_saving')),
+        priority TEXT NOT NULL CHECK (priority IN ('low','medium','high','urgent')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        action_label TEXT,
+        action_type TEXT,
+        action_data TEXT,
+        status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','viewed','acted','dismissed')),
+        expires_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_insights_workspace ON insights(workspace_id);
+      CREATE INDEX idx_insights_status ON insights(status);
+
+      -- Automation rules: user-configurable automated responses
+      CREATE TABLE automation_rules (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        description TEXT,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        trigger_type TEXT NOT NULL CHECK (trigger_type IN ('issue_detected','anomaly_detected','prediction_created','threshold_crossed','schedule','recovery_detected')),
+        trigger_config TEXT NOT NULL DEFAULT '{}',
+        conditions TEXT NOT NULL DEFAULT '[]',
+        actions TEXT NOT NULL DEFAULT '[]',
+        cooldown_minutes INTEGER NOT NULL DEFAULT 60,
+        last_triggered_at TEXT,
+        trigger_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_automation_rules_workspace ON automation_rules(workspace_id);
+
+      -- Automation execution log
+      CREATE TABLE automation_executions (
+        id TEXT PRIMARY KEY,
+        rule_id TEXT NOT NULL REFERENCES automation_rules(id) ON DELETE CASCADE,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        website_id TEXT REFERENCES websites(id) ON DELETE SET NULL,
+        trigger_event TEXT NOT NULL,
+        actions_taken TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL CHECK (status IN ('success','partial','failed')),
+        error_message TEXT,
+        execution_time_ms INTEGER,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_automation_exec_rule ON automation_executions(rule_id);
+      CREATE INDEX idx_automation_exec_created ON automation_executions(created_at);
+
+      -- Website health scores: composite AI-calculated scores
+      CREATE TABLE health_scores (
+        id TEXT PRIMARY KEY,
+        website_id TEXT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+        overall_score INTEGER NOT NULL CHECK (overall_score >= 0 AND overall_score <= 100),
+        availability_score INTEGER NOT NULL CHECK (availability_score >= 0 AND availability_score <= 100),
+        performance_score INTEGER NOT NULL CHECK (performance_score >= 0 AND performance_score <= 100),
+        security_score INTEGER NOT NULL CHECK (security_score >= 0 AND security_score <= 100),
+        seo_score INTEGER NOT NULL CHECK (seo_score >= 0 AND seo_score <= 100),
+        factors TEXT NOT NULL DEFAULT '[]',
+        calculated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_health_scores_website ON health_scores(website_id);
+      CREATE INDEX idx_health_scores_calculated ON health_scores(calculated_at);
+
+      -- Content snapshots for change detection
+      CREATE TABLE content_snapshots (
+        id TEXT PRIMARY KEY,
+        website_id TEXT NOT NULL REFERENCES websites(id) ON DELETE CASCADE,
+        page_url TEXT NOT NULL,
+        content_hash TEXT NOT NULL,
+        title TEXT,
+        meta_description TEXT,
+        word_count INTEGER,
+        link_count INTEGER,
+        snapshot_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_content_snapshots_website ON content_snapshots(website_id, page_url, snapshot_at);
+
+      -- Protection events log
+      CREATE TABLE protection_events (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        website_id TEXT REFERENCES websites(id) ON DELETE SET NULL,
+        event_type TEXT NOT NULL CHECK (event_type IN ('threat_blocked','anomaly_detected','auto_remediation','prediction_alert','content_change','ssl_renewal_reminder','performance_optimization')),
+        severity TEXT NOT NULL CHECK (severity IN ('low','medium','high','critical')),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        automated_action TEXT,
+        metadata TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX idx_protection_events_workspace ON protection_events(workspace_id);
+      CREATE INDEX idx_protection_events_created ON protection_events(created_at);
+    `,
+  },
 ];

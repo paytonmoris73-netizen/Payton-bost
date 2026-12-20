@@ -10,6 +10,9 @@ import { Reports } from './components/reports/Reports';
 import { Scanner } from './components/scanner/Scanner';
 import { Agency } from './components/agency/Agency';
 import { Settings } from './components/settings/Settings';
+import { AIInsights } from './components/ai/AIInsights';
+import { Automation } from './components/automation/Automation';
+import { Protection } from './components/protection/Protection';
 
 export default function App() {
   return (
@@ -28,6 +31,9 @@ export default function App() {
         <Route path="/app/reports" element={<AppLayout><Reports /></AppLayout>} />
         <Route path="/app/scanner" element={<AppLayout><Scanner /></AppLayout>} />
         <Route path="/app/agency" element={<AppLayout><Agency /></AppLayout>} />
+        <Route path="/app/ai" element={<AppLayout><AIInsights /></AppLayout>} />
+        <Route path="/app/automation" element={<AppLayout><Automation /></AppLayout>} />
+        <Route path="/app/protection" element={<AppLayout><Protection /></AppLayout>} />
         <Route path="/app/settings" element={<AppLayout><Settings /></AppLayout>} />
       </Routes>
     </BrowserRouter>

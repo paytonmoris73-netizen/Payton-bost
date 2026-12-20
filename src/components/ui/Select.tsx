@@ -1,4 +1,4 @@
-import { SelectHTMLAttributes } from 'react';
+import { SelectHTMLAttributes, ReactNode } from 'react';
 
 interface SelectOption {
   value: string;
@@ -7,10 +7,11 @@ interface SelectOption {
 
 interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
-  options: SelectOption[];
+  options?: SelectOption[];
+  children?: ReactNode;
 }
 
-export function Select({ label, options, style, ...props }: SelectProps) {
+export function Select({ label, options, children, style, ...props }: SelectProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       {label && (
@@ -36,7 +37,7 @@ export function Select({ label, options, style, ...props }: SelectProps) {
         }}
         {...props}
       >
-        {options.map(opt => (
+        {children ?? options?.map(opt => (
           <option key={opt.value} value={opt.value} style={{ background: 'var(--color-bg-elevated)' }}>
             {opt.label}
           </option>

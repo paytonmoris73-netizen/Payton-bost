@@ -2,6 +2,7 @@ import { v4 as uuid } from 'uuid';
 import { getDb } from '../db/schema.js';
 import type { CheckResult } from './monitor.js';
 import { createAlert } from './alertManager.js';
+import { evaluateAutomationRules } from './automationEngine.js';
 
 const CONSECUTIVE_FAILURES_THRESHOLD = 2;
 const CONSECUTIVE_SUCCESS_TO_RESOLVE = 3;
@@ -106,6 +107,17 @@ async function handleFailure(
     if (severity === 'critical') {
       await createAlert(website.workspace_id, website.id, issueId, 'critical', title, description);
     }
+
+    // Trigger automation rules
+    await evaluateAutomationRules(website.workspace_id, 'issue_detected', {
+      websiteId: website.id,
+      issueId: existing?.id || issueId,
+      issueType,
+      severity,
+      title,
+      description,
+      consecutiveFailures: existing ? existing.consecutive_failures + 1 : 1,
+    });
   }
 }
 
@@ -127,5 +139,12 @@ async function handleSuccess(website: any, issueType: string, pageId?: string): 
     db.prepare('UPDATE issues SET status = ?, resolved_at = datetime(\'now\') WHERE id = ?').run('resolved', existing.id);
     await createAlert(website.workspace_id, website.id, existing.id, 'resolved',
       `Resolved: ${existing.title}`, `${existing.title} has been resolved after ${CONSECUTIVE_SUCCESS_TO_RESOLVE} consecutive successful checks.`);
+
+    await evaluateAutomationRules(website.workspace_id, 'recovery_detected', {
+      websiteId: website.id,
+      issueId: existing.id,
+      issueType,
+      title: existing.title,
+    });
   }
 }

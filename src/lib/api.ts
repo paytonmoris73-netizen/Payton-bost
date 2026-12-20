@@ -75,6 +75,38 @@ export const api = {
         method: 'POST', body: JSON.stringify({ url }),
       }),
   },
+
+  ai: {
+    protectionSummary: () => request<any>('/ai/protection-summary'),
+    protectionTimeline: (limit = 50) => request<{ events: any[] }>(`/ai/protection-timeline?limit=${limit}`),
+    anomalies: (status?: string) => {
+      const qs = status ? `?status=${status}` : '';
+      return request<{ anomalies: any[] }>(`/ai/anomalies${qs}`);
+    },
+    updateAnomalyStatus: (id: string, status: string) =>
+      request<any>(`/ai/anomalies/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    predictions: () => request<{ predictions: any[] }>('/ai/predictions'),
+    updatePredictionStatus: (id: string, status: string) =>
+      request<any>(`/ai/predictions/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    insights: () => request<{ insights: any[] }>('/ai/insights'),
+    updateInsightStatus: (id: string, status: string) =>
+      request<any>(`/ai/insights/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    healthScore: (websiteId: string) => request<any>(`/ai/health-scores/${websiteId}`),
+    generateInsights: () => request<any>('/ai/generate-insights', { method: 'POST' }),
+  },
+
+  automation: {
+    rules: () => request<{ rules: any[] }>('/automation/rules'),
+    createRule: (data: any) =>
+      request<{ rule: any }>('/automation/rules', { method: 'POST', body: JSON.stringify(data) }),
+    updateRule: (id: string, data: any) =>
+      request<any>(`/automation/rules/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    deleteRule: (id: string) =>
+      request<any>(`/automation/rules/${id}`, { method: 'DELETE' }),
+    toggleRule: (id: string) =>
+      request<{ enabled: boolean }>(`/automation/rules/${id}/toggle`, { method: 'PATCH' }),
+    executions: (limit = 50) => request<{ executions: any[] }>(`/automation/executions?limit=${limit}`),
+  },
 };
 
 export async function isBackendAvailable(): Promise<boolean> {
