@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>FLIPWORLD</title>
+<meta name="claude:search" content="FLIPWORLD is a playable 3D gravity-flipping platformer game prototype. Players control a cartoon character that can flip gravity to run on floors, walls, and ceilings. Colorful cartoon-style environments with floating platforms and gravity zones. Third-person 3D platformer with WASD movement and gravity manipulation.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --hud-bg: rgba(0,0,0,0.4);
+    --hud-text: #fff;
+    --accent: #4FC3F7;
+    --accent-warm: #FFB74D;
+    --success: #66BB6A;
+    --danger: #ef5350;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); }
+  canvas { display: block; }
+
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: max(env(safe-area-inset-top, 12px), 12px) 16px 8px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-box {
+    background: var(--hud-bg); backdrop-filter: blur(8px);
+    border-radius: 12px; padding: 6px 14px;
+    color: var(--hud-text); font-size: 14px; font-weight: 600;
+    display: flex; align-items: center; gap: 6px;
+  }
+  #gravity-indicator {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--accent); display: flex; align-items: center;
+    justify-content: center; transition: transform 0.3s ease;
+  }
+  #gravity-indicator::after {
+    content: ''; width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-top: 8px solid var(--accent);
+  }
+
+  #start-screen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  }
+  #start-screen h1 {
+    font-size: clamp(48px, 10vw, 80px); font-weight: 900;
+    background: linear-gradient(135deg, #4FC3F7, #CE93D8, #FFB74D);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; letter-spacing: -2px;
+    text-shadow: none; margin-bottom: 8px;
+  }
+  #start-screen p { color: #90A4AE; font-size: 16px; margin-bottom: 32px; }
+  #start-btn {
+    background: linear-gradient(135deg, #4FC3F7, #29B6F6);
+    color: #fff; border: none; border-radius: 16px;
+    padding: 16px 48px; font-size: 18px; font-weight: 700;
+    cursor: pointer; letter-spacing: 1px;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    pointer-events: auto;
+  }
+  #start-btn:hover { transform: scale(1.05); box-shadow: 0 8px 32px rgba(79,195,247,0.4); }
+  .controls-hint {
+    margin-top: 32px; color: #607D8B; font-size: 13px;
+    text-align: center; line-height: 1.8;
+  }
+  .controls-hint kbd {
+    background: rgba(255,255,255,0.1); border-radius: 4px;
+    padding: 2px 8px; font-family: inherit;
+  }
+
+  #win-screen {
+    position: fixed; inset: 0; z-index: 100;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(12px);
+  }
+  #win-screen h2 {
+    font-size: 48px; font-weight: 900; color: var(--success); margin-bottom: 8px;
+  }
+  #win-screen .time { color: #B0BEC5; font-size: 20px; margin-bottom: 24px; }
+
+  #mobile-controls {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 0 16px max(env(safe-area-inset-bottom, 16px), 16px);
+    display: none; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 10;
+  }
+  .mobile-btn {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+    border: 2px solid rgba(255,255,255,0.25);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 13px;
+    pointer-events: auto; touch-action: none; user-select: none;
+    -webkit-user-select: none;
+  }
+  .mobile-btn:active { background: rgba(255,255,255,0.35); transform: scale(0.92); }
+  .mobile-btn.flip-btn {
+    background: rgba(79,195,247,0.3); border-color: rgba(79,195,247,0.5);
+    width: 68px; height: 68px; font-size: 14px;
+  }
+  #joystick-zone {
+    width: 140px; height: 140px; position: relative;
+    pointer-events: auto; touch-action: none;
+  }
+  #joystick-base {
+    width: 100%; height: 100%; border-radius: 50%;
+    background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.15);
+    position: absolute;
+  }
+  #joystick-knob {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    transition: none;
+  }
+  .right-buttons {
+    display: flex; gap: 10px; align-items: flex-end;
+  }
+
+  @media (pointer: coarse) {
+    #mobile-controls { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<div id="start-screen">
+  <h1>FLIPWORLD</h1>
+  <p>Gravity is yours to command</p>
+  <button id="start-btn">PLAY</button>
+  <div class="controls-hint">
+    <kbd>WASD</kbd> Move &nbsp; <kbd>Space</kbd> Jump &nbsp; <kbd>F</kbd> Flip Gravity<br>
+    <kbd>Shift</kbd> Dash &nbsp; Mouse to look &nbsp; <kbd>1-6</kbd> Direct gravity
+  </div>
+</div>
+
+<div id="win-screen">
+  <h2>LEVEL COMPLETE!</h2>
+  <div class="time" id="win-time"></div>
+  <button id="start-btn-2" class="mobile-btn" style="width:auto;padding:12px 36px;border-radius:12px;font-size:16px;background:rgba(102,187,106,0.3);border-color:rgba(102,187,106,0.5);">PLAY AGAIN</button>
+</div>
+
+<div id="hud">
+  <div class="hud-box">
+    <div id="gravity-indicator"></div>
+    <span id="gravity-label">DOWN</span>
+  </div>
+  <div class="hud-box" id="collectible-hud">
+    <span style="color:#FFD700">&#9679;</span>
+    <span id="collectible-count">0</span> / <span id="collectible-total">0</span>
+  </div>
+  <div class="hud-box" id="timer-hud">
+    <span id="timer-display">00:00.00</span>
+  </div>
+</div>
+
+<div id="mobile-controls">
+  <div id="joystick-zone">
+    <div id="joystick-base"></div>
+    <div id="joystick-knob"></div>
+  </div>
+  <div class="right-buttons">
+    <div class="mobile-btn" id="btn-dash">DASH</div>
+    <div class="mobile-btn flip-btn" id="btn-flip">FLIP</div>
+    <div class="mobile-btn" id="btn-jump">JUMP</div>
+  </div>
+</div>
+
+<script>
+const { Scene, PerspectiveCamera, WebGLRenderer, BoxGeometry, SphereGeometry, CylinderGeometry,
+  MeshStandardMaterial, MeshPhongMaterial, Mesh, DirectionalLight, AmbientLight, HemisphereLight,
+  Vector3, Quaternion, Euler, Raycaster, Color, FogExp2, Group, Clock,
+  CapsuleGeometry, TorusGeometry, PlaneGeometry, MathUtils } = THREE;
+
+const GRAVITY_STRENGTH = 30;
+const MOVE_SPEED = 10;
+const JUMP_FORCE = 14;
+const DASH_SPEED = 24;
+const DASH_DURATION = 0.2;
+const MAX_FALL = 40;
+const COYOTE_TIME = 0.12;
+const JUMP_BUFFER = 0.15;
+
+const GravityAxes = {
+  DOWN:    new Vector3(0, -1, 0),
+  UP:      new Vector3(0,  1, 0),
+  LEFT:    new Vector3(-1, 0, 0),
+  RIGHT:   new Vector3( 1, 0, 0),
+  FORWARD: new Vector3(0, 0,  1),
+  BACK:    new Vector3(0, 0, -1)
+};
+const GravityNames = ['DOWN','UP','LEFT','RIGHT','FORWARD','BACK'];
+const GravityVectors = Object.values(GravityAxes);
+
+let scene, camera, renderer, clock;
+let player, playerVelocity = new Vector3();
+let gravityDir = new Vector3(0, -1, 0);
+let gravityUp = new Vector3(0, 1, 0);
+let gravityIndex = 0;
+let isGrounded = false;
+let lastGroundedTime = -1;
+let lastJumpRequest = -1;
+let hasJumped = false;
+let isDashing = false, dashTimer = 0, dashDir = new Vector3(), lastDashTime = -1;
+let playerOrientation = new Quaternion();
+let targetOrientation = new Quaternion();
+let orientationLerp = 1;
+let cameraYaw = 0, cameraPitch = 15;
+let cameraDistance = 10;
+let gameStarted = false, levelComplete = false;
+let levelTimer = 0;
+let collectibles = [];
+let collectibleCount = 0;
+let totalCollectibles = 0;
+let checkpoints = [];
+let lastCheckpoint = null;
+let platforms = [];
+let gravityZones = [];
+let playerModel;
+let eyes = [];
+let trailParticles = [];
+let respawnPos = new Vector3(0, 2, 0);
+
+const keys = {};
+let jumpPressed = false, dashPressed = false, flipPressed = false;
+let flipDirPressed = -1;
+let pointerLocked = false;
+let mouseDX = 0, mouseDY = 0;
+
+// Mobile
+let joystickActive = false, joystickTouchId = -1;
+let joystickInput = { x: 0, y: 0 };
+let mobileJump = false, mobileDash = false, mobileFlip = false;
+
+function init() {
+  scene = new Scene();
+  scene.background = new Color(0x87CEEB);
+  scene.fog = new FogExp2(0x87CEEB, 0.006);
+
+  camera = new PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
+  renderer = new WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  document.body.prepend(renderer.domElement);
+
+  const hemi = new HemisphereLight(0xB3E5FC, 0xFFF9C4, 0.6);
+  scene.add(hemi);
+  const ambient = new AmbientLight(0xffffff, 0.3);
+  scene.add(ambient);
+  const sun = new DirectionalLight(0xFFF5E0, 1.2);
+  sun.position.set(20, 40, -15);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+  sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
+  sun.shadow.camera.far = 150;
+  sun.shadow.bias = -0.001;
+  scene.add(sun);
+
+  clock = new Clock();
+
+  createPlayer();
+  buildTestEnvironment();
+  setupInput();
+
+  document.getElementById('collectible-total').textContent = totalCollectibles;
+
+  animate();
+}
+
+function createPlayer() {
+  player = new Group();
+  player.position.copy(respawnPos);
+  scene.add(player);
+
+  const bodyMat = new MeshStandardMaterial({ color: 0x4FC3F7, roughness: 0.3, metalness: 0.0 });
+  const body = new Mesh(new CapsuleGeometry(0.4, 0.8, 8, 16), bodyMat);
+  body.position.y = 0.9;
+  body.castShadow = true;
+  player.add(body);
+  playerModel = body;
+
+  const eyeWhite = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+  const pupilMat = new MeshStandardMaterial({ color: 0x1a1a2e, roughness: 0.1 });
+
+  for (let side of [-1, 1]) {
+    const eyeGroup = new Group();
+    const white = new Mesh(new SphereGeometry(0.12, 12, 12), eyeWhite);
+    const pupil = new Mesh(new SphereGeometry(0.06, 8, 8), pupilMat);
+    pupil.position.z = 0.09;
+    eyeGroup.add(white, pupil);
+    eyeGroup.position.set(side * 0.15, 1.35, 0.3);
+    player.add(eyeGroup);
+    eyes.push(eyeGroup);
+  }
+
+  const shoeMat = new MeshStandardMaterial({ color: 0xFF8A65, roughness: 0.5 });
+  for (let side of [-1, 1]) {
+    const shoe = new Mesh(new BoxGeometry(0.22, 0.15, 0.35), shoeMat);
+    shoe.position.set(side * 0.18, 0.08, 0.05);
+    shoe.castShadow = true;
+    player.add(shoe);
+  }
+}
+
+function mat(color) {
+  return new MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.0 });
+}
+
+function addPlatform(x, y, z, sx, sy, sz, color, name) {
+  const geo = new BoxGeometry(sx, sy, sz);
+  const m = new Mesh(geo, mat(color));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  platforms.push({ mesh: m, min: new Vector3(x-sx/2, y-sy/2, z-sz/2), max: new Vector3(x+sx/2, y+sy/2, z+sz/2) });
+  return m;
+}
+
+function addCollectible(x, y, z) {
+  const group = new Group();
+  const gem = new Mesh(new TorusGeometry(0.25, 0.1, 8, 16), mat(0xFFD700));
+  gem.castShadow = true;
+  group.add(gem);
+  group.position.set(x, y, z);
+  group.userData = { startY: y, collected: false, bobOffset: Math.random() * Math.PI * 2 };
+  scene.add(group);
+  collectibles.push(group);
+  totalCollectibles++;
+}
+
+function addCheckpoint(x, y, z) {
+  const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 2, 8), mat(0xFFEB3B));
+  pole.position.set(x, y + 1, z);
+  pole.castShadow = true;
+  scene.add(pole);
+  const flag = new Mesh(new BoxGeometry(0.6, 0.35, 0.05), mat(0xFFEB3B));
+  flag.position.set(x + 0.35, y + 1.8, z);
+  scene.add(flag);
+  checkpoints.push({ pos: new Vector3(x, y + 0.5, z), pole, flag, activated: false });
+}
+
+function addGravityZone(x, y, z, sx, sy, sz, gravIdx) {
+  gravityZones.push({
+    min: new Vector3(x - sx/2, y - sy/2, z - sz/2),
+    max: new Vector3(x + sx/2, y + sy/2, z + sz/2),
+    gravityIndex: gravIdx
+  });
+}
+
+function buildTestEnvironment() {
+  // Start platform
+  addPlatform(0, 0, 0, 14, 1, 14, 0x4FC3F7, 'start');
+
+  // Bridge
+  addPlatform(0, 0, 11, 5, 1, 8, 0x81D4FA);
+
+  // Wall run section
+  addPlatform(0, 0, 19, 5, 1, 5, 0xFFB74D);
+  addPlatform(-5, 4.5, 22, 1, 9, 14, 0xFF8A65); // wall
+  addPlatform(-4, 9, 28, 5, 1, 5, 0xFFCC80); // wall ledge
+  addGravityZone(-2, 2.5, 20, 4, 4, 4, 3); // flip RIGHT
+
+  // Ceiling section
+  addPlatform(0, 9, 32, 5, 1, 5, 0xCE93D8);
+  addPlatform(0, 15, 38, 12, 1, 14, 0xBA68C8); // ceiling
+  addPlatform(0, 9, 44, 5, 1, 5, 0xCE93D8);
+  addGravityZone(0, 12, 33, 5, 4, 4, 1); // flip UP
+  addGravityZone(0, 12, 43, 5, 4, 4, 0); // flip DOWN
+
+  // Floating platforms
+  const fpColors = [0x80DEEA, 0x80CBC4, 0xA5D6A7, 0xC5E1A5, 0xE6EE9C];
+  const fpPos = [[3,11,50],[-2,14,54],[4,17,58],[-1,20,62],[2,23,66]];
+  fpPos.forEach((p, i) => addPlatform(p[0], p[1], p[2], 3-i*0.3, 0.7, 3-i*0.3, fpColors[i]));
+
+  // Gravity challenge room
+  addPlatform(0, 26, 70, 6, 1, 6, 0xFFF176);
+  addPlatform(-7, 29.5, 74, 1, 7, 8, 0xFFD54F);
+  addPlatform(7, 29.5, 74, 1, 7, 8, 0xFFD54F);
+  addPlatform(0, 33.5, 74, 14, 1, 8, 0xFFCA28);
+  addPlatform(0, 26, 80, 6, 1, 6, 0xFFF176);
+
+  // Finish
+  addPlatform(0, 26, 88, 10, 1, 10, 0x66BB6A);
+
+  // Decorative pillars on start
+  for (let dx of [-5, 5]) {
+    for (let dz of [-5, 5]) {
+      const pillar = new Mesh(new CylinderGeometry(0.3, 0.4, 2, 8), mat(0x29B6F6));
+      pillar.position.set(dx, 1.5, dz);
+      pillar.castShadow = true;
+      scene.add(pillar);
+    }
+  }
+
+  // Collectibles
+  addCollectible(0, 2, 6);
+  addCollectible(0, 2, 15);
+  addCollectible(-4, 7, 24);
+  addCollectible(0, 17, 38);
+  addCollectible(3, 13, 50);
+  addCollectible(-2, 16, 54);
+  addCollectible(0, 28, 74);
+  addCollectible(0, 28, 88);
+
+  // Checkpoints
+  addCheckpoint(0, 1, 19);
+  addCheckpoint(0, 10, 44);
+  addCheckpoint(0, 27, 70);
+}
+
+function setupInput() {
+  addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'Space') { jumpPressed = true; e.preventDefault(); }
+    if (e.code === 'ShiftLeft') dashPressed = true;
+    if (e.code === 'KeyF') flipPressed = true;
+    if (e.code >= 'Digit1' && e.code <= 'Digit6') flipDirPressed = parseInt(e.code[5]) - 1;
+  });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('mousemove', e => {
+    if (pointerLocked) {
+      mouseDX += e.movementX;
+      mouseDY += e.movementY;
+    }
+  });
+
+  renderer.domElement.addEventListener('click', () => {
+    if (gameStarted && !pointerLocked) renderer.domElement.requestPointerLock?.();
+  });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = !!document.pointerLockElement;
+  });
+
+  document.getElementById('start-btn').onclick = startGame;
+  document.getElementById('start-btn-2').onclick = startGame;
+
+  // Mobile joystick
+  const jz = document.getElementById('joystick-zone');
+  const jk = document.getElementById('joystick-knob');
+  const jzRect = () => jz.getBoundingClientRect();
+
+  jz.addEventListener('touchstart', e => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joystickTouchId = t.identifier;
+    joystickActive = true;
+  }, { passive: false });
+
+  jz.addEventListener('touchmove', e => {
+    e.preventDefault();
+    for (let t of e.changedTouches) {
+      if (t.identifier === joystickTouchId) {
+        const r = jzRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        let dx = t.clientX - cx;
+        let dy = t.clientY - cy;
+        const mag = Math.sqrt(dx * dx + dy * dy);
+        const maxR = r.width / 2;
+        if (mag > maxR) { dx = dx / mag * maxR; dy = dy / mag * maxR; }
+        joystickInput.x = dx / maxR;
+        joystickInput.y = -dy / maxR;
+        jk.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      }
+    }
+  }, { passive: false });
+
+  const resetJoystick = e => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === joystickTouchId) {
+        joystickActive = false; joystickTouchId = -1;
+        joystickInput.x = 0; joystickInput.y = 0;
+        jk.style.transform = 'translate(-50%, -50%)';
+      }
+    }
+  };
+  jz.addEventListener('touchend', resetJoystick);
+  jz.addEventListener('touchcancel', resetJoystick);
+
+  const mb = (id, cb) => {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', e => { e.preventDefault(); cb(); }, { passive: false });
+  };
+  mb('btn-jump', () => { mobileJump = true; });
+  mb('btn-dash', () => { mobileDash = true; });
+  mb('btn-flip', () => { mobileFlip = true; });
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+}
+
+function startGame() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('win-screen').style.display = 'none';
+  gameStarted = true; levelComplete = false;
+  levelTimer = 0; collectibleCount = 0;
+  gravityIndex = 0;
+  gravityDir.set(0, -1, 0);
+  gravityUp.set(0, 1, 0);
+  playerOrientation.identity();
+  targetOrientation.identity();
+  orientationLerp = 1;
+  player.position.copy(respawnPos);
+  player.quaternion.identity();
+  playerVelocity.set(0, 0, 0);
+  lastCheckpoint = null;
+  isGrounded = false; hasJumped = false;
+  document.getElementById('collectible-count').textContent = '0';
+
+  collectibles.forEach(c => { c.userData.collected = false; c.visible = true; });
+  checkpoints.forEach(c => { c.activated = false; c.flag.material.color.setHex(0xFFEB3B); });
+  totalCollectibles = collectibles.length;
+  document.getElementById('collectible-total').textContent = totalCollectibles;
+
+  renderer.domElement.requestPointerLock?.();
+}
+
+function flipGravity(newIndex) {
+  if (newIndex === gravityIndex) return;
+  if (orientationLerp < 1) return;
+
+  gravityIndex = newIndex;
+  gravityDir.copy(GravityVectors[newIndex]);
+  gravityUp.copy(gravityDir).negate();
+
+  targetOrientation.setFromUnitVectors(new Vector3(0, 1, 0), gravityUp);
+  orientationLerp = 0;
+
+  // Redirect velocity
+  const oldUp = new Vector3(0, 1, 0).applyQuaternion(playerOrientation);
+  const vertSpeed = playerVelocity.dot(oldUp);
+  const horiz = playerVelocity.clone().sub(oldUp.clone().multiplyScalar(vertSpeed));
+  playerVelocity.copy(horiz).add(gravityUp.clone().multiplyScalar(Math.max(vertSpeed * 0.3, 0)));
+
+  isGrounded = false;
+}
+
+function flipToggle() {
+  const opposite = gravityIndex % 2 === 0 ? gravityIndex + 1 : gravityIndex - 1;
+  flipGravity(opposite);
+}
+
+function checkAABBCollision(pos, radius, halfHeight) {
+  const result = { grounded: false, correction: new Vector3(), groundNormal: gravityUp.clone() };
+  const pMin = new Vector3(pos.x - radius, pos.y - halfHeight, pos.z - radius);
+  const pMax = new Vector3(pos.x + radius, pos.y + halfHeight, pos.z + radius);
+
+  for (const p of platforms) {
+    const oX = Math.max(0, Math.max(p.min.x - pMax.x, pMin.x - p.max.x));
+    const oY = Math.max(0, Math.max(p.min.y - pMax.y, pMin.y - p.max.y));
+    const oZ = Math.max(0, Math.max(p.min.z - pMax.z, pMin.z - p.max.z));
+
+    if (oX > 0 || oY > 0 || oZ > 0) continue;
+
+    const penX = Math.min(pMax.x - p.min.x, p.max.x - pMin.x);
+    const penY = Math.min(pMax.y - p.min.y, p.max.y - pMin.y);
+    const penZ = Math.min(pMax.z - p.min.z, p.max.z - pMin.z);
+
+    if (penX <= penY && penX <= penZ) {
+      const sign = pos.x > (p.min.x + p.max.x) / 2 ? 1 : -1;
+      result.correction.x += sign * penX;
+      const normal = new Vector3(sign, 0, 0);
+      if (normal.dot(gravityUp) > 0.5) { result.grounded = true; result.groundNormal.copy(normal); }
+    } else if (penY <= penX && penY <= penZ) {
+      const sign = pos.y > (p.min.y + p.max.y) / 2 ? 1 : -1;
+      result.correction.y += sign * penY;
+      const normal = new Vector3(0, sign, 0);
+      if (normal.dot(gravityUp) > 0.5) { result.grounded = true; result.groundNormal.copy(normal); }
+    } else {
+      const sign = pos.z > (p.min.z + p.max.z) / 2 ? 1 : -1;
+      result.correction.z += sign * penZ;
+      const normal = new Vector3(0, 0, sign);
+      if (normal.dot(gravityUp) > 0.5) { result.grounded = true; result.groundNormal.copy(normal); }
+    }
+  }
+  return result;
+}
+
+function projectOnGravityPlane(v) {
+  return v.clone().sub(gravityUp.clone().multiplyScalar(v.dot(gravityUp)));
+}
+
+function updatePlayer(dt) {
+  if (!gameStarted || levelComplete) return;
+
+  const now = clock.elapsedTime;
+
+  // Input
+  if (jumpPressed || mobileJump) { lastJumpRequest = now; jumpPressed = false; mobileJump = false; }
+  if (dashPressed || mobileDash) { tryDash(now); dashPressed = false; mobileDash = false; }
+  if (flipPressed || mobileFlip) { flipToggle(); flipPressed = false; mobileFlip = false; }
+  if (flipDirPressed >= 0) { flipGravity(flipDirPressed); flipDirPressed = -1; }
+
+  // Movement
+  let inputX = 0, inputZ = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) inputZ = 1;
+  if (keys['KeyS'] || keys['ArrowDown']) inputZ = -1;
+  if (keys['KeyA'] || keys['ArrowLeft']) inputX = -1;
+  if (keys['KeyD'] || keys['ArrowRight']) inputX = 1;
+  if (joystickActive) { inputX = joystickInput.x; inputZ = joystickInput.y; }
+
+  const camForward = projectOnGravityPlane(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion)).normalize();
+  const camRight = projectOnGravityPlane(new Vector3(1, 0, 0).applyQuaternion(camera.quaternion)).normalize();
+  let moveDir = new Vector3();
+  if (camForward.length() > 0.01) moveDir.add(camForward.multiplyScalar(inputZ));
+  if (camRight.length() > 0.01) moveDir.add(camRight.multiplyScalar(inputX));
+  if (moveDir.length() > 1) moveDir.normalize();
+
+  // Dash
+  if (isDashing) {
+    playerVelocity.copy(dashDir.clone().multiplyScalar(DASH_SPEED));
+    dashTimer -= dt;
+    if (dashTimer <= 0) {
+      isDashing = false;
+      playerVelocity.copy(dashDir.clone().multiplyScalar(MOVE_SPEED));
+    }
+  } else {
+    // Horizontal movement
+    const horizVel = projectOnGravityPlane(playerVelocity);
+    const vertSpeed = playerVelocity.dot(gravityUp);
+    const targetVel = moveDir.clone().multiplyScalar(MOVE_SPEED);
+    const accel = isGrounded ? (moveDir.length() > 0.01 ? 50 : 40) : (moveDir.length() > 0.01 ? 20 : 10);
+    const newHoriz = horizVel.clone().lerp(targetVel, Math.min(1, accel * dt));
+    playerVelocity.copy(newHoriz).add(gravityUp.clone().multiplyScalar(vertSpeed));
+
+    // Gravity
+    if (!isGrounded) {
+      const fallSpeed = playerVelocity.dot(gravityDir);
+      if (fallSpeed < MAX_FALL) {
+        playerVelocity.add(gravityDir.clone().multiplyScalar(GRAVITY_STRENGTH * dt));
+      }
+    }
+
+    // Jump
+    const canCoyote = (now - lastGroundedTime <= COYOTE_TIME) && !hasJumped;
+    const buffered = (now - lastJumpRequest <= JUMP_BUFFER);
+    if (buffered && (isGrounded || canCoyote)) {
+      const horiz = projectOnGravityPlane(playerVelocity);
+      playerVelocity.copy(horiz).add(gravityUp.clone().multiplyScalar(JUMP_FORCE));
+      hasJumped = true; isGrounded = false; lastGroundedTime = -1;
+      lastJumpRequest = -1;
+    }
+
+    // Jump cut
+    if (!keys['Space'] && !isGrounded) {
+      const upSpeed = playerVelocity.dot(gravityUp);
+      if (upSpeed > 0) {
+        const h = projectOnGravityPlane(playerVelocity);
+        playerVelocity.copy(h).add(gravityUp.clone().multiplyScalar(upSpeed * 0.95));
+      }
+    }
+  }
+
+  // Move
+  player.position.add(playerVelocity.clone().multiplyScalar(dt));
+
+  // Collisions
+  const collision = checkAABBCollision(player.position, 0.4, 0.9);
+  player.position.add(collision.correction);
+  if (collision.grounded) {
+    const upSpeed = playerVelocity.dot(gravityUp);
+    if (upSpeed < 0) {
+      playerVelocity.sub(gravityUp.clone().multiplyScalar(upSpeed));
+    }
+  }
+
+  // Stop sliding through walls
+  if (collision.correction.length() > 0.001) {
+    const corrNorm = collision.correction.clone().normalize();
+    const velDot = playerVelocity.dot(corrNorm);
+    if (velDot < 0) playerVelocity.sub(corrNorm.clone().multiplyScalar(velDot));
+  }
+
+  const wasGrounded = isGrounded;
+  isGrounded = collision.grounded;
+  if (isGrounded) { lastGroundedTime = now; hasJumped = false; }
+
+  // Orientation transition
+  if (orientationLerp < 1) {
+    orientationLerp = Math.min(1, orientationLerp + dt / 0.3);
+    playerOrientation.slerpQuaternions(playerOrientation, targetOrientation, Math.min(1, orientationLerp * 3));
+  }
+
+  // Rotate player model toward movement
+  const moveHoriz = projectOnGravityPlane(playerVelocity);
+  if (moveHoriz.length() > 0.5) {
+    const lookTarget = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), moveHoriz.normalize());
+    // Combine gravity orientation with look direction
+    player.quaternion.slerp(lookTarget, 8 * dt);
+  }
+
+  // Squash/stretch
+  if (playerModel) {
+    const upSpeed = playerVelocity.dot(gravityUp);
+    const squash = isGrounded && wasGrounded ? 1 : MathUtils.clamp(1 - upSpeed * 0.015, 0.8, 1.3);
+    playerModel.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+  }
+
+  // Gravity zones
+  for (const zone of gravityZones) {
+    const p = player.position;
+    if (p.x >= zone.min.x && p.x <= zone.max.x &&
+        p.y >= zone.min.y && p.y <= zone.max.y &&
+        p.z >= zone.min.z && p.z <= zone.max.z) {
+      if (zone.gravityIndex !== gravityIndex) flipGravity(zone.gravityIndex);
+    }
+  }
+
+  // Collectibles
+  for (const c of collectibles) {
+    if (c.userData.collected) continue;
+    if (player.position.distanceTo(c.position) < 1.2) {
+      c.userData.collected = true;
+      c.visible = false;
+      collectibleCount++;
+      document.getElementById('collectible-count').textContent = collectibleCount;
+    }
+  }
+
+  // Checkpoints
+  for (const cp of checkpoints) {
+    if (cp.activated) continue;
+    if (player.position.distanceTo(cp.pos) < 2) {
+      cp.activated = true;
+      cp.flag.material.color.setHex(0x66BB6A);
+      lastCheckpoint = cp;
+    }
+  }
+
+  // Finish check
+  if (player.position.distanceTo(new Vector3(0, 27, 88)) < 4) {
+    levelComplete = true;
+    const t = levelTimer;
+    const min = Math.floor(t / 60);
+    const sec = (t % 60).toFixed(2);
+    document.getElementById('win-time').textContent = `Time: ${String(min).padStart(2,'0')}:${sec.padStart(5,'0')}  |  Gems: ${collectibleCount}/${totalCollectibles}`;
+    document.getElementById('win-screen').style.display = 'flex';
+    document.exitPointerLock?.();
+  }
+
+  // Kill plane
+  const distFromOrigin = player.position.length();
+  if (distFromOrigin > 200 || player.position.y < -30) {
+    respawnPlayer();
+  }
+
+  // Timer
+  levelTimer += dt;
+  const min = Math.floor(levelTimer / 60);
+  const sec = (levelTimer % 60).toFixed(2);
+  document.getElementById('timer-display').textContent = `${String(min).padStart(2,'0')}:${sec.padStart(5,'0')}`;
+}
+
+function tryDash(now) {
+  if (isDashing) return;
+  if (now - lastDashTime < 0.8) return;
+  const moveHoriz = projectOnGravityPlane(playerVelocity);
+  dashDir = moveHoriz.length() > 0.1 ? moveHoriz.normalize() : projectOnGravityPlane(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion)).normalize();
+  isDashing = true;
+  dashTimer = DASH_DURATION;
+  lastDashTime = now;
+}
+
+function respawnPlayer() {
+  const pos = lastCheckpoint ? lastCheckpoint.pos.clone().add(gravityUp.clone().multiplyScalar(0.5)) : respawnPos.clone();
+  player.position.copy(pos);
+  playerVelocity.set(0, 0, 0);
+  gravityIndex = 0;
+  gravityDir.set(0, -1, 0);
+  gravityUp.set(0, 1, 0);
+  playerOrientation.identity();
+  targetOrientation.identity();
+  orientationLerp = 1;
+}
+
+function updateCamera(dt) {
+  cameraYaw += mouseDX * 0.15;
+  cameraPitch = MathUtils.clamp(cameraPitch - mouseDY * 0.15, -25, 65);
+  mouseDX = 0; mouseDY = 0;
+
+  const orbitQ = new Quaternion()
+    .setFromEuler(new Euler(MathUtils.degToRad(cameraPitch), MathUtils.degToRad(cameraYaw), 0, 'YXZ'));
+
+  const gravQ = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), gravityUp);
+  const combinedQ = gravQ.clone().multiply(orbitQ);
+
+  const offset = new Vector3(0, 0, cameraDistance).applyQuaternion(combinedQ);
+  const target = player.position.clone().add(gravityUp.clone().multiplyScalar(1.5));
+  const desired = target.clone().add(offset);
+
+  camera.position.lerp(desired, 8 * dt);
+  camera.lookAt(target);
+  camera.up.copy(gravityUp);
+}
+
+function updateCollectibleAnimations(time) {
+  for (const c of collectibles) {
+    if (c.userData.collected) continue;
+    c.rotation.y += 2.5 * clock.getDelta() || 0;
+    c.children[0].rotation.x += 0.02;
+    c.children[0].rotation.y += 0.03;
+    c.position.y = c.userData.startY + Math.sin(time * 2 + c.userData.bobOffset) * 0.3;
+  }
+}
+
+function updateHUD() {
+  const names = GravityNames;
+  document.getElementById('gravity-label').textContent = names[gravityIndex];
+  const angles = [0, 180, 90, -90, 0, 0];
+  document.getElementById('gravity-indicator').style.transform = `rotate(${angles[gravityIndex]}deg)`;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  updatePlayer(dt);
+  updateCamera(dt);
+  updateCollectibleAnimations(clock.elapsedTime);
+  updateHUD();
+
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
+</body>
+</html>
