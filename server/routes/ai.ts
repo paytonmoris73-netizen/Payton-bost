@@ -41,11 +41,20 @@ router.get('/anomalies', (req: Request, res: Response) => {
 
 // PATCH /api/ai/anomalies/:id/status — update anomaly status
 router.patch('/anomalies/:id/status', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
   const { status } = req.body;
   const validStatuses = ['active', 'acknowledged', 'resolved', 'false_positive'];
   if (!validStatuses.includes(status)) {
     res.status(400).json({ error: 'Invalid status' });
+    return;
+  }
+
+  const existing = db.prepare(
+    `SELECT a.id FROM anomalies a JOIN websites w ON w.id = a.website_id WHERE a.id = ? AND w.workspace_id = ?`
+  ).get(req.params.id, workspaceId);
+  if (!existing) {
+    res.status(404).json({ error: 'Anomaly not found' });
     return;
   }
 
@@ -70,11 +79,20 @@ router.get('/predictions', (req: Request, res: Response) => {
 
 // PATCH /api/ai/predictions/:id/status
 router.patch('/predictions/:id/status', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
   const { status } = req.body;
   const validStatuses = ['active', 'acknowledged', 'mitigated', 'expired', 'occurred'];
   if (!validStatuses.includes(status)) {
     res.status(400).json({ error: 'Invalid status' });
+    return;
+  }
+
+  const existing = db.prepare(
+    `SELECT p.id FROM predictions p JOIN websites w ON w.id = p.website_id WHERE p.id = ? AND w.workspace_id = ?`
+  ).get(req.params.id, workspaceId);
+  if (!existing) {
+    res.status(404).json({ error: 'Prediction not found' });
     return;
   }
 
@@ -96,11 +114,20 @@ router.get('/insights', (req: Request, res: Response) => {
 
 // PATCH /api/ai/insights/:id/status
 router.patch('/insights/:id/status', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
   const { status } = req.body;
   const validStatuses = ['new', 'viewed', 'acted', 'dismissed'];
   if (!validStatuses.includes(status)) {
     res.status(400).json({ error: 'Invalid status' });
+    return;
+  }
+
+  const existing = db.prepare(
+    `SELECT id FROM insights WHERE id = ? AND workspace_id = ?`
+  ).get(req.params.id, workspaceId);
+  if (!existing) {
+    res.status(404).json({ error: 'Insight not found' });
     return;
   }
 

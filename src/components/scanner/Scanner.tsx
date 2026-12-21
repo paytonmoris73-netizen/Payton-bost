@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, ArrowRight, CheckCircle2, AlertTriangle, XCircle, Globe, Link2, FileCheck, Gauge, Eye, Shield } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -50,8 +50,9 @@ function scoreToGrade(score: number): string {
 
 export function Scanner() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { backendAvailable } = useData();
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(searchParams.get('url') || '');
   const [scanState, setScanState] = useState<ScanState>('idle');
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState('');

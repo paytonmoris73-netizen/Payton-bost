@@ -121,7 +121,7 @@ export function LandingPage() {
                 }}
               />
               <button
-                onClick={() => navigate('/scanner')}
+                onClick={() => navigate(scanUrl ? `/scanner?url=${encodeURIComponent(scanUrl)}` : '/scanner')}
                 style={{
                   height: '42px', padding: '0 20px', margin: '4px',
                   background: 'var(--color-primary)', color: '#fff',
@@ -147,10 +147,10 @@ export function LandingPage() {
         display: 'flex', justifyContent: 'center', gap: '40px', flexWrap: 'wrap',
       }}>
         {[
-          { value: '2,500+', label: 'Websites monitored' },
-          { value: '99.9%', label: 'Uptime tracked' },
-          { value: '45k+', label: 'Issues detected' },
-          { value: '12s', label: 'Avg alert time' },
+          { value: '24/7', label: 'Uptime monitoring' },
+          { value: '10s', label: 'Check intervals' },
+          { value: 'AI', label: 'Anomaly detection' },
+          { value: 'Instant', label: 'Alert delivery' },
         ].map(stat => (
           <div key={stat.label} style={{ textAlign: 'center' }}>
             <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--color-text)', letterSpacing: '-0.02em' }}>{stat.value}</div>
@@ -380,8 +380,13 @@ export function LandingPage() {
           <div>
             <h4 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '12px', color: 'var(--color-text-secondary)' }}>Product</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {['Features', 'Pricing', 'Free Scanner', 'Agency'].map(l => (
-                <a key={l} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)' }}>{l}</a>
+              {[
+                { label: 'Features', href: '#features' },
+                { label: 'Pricing', href: '#pricing' },
+                { label: 'Free Scanner', href: '/scanner' },
+                { label: 'Agency', href: '/app/agency' },
+              ].map(l => (
+                <a key={l.label} href={l.href} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)', textDecoration: 'none' }}>{l.label}</a>
               ))}
             </div>
           </div>
@@ -389,7 +394,7 @@ export function LandingPage() {
             <h4 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '12px', color: 'var(--color-text-secondary)' }}>Company</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {['About', 'Blog', 'Careers', 'Contact'].map(l => (
-                <a key={l} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)' }}>{l}</a>
+                <span key={l} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)', cursor: 'default' }}>{l}</span>
               ))}
             </div>
           </div>
@@ -397,7 +402,7 @@ export function LandingPage() {
             <h4 style={{ fontSize: '13px', fontWeight: 600, marginBottom: '12px', color: 'var(--color-text-secondary)' }}>Legal</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {['Privacy', 'Terms', 'Security', 'Status'].map(l => (
-                <a key={l} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)' }}>{l}</a>
+                <span key={l} style={{ fontSize: '13px', color: 'var(--color-text-tertiary)', cursor: 'default' }}>{l}</span>
               ))}
             </div>
           </div>
@@ -407,7 +412,7 @@ export function LandingPage() {
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
         }}>
           <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-            &copy; 2024 LeadGuard. All rights reserved.
+            &copy; {new Date().getFullYear()} LeadGuard. All rights reserved.
           </span>
         </div>
       </footer>

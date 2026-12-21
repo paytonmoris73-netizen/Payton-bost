@@ -10,7 +10,7 @@ export function AIInsights() {
   const [activeTab, setActiveTab] = useState<'overview' | 'anomalies' | 'predictions' | 'insights'>('overview');
   const { data: summary, refetch: refetchSummary } = useApi(() => api.ai.protectionSummary());
   const { data: anomaliesData, refetch: refetchAnomalies } = useApi(() => api.ai.anomalies());
-  const { data: predictionsData } = useApi(() => api.ai.predictions());
+  const { data: predictionsData, refetch: refetchPredictions } = useApi(() => api.ai.predictions());
   const { data: insightsData, refetch: refetchInsights } = useApi(() => api.ai.insights());
   const { data: timelineData } = useApi(() => api.ai.protectionTimeline(20));
 
@@ -88,7 +88,7 @@ export function AIInsights() {
         <AnomaliesTab anomalies={anomaliesData?.anomalies || []} onRefresh={refetchAnomalies} />
       )}
       {activeTab === 'predictions' && (
-        <PredictionsTab predictions={predictionsData?.predictions || []} />
+        <PredictionsTab predictions={predictionsData?.predictions || []} onRefetch={refetchPredictions} />
       )}
       {activeTab === 'insights' && (
         <InsightsTab insights={insightsData?.insights || []} onRefresh={refetchInsights} />
@@ -318,7 +318,7 @@ function AnomalyCard({ anomaly, onUpdateStatus }: { anomaly: any; onUpdateStatus
   );
 }
 
-function PredictionsTab({ predictions }: { predictions: any[] }) {
+function PredictionsTab({ predictions, onRefetch }: { predictions: any[]; onRefetch: () => void }) {
   const active = predictions.filter(p => p.status === 'active');
   const others = predictions.filter(p => p.status !== 'active');
 
@@ -333,7 +333,7 @@ function PredictionsTab({ predictions }: { predictions: any[] }) {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {active.map(p => (
-              <PredictionCard key={p.id} prediction={p} />
+              <PredictionCard key={p.id} prediction={p} onRefetch={onRefetch} />
             ))}
           </div>
         )}
@@ -363,8 +363,11 @@ function PredictionsTab({ predictions }: { predictions: any[] }) {
   );
 }
 
-function PredictionCard({ prediction }: { prediction: any }) {
-  const handleAcknowledge = () => api.ai.updatePredictionStatus(prediction.id, 'acknowledged');
+function PredictionCard({ prediction, onRefetch }: { prediction: any; onRefetch: () => void }) {
+  const handleAcknowledge = async () => {
+    await api.ai.updatePredictionStatus(prediction.id, 'acknowledged');
+    onRefetch();
+  };
 
   return (
     <Card style={{

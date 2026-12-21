@@ -248,8 +248,8 @@ export function Sidebar({ issueCount = 0, alertCount = 0 }: SidebarProps) {
           </div>
           {!collapsed && (
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '13px', fontWeight: 500, lineHeight: 1.2 }}>Demo User</div>
-              <div style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', lineHeight: 1.2 }}>Pro Plan</div>
+              <div style={{ fontSize: '13px', fontWeight: 500, lineHeight: 1.2 }}>User</div>
+              <div style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', lineHeight: 1.2 }}>Free Plan</div>
             </div>
           )}
           {!collapsed && (

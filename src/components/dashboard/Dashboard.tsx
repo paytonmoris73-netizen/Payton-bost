@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Globe, AlertTriangle, CheckCircle2, Activity, ArrowRight,
-  TrendingUp, TrendingDown, Clock, Zap, Plus, Scan, FileText,
+  TrendingUp, Clock, Zap, Plus, Scan, FileText,
   ArrowUpRight, Shield
 } from 'lucide-react';
 import { Card } from '../ui/Card';
@@ -54,7 +54,7 @@ export function Dashboard() {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '28px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-0.03em', marginBottom: '4px' }}>
-            Welcome back, Payton!
+            Welcome back!
           </h1>
           <p style={{ fontSize: '14px', color: 'var(--color-text-secondary)' }}>
             Your websites are looking great today.
@@ -87,10 +87,7 @@ export function Dashboard() {
             <div>
               <p style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Website Health</p>
               <p style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.03em', color: 'var(--color-success)' }}>{healthPct}%</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-                <TrendingUp size={12} style={{ color: 'var(--color-success)' }} />
-                <span style={{ fontSize: '12px', color: 'var(--color-success)', fontWeight: 500 }}>+2.1%</span>
-              </div>
+              <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginTop: '6px' }}>{totalWebsites > 0 ? `${healthyCount} of ${totalWebsites} healthy` : 'No sites yet'}</p>
             </div>
             <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', background: 'var(--color-success-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <CheckCircle2 size={20} style={{ color: 'var(--color-success)' }} />
@@ -103,10 +100,7 @@ export function Dashboard() {
             <div>
               <p style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Monitored Sites</p>
               <p style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.03em' }}>{totalWebsites}</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-                <TrendingUp size={12} style={{ color: 'var(--color-success)' }} />
-                <span style={{ fontSize: '12px', color: 'var(--color-success)', fontWeight: 500 }}>+0</span>
-              </div>
+              <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginTop: '6px' }}>Currently tracking</p>
             </div>
             <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', background: 'var(--color-info-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Globe size={20} style={{ color: 'var(--color-info)' }} />
@@ -119,10 +113,7 @@ export function Dashboard() {
             <div>
               <p style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Active Issues</p>
               <p style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.03em', color: activeIssueCount > 0 ? 'var(--color-danger)' : 'var(--color-success)' }}>{activeIssueCount}</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-                <TrendingDown size={12} style={{ color: 'var(--color-danger)' }} />
-                <span style={{ fontSize: '12px', color: 'var(--color-danger)', fontWeight: 500 }}>-1</span>
-              </div>
+              <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginTop: '6px' }}>{activeIssueCount === 0 ? 'All clear' : 'Needs attention'}</p>
             </div>
             <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', background: 'var(--color-danger-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <AlertTriangle size={20} style={{ color: 'var(--color-danger)' }} />
@@ -135,10 +126,7 @@ export function Dashboard() {
             <div>
               <p style={{ fontSize: '12px', fontWeight: 500, color: 'var(--color-text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Uptime</p>
               <p style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '-0.03em' }}>{uptimeAvg}%</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px' }}>
-                <TrendingUp size={12} style={{ color: 'var(--color-success)' }} />
-                <span style={{ fontSize: '12px', color: 'var(--color-success)', fontWeight: 500 }}>+0.1%</span>
-              </div>
+              <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginTop: '6px' }}>7-day average</p>
             </div>
             <div style={{ width: '42px', height: '42px', borderRadius: 'var(--radius-md)', background: 'var(--color-primary-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Shield size={20} style={{ color: 'var(--color-primary)' }} />
@@ -153,20 +141,6 @@ export function Dashboard() {
         <Card>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
             <h2 style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.01em' }}>Website Health Overview</h2>
-            <select
-              style={{
-                height: '30px', padding: '0 24px 0 10px', fontSize: '12px',
-                background: 'rgba(255,255,255,0.04)', border: '1px solid var(--glass-border)',
-                borderRadius: 'var(--radius-sm)', color: 'var(--color-text-secondary)',
-                appearance: 'none', cursor: 'pointer',
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%238a8a9a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`,
-                backgroundRepeat: 'no-repeat', backgroundPosition: 'right 8px center',
-              }}
-            >
-              <option style={{ background: 'var(--color-bg-elevated)' }}>7 days</option>
-              <option style={{ background: 'var(--color-bg-elevated)' }}>14 days</option>
-              <option style={{ background: 'var(--color-bg-elevated)' }}>30 days</option>
-            </select>
           </div>
           <div style={{ height: '220px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -237,9 +211,8 @@ export function Dashboard() {
           {/* Plan card */}
           <Card style={{ background: 'linear-gradient(135deg, rgba(74,124,255,0.08) 0%, rgba(124,58,237,0.05) 100%)', borderColor: 'rgba(74,124,255,0.15)' }}>
             <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginBottom: '4px' }}>Current Plan</p>
-            <p style={{ fontSize: '16px', fontWeight: 600, marginBottom: '2px' }}>Professional Plan</p>
+            <p style={{ fontSize: '16px', fontWeight: 600, marginBottom: '2px' }}>Free Plan</p>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <span style={{ fontSize: '14px', color: 'var(--color-text-secondary)' }}>$19/month</span>
               <Badge variant="success" size="sm">Active</Badge>
             </div>
           </Card>
@@ -305,11 +278,7 @@ export function Dashboard() {
             </div>
             <div>
               <p style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--color-success)' }}>{weeklyStats.uptimeAvg}%</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>Average Uptime</span>
-                <TrendingUp size={12} style={{ color: 'var(--color-success)' }} />
-                <span style={{ fontSize: '12px', color: 'var(--color-success)' }}>+0.1%</span>
-              </div>
+              <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>Average Uptime (7 days)</span>
             </div>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

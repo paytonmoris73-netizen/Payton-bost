@@ -232,13 +232,12 @@ export function Settings() {
                 marginBottom: '24px',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Professional Plan</h3>
+                  <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Free Plan</h3>
                   <Badge variant="info">Active</Badge>
                 </div>
-                <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '16px' }}>$49/month &middot; Renews Jan 15, 2025</p>
+                <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', marginBottom: '16px' }}>Billing not yet configured</p>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                  <Button variant="outline" size="sm">Change Plan</Button>
-                  <Button variant="ghost" size="sm">Cancel</Button>
+                  <Button variant="outline" size="sm" disabled>Upgrade</Button>
                 </div>
               </div>
               <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', textAlign: 'center' }}>

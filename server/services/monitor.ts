@@ -100,15 +100,34 @@ async function performHttpCheck(
 
   const start = performance.now();
   try {
-    const resp = await fetch(url, {
+    let resp = await fetch(url, {
       method: 'GET',
       signal: controller.signal,
-      redirect: 'follow',
+      redirect: 'manual',
       headers: {
         'User-Agent': 'LeadGuard-Monitor/1.0 (Website Health Check)',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
     });
+
+    let redirectCount = 0;
+    while (resp.status >= 300 && resp.status < 400 && redirectCount < MAX_REDIRECTS) {
+      const location = resp.headers.get('location');
+      if (!location) break;
+      const redirectUrl = new URL(location, url).toString();
+      const redirectValidation = await validateRedirectUrl(redirectUrl, new URL(url).hostname);
+      if (!redirectValidation.valid) break;
+      resp = await fetch(redirectUrl, {
+        method: 'GET',
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'LeadGuard-Monitor/1.0 (Website Health Check)',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+      });
+      redirectCount++;
+    }
 
     const responseTimeMs = Math.round(performance.now() - start);
     const httpStatus = resp.status;
@@ -365,11 +384,25 @@ export async function runPublicScan(url: string): Promise<{
   const start = performance.now();
 
   try {
-    const resp = await fetch(normalizedUrl, {
+    let resp = await fetch(normalizedUrl, {
       signal: controller.signal,
       headers: { 'User-Agent': 'LeadGuard-Scanner/1.0 (Free Website Scan)', Accept: 'text/html,*/*' },
-      redirect: 'follow',
+      redirect: 'manual',
     });
+    let scanRedirects = 0;
+    while (resp.status >= 300 && resp.status < 400 && scanRedirects < MAX_REDIRECTS) {
+      const loc = resp.headers.get('location');
+      if (!loc) break;
+      const rUrl = new URL(loc, normalizedUrl).toString();
+      const rv = await validateRedirectUrl(rUrl, new URL(normalizedUrl).hostname);
+      if (!rv.valid) break;
+      resp = await fetch(rUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'LeadGuard-Scanner/1.0 (Free Website Scan)', Accept: 'text/html,*/*' },
+        redirect: 'manual',
+      });
+      scanRedirects++;
+    }
     const responseTime = Math.round(performance.now() - start);
     const body = await resp.text().then(t => t.slice(0, MAX_RESPONSE_BYTES));
 

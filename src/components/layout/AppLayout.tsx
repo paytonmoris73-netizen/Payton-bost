@@ -1,7 +1,8 @@
 import { ReactNode, useState, useEffect } from 'react';
 import { Sidebar } from './Sidebar';
 import { MobileNav } from './MobileNav';
-import { issues, alerts } from '../../data/mockData';
+import { useData } from '../../lib/DataContext';
+import { issues as mockIssues, alerts as mockAlerts } from '../../data/mockData';
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -9,6 +10,9 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const { backendAvailable } = useData();
+  const [issueCount, setIssueCount] = useState(0);
+  const [alertCount, setAlertCount] = useState(0);
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -16,8 +20,26 @@ export function AppLayout({ children }: AppLayoutProps) {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const openIssues = issues.filter(i => i.status !== 'resolved').length;
-  const unreadAlerts = alerts.filter(a => !a.read).length;
+  useEffect(() => {
+    if (backendAvailable) {
+      fetch('/api/dashboard/stats')
+        .then(r => r.json())
+        .then(data => {
+          setIssueCount(data.activeIssues ?? 0);
+          setAlertCount(data.unreadAlerts ?? 0);
+        })
+        .catch(() => {
+          setIssueCount(mockIssues.filter(i => i.status !== 'resolved').length);
+          setAlertCount(mockAlerts.filter(a => !a.read).length);
+        });
+    } else {
+      setIssueCount(mockIssues.filter(i => i.status !== 'resolved').length);
+      setAlertCount(mockAlerts.filter(a => !a.read).length);
+    }
+  }, [backendAvailable]);
+
+  const openIssues = issueCount;
+  const unreadAlerts = alertCount;
 
   if (isMobile) {
     return (

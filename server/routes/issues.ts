@@ -52,10 +52,11 @@ router.patch('/:id/status', (req: Request, res: Response) => {
   ).get(p(req.params.id), req.workspaceId);
   if (!existing) return res.status(404).json({ error: 'Issue not found' });
 
-  const updates: string[] = [`status = '${status}'`];
-  if (status === 'resolved') updates.push(`resolved_at = datetime('now')`);
-
-  db.prepare(`UPDATE issues SET ${updates.join(', ')} WHERE id = ?`).run(p(req.params.id));
+  if (status === 'resolved') {
+    db.prepare(`UPDATE issues SET status = ?, resolved_at = datetime('now') WHERE id = ?`).run(status, p(req.params.id));
+  } else {
+    db.prepare(`UPDATE issues SET status = ? WHERE id = ?`).run(status, p(req.params.id));
+  }
 
   const issue = db.prepare('SELECT * FROM issues WHERE id = ?').get(p(req.params.id));
   res.json({ issue });

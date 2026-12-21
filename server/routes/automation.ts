@@ -4,13 +4,17 @@ import { getDb } from '../db/schema.js';
 import { createDefaultRules } from '../services/automationEngine.js';
 
 const router = Router();
+const defaultRulesInitialized = new Set<string>();
 
 // GET /api/automation/rules — list rules
 router.get('/rules', (req: Request, res: Response) => {
   const workspaceId = (req as any).workspaceId;
   const db = getDb();
 
-  createDefaultRules(workspaceId);
+  if (!defaultRulesInitialized.has(workspaceId)) {
+    createDefaultRules(workspaceId);
+    defaultRulesInitialized.add(workspaceId);
+  }
 
   const rules = db.prepare(
     `SELECT * FROM automation_rules WHERE workspace_id = ? ORDER BY created_at DESC`
@@ -82,10 +86,11 @@ router.post('/rules', (req: Request, res: Response) => {
 
 // PUT /api/automation/rules/:id — update rule
 router.put('/rules/:id', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
   const { name, description, enabled, triggerType, triggerConfig, conditions, actions, cooldownMinutes } = req.body;
 
-  const existing = db.prepare('SELECT * FROM automation_rules WHERE id = ?').get(req.params.id) as any;
+  const existing = db.prepare('SELECT * FROM automation_rules WHERE id = ? AND workspace_id = ?').get(req.params.id, workspaceId) as any;
   if (!existing) {
     res.status(404).json({ error: 'Rule not found' });
     return;
@@ -110,22 +115,28 @@ router.put('/rules/:id', (req: Request, res: Response) => {
 
 // DELETE /api/automation/rules/:id
 router.delete('/rules/:id', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
-  db.prepare('DELETE FROM automation_rules WHERE id = ?').run(req.params.id);
+  const result = db.prepare('DELETE FROM automation_rules WHERE id = ? AND workspace_id = ?').run(req.params.id, workspaceId);
+  if (result.changes === 0) {
+    res.status(404).json({ error: 'Rule not found' });
+    return;
+  }
   res.json({ deleted: true });
 });
 
 // PATCH /api/automation/rules/:id/toggle — enable/disable
 router.patch('/rules/:id/toggle', (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspaceId;
   const db = getDb();
-  const existing = db.prepare('SELECT enabled FROM automation_rules WHERE id = ?').get(req.params.id) as any;
+  const existing = db.prepare('SELECT enabled FROM automation_rules WHERE id = ? AND workspace_id = ?').get(req.params.id, workspaceId) as any;
   if (!existing) {
     res.status(404).json({ error: 'Rule not found' });
     return;
   }
 
-  db.prepare(`UPDATE automation_rules SET enabled = ?, updated_at = datetime('now') WHERE id = ?`)
-    .run(existing.enabled ? 0 : 1, req.params.id);
+  db.prepare(`UPDATE automation_rules SET enabled = ?, updated_at = datetime('now') WHERE id = ? AND workspace_id = ?`)
+    .run(existing.enabled ? 0 : 1, req.params.id, workspaceId);
 
   res.json({ enabled: !existing.enabled });
 });
