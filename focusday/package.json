@@ -10,7 +10,8 @@
     "dev": "concurrently -k -n client,server -c cyan,magenta \"npm:dev:client\" \"npm:dev:server\"",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "metrics": "tsx server/metrics.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",

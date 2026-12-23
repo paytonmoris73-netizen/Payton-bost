@@ -21,6 +21,13 @@ the real daily limits and the real Stripe price from `/api/me`, so it can't drif
 enforces. There are deliberately no testimonials or user counts: add real ones once you have them.
 The FAQ says FocusDay is not medical advice; keep that, and don't add medical claims.
 
+## Testing with real users
+
+See [`docs/USER_TESTING.md`](docs/USER_TESTING.md): a three-week plan (recruiting, pass/fail bars set in advance,
+a 45-minute session script, a 7-day at-home phase, and a real payment offer). `npm run metrics` prints an aggregate
+funnel (sign-ups, first plan, finished tasks on 2+/3+ days, reminders, Pro) straight from your database: counts only,
+no emails or plan text, no tracking scripts.
+
 ## Privacy, terms and your data
 
 - `/privacy` and `/terms` are public pages (`src/legal/LegalPage.tsx`), linked from the landing footer, the
