@@ -267,6 +267,62 @@ app.post("/api/reminders/unsubscribe", authLimit, (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- your data: download and delete ----------
+app.get("/api/account/export", requireUser, (_req, res) => {
+  const user = res.locals.user as User;
+  const state = db.prepare("SELECT json FROM state WHERE user_id = ?").get(user.id) as { json: string } | undefined;
+  const usage = db.prepare("SELECT day, kind, n AS count FROM usage WHERE user_id = ? ORDER BY day").all(user.id);
+  const saved = state ? JSON.parse(state.json) : { plan: null, days: [] };
+  res.setHeader("Content-Disposition", 'attachment; filename="focusday-data.json"');
+  res.json({
+    exportedAt: new Date().toISOString(),
+    account: {
+      email: user.email,
+      emailConfirmed: Boolean(user.email_verified_at),
+      subscription: isPro(user) ? "pro" : "free",
+      reminders: {
+        enabled: Boolean(user.reminder_enabled),
+        time: user.reminder_time,
+        timezone: user.timezone,
+      },
+    },
+    plan: saved.plan ?? null,
+    streakDays: saved.days ?? [],
+    dailyUsage: usage,
+  });
+});
+
+// Permanently deletes the account and everything tied to it. Needs the password (a stolen session
+// alone can't wipe an account) and cancels any subscription first so nobody is billed afterwards.
+app.delete("/api/account", authLimit, requireUser, async (req, res) => {
+  const user = res.locals.user as User;
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  if (!(await verifyPassword(password.slice(0, 200), user.pass_hash))) {
+    res.status(401).json({ error: "Incorrect password." });
+    return;
+  }
+  if (stripe && user.stripe_customer_id) {
+    try {
+      const subs = await stripe.subscriptions.list({ customer: user.stripe_customer_id, status: "all", limit: 100 });
+      for (const sub of subs.data) {
+        if (["active", "trialing", "past_due", "unpaid", "incomplete"].includes(sub.status)) {
+          await stripe.subscriptions.cancel(sub.id);
+        }
+      }
+    } catch (err) {
+      // Never delete the account while a subscription might still be billing.
+      console.error("Could not cancel subscription during account deletion:", err instanceof Error ? err.message : err);
+      res.status(502).json({
+        error: "We couldn't cancel your subscription, so your account wasn't deleted. Cancel it under Billing, then try again.",
+      });
+      return;
+    }
+  }
+  db.prepare("DELETE FROM users WHERE id = ?").run(user.id); // cascades to sessions, usage, state, tokens
+  endSession(req, res);
+  res.json({ ok: true });
+});
+
 // ---------- AI endpoints (account + daily quota) ----------
 function quotaExceeded(res: express.Response, user: User, what: string) {
   const pro = isPro(user);

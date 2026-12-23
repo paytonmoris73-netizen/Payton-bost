@@ -63,6 +63,7 @@ export const resendVerification = () => call<{ ok: true }>("POST", "/api/auth/re
 export const saveReminders = (r: { enabled: boolean; time: string; timezone: string }) =>
   call<{ ok: true }>("PUT", "/api/reminders", r);
 export const unsubscribeReminders = (token: string) => call<{ ok: true }>("POST", "/api/reminders/unsubscribe", { token });
+export const deleteAccount = (password: string) => call<{ ok: true }>("DELETE", "/api/account", { password });
 export const logout = () => call<{ ok: true }>("POST", "/api/auth/logout");
 export const getState = () => call<SyncState>("GET", "/api/state");
 export const putState = (s: SyncState) => call<{ ok: true }>("PUT", "/api/state", s);

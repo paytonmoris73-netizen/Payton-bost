@@ -46,7 +46,7 @@ export default function AccountBar({ me, onUpgrade, onLogout, onReminders }: Pro
         </button>
       )}
       <button className="link inline" onClick={onReminders}>
-        Reminders
+        Settings
       </button>
       <button className="link inline" onClick={onLogout}>
         Sign out

@@ -18,6 +18,8 @@ import VerifyScreen from "./components/VerifyScreen";
 import VerifyPrompt from "./components/VerifyPrompt";
 import ReminderSettings from "./components/ReminderSettings";
 import UnsubscribeScreen from "./components/UnsubscribeScreen";
+import DataControls from "./components/DataControls";
+import LegalPage from "./legal/LegalPage";
 import AccountBar from "./components/AccountBar";
 import Paywall from "./components/Paywall";
 import BrainDump from "./components/BrainDump";
@@ -29,6 +31,8 @@ import FocusMode from "./components/FocusMode";
 const INITIAL_RESET_TOKEN = new URLSearchParams(window.location.search).get("reset");
 const INITIAL_VERIFY_TOKEN = new URLSearchParams(window.location.search).get("verify");
 const INITIAL_UNSUB_TOKEN = new URLSearchParams(window.location.search).get("unsubscribe");
+const LEGAL_PATH = window.location.pathname.replace(/\/+$/, "");
+const LEGAL_KIND = LEGAL_PATH === "/privacy" ? "privacy" : LEGAL_PATH === "/terms" ? "terms" : null;
 const NUDGE_KEY = "focusday.reminderNudgeDismissed";
 if (INITIAL_RESET_TOKEN || INITIAL_VERIFY_TOKEN || INITIAL_UNSUB_TOKEN) window.history.replaceState({}, "", window.location.pathname);
 
@@ -49,7 +53,8 @@ export default function App() {
   const [verifyToken, setVerifyToken] = useState<string | null>(INITIAL_VERIFY_TOKEN);
   const [showAuth, setShowAuth] = useState(false);
   const [unsubToken, setUnsubToken] = useState<string | null>(INITIAL_UNSUB_TOKEN);
-  const [showReminders, setShowReminders] = useState(false);
+  const [goodbye, setGoodbye] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const [nudgeDismissed, setNudgeDismissed] = useState(() => localStorage.getItem(NUDGE_KEY) === "1");
   const [authMode, setAuthMode] = useState<"signup" | "login" | "forgot">("signup");
   const signedIn = Boolean(me?.user);
@@ -184,13 +189,11 @@ export default function App() {
     }
   }
 
-  async function signOut() {
-    // Stop syncing first, so a pending debounced save can't fire after the session is gone.
-    window.clearTimeout(timer.current);
-    setSynced(false);
-    await logout().catch(() => {});
+  /** Forget everything about the current user on this device. */
+  function wipeClient() {
     clearLocal();
     localStorage.removeItem(RESET_KEY);
+    localStorage.removeItem(NUDGE_KEY);
     window.clearTimeout(timer.current);
     setPlan(null);
     setFocusId(null);
@@ -199,6 +202,23 @@ export default function App() {
     setStreak(0);
     setSynced(false);
     setShowAuth(false);
+    setShowSettings(false);
+    setNudgeDismissed(false);
+  }
+
+  async function signOut() {
+    // Stop syncing first, so a pending debounced save can't fire after the session is gone.
+    window.clearTimeout(timer.current);
+    setSynced(false);
+    await logout().catch(() => {});
+    wipeClient();
+    await refreshMe();
+  }
+
+  async function accountDeleted() {
+    setSynced(false);
+    wipeClient();
+    setGoodbye("Your account and data have been deleted.");
     await refreshMe();
   }
 
@@ -217,6 +237,9 @@ export default function App() {
     </header>
   );
 
+  // Static legal pages are public and need no account.
+  if (LEGAL_KIND) return <LegalPage kind={LEGAL_KIND} />;
+
   // Until we know whether this visitor is signed in, show a neutral loader (no app chrome flashing by).
   if (me === null && !resetToken && !verifyToken && !unsubToken) {
     return (
@@ -232,6 +255,7 @@ export default function App() {
       <main className="app wide">
         <Landing
           me={me}
+          notice={goodbye}
           onStart={() => {
             setAuthMode("signup");
             setShowAuth(true);
@@ -322,15 +346,24 @@ export default function App() {
 
       {me?.user && (
         <>
-          <AccountBar me={me} onUpgrade={() => setPaywall("Get more out of FocusDay")} onLogout={signOut} onReminders={() => setShowReminders((v) => !v)} />
+          <AccountBar me={me} onUpgrade={() => setPaywall("Get more out of FocusDay")} onLogout={signOut} onReminders={() => setShowSettings((v) => !v)} />
           {notice && (
             <p className="notice" role="status">
               {notice}
             </p>
           )}
 
-          {showReminders && (
-            <ReminderSettings me={me} onSaved={refreshMe} onClose={() => setShowReminders(false)} />
+          {showSettings && (
+            <>
+              <ReminderSettings me={me} onSaved={refreshMe} onClose={() => setShowSettings(false)} />
+              <DataControls
+                onDeleted={accountDeleted}
+                beforeExport={async () => {
+                  window.clearTimeout(timer.current);
+                  await putState({ plan, days: loadDays(), resetAt: getResetAt() }).catch(() => {});
+                }}
+              />
+            </>
           )}
 
           {showPaywall && (
@@ -369,13 +402,13 @@ export default function App() {
             />
           )}
 
-          {plan && !focusTask && !showPaywall && !showReminders && me.mailEnabled && !me.user.reminders.configured && !nudgeDismissed && (
+          {plan && !focusTask && !showPaywall && !showSettings && me.mailEnabled && !me.user.reminders.configured && !nudgeDismissed && (
             <div className="card nudge" role="region" aria-label="Daily reminder">
               <p>
                 <strong>Want a daily nudge?</strong> We can email you each morning so planning becomes a habit.
               </p>
               <div className="row actions">
-                <button className="primary" onClick={() => setShowReminders(true)}>
+                <button className="primary" onClick={() => setShowSettings(true)}>
                   Set a reminder
                 </button>
                 <button
@@ -407,6 +440,9 @@ export default function App() {
           )}
         </>
       )}
+      <footer className="appfoot">
+        <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a>
+      </footer>
     </main>
   );
 }

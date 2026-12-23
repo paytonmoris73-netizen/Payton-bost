@@ -278,3 +278,29 @@ html { scroll-behavior: smooth; }
 .nudge p { margin: 0 0 10px; }
 input[type="time"] { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 input[type="time"]:disabled { opacity: 0.5; }
+
+/* Legal pages & data controls */
+.legal { max-width: 760px; }
+.legal-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; font-size: 14px; }
+.legal-nav a, .appfoot a, .lfoot a { color: var(--brand); }
+.legal-nav a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--ink); }
+.legal-doc { padding: 28px 24px; }
+.legal-doc h1 { font-size: 30px; letter-spacing: -0.03em; margin: 0 0 4px; }
+.legal-doc h2 { font-size: 19px; letter-spacing: -0.02em; margin: 28px 0 8px; }
+.legal-doc p, .legal-doc li { line-height: 1.65; }
+.legal-doc ul { padding-left: 22px; margin: 8px 0; }
+.legal-doc li { margin: 6px 0; }
+.legal-doc a { color: var(--brand); }
+.summary-box { background: var(--brand-soft); border-radius: 12px; padding: 14px 18px; margin: 18px 0 4px; }
+.summary-box ul { margin: 6px 0 0; }
+mark.ph { background: #fde68a; color: #1b1930; padding: 0 4px; border-radius: 4px; font-weight: 600; }
+.draft-banner { background: #fef3c7; color: #5b3d00; border: 1px solid #f59e0b; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+@media (prefers-color-scheme: dark) { .draft-banner { background: #3a2c07; color: #fde68a; border-color: #b45309; } }
+.appfoot { margin-top: 28px; text-align: center; font-size: 13px; color: var(--muted); }
+.btn-like { display: inline-block; text-decoration: none; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--card); color: var(--ink); min-height: 46px; line-height: 22px; }
+.btn-like:hover { border-color: var(--brand); }
+button.danger-link { display: block; border: 0; background: none; color: var(--err); padding: 14px 0 0; min-height: 0; text-align: left; }
+button.danger { background: var(--err); color: #fff; border-color: var(--err); font-weight: 600; }
+.delete-box { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+.delete-box p { margin: 0 0 12px; }
+.card .btn-like { margin-top: 8px; }

@@ -4,6 +4,8 @@ interface Props {
   me: Me;
   onStart: () => void;
   onSignIn: () => void;
+  /** Shown at the top, e.g. confirming an account was deleted. */
+  notice?: string | null;
 }
 
 const STEPS = [
@@ -77,7 +79,7 @@ const FAQ = [
   },
 ];
 
-export default function Landing({ me, onStart, onSignIn }: Props) {
+export default function Landing({ me, onStart, onSignIn, notice }: Props) {
   const tiers = me.tiers;
   // Known price from Stripe; if payments are on but the price couldn't be fetched, say where to see it.
   const proPrice = me.billing.enabled ? me.billing.price : null;
@@ -85,6 +87,11 @@ export default function Landing({ me, onStart, onSignIn }: Props) {
 
   return (
     <div className="landing">
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       <nav className="lnav" aria-label="Main">
         <a className="lbrand" href="/" aria-label="FocusDay home">
           <span className="logo sm" aria-hidden="true" />
@@ -236,7 +243,9 @@ export default function Landing({ me, onStart, onSignIn }: Props) {
 
       <footer className="lfoot">
         <span className="muted small">© {new Date().getFullYear()} FocusDay</span>
-        <span className="muted small">A planning tool, not medical advice.</span>
+        <span className="muted small">
+          <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · A planning tool, not medical advice.
+        </span>
       </footer>
     </div>
   );

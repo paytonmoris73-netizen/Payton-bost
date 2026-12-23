@@ -106,6 +106,20 @@ export default function AuthScreen({ onDone, initialMode = "signup" }: { onDone:
         {busy ? "One moment…" : mode === "signup" ? "Create account" : mode === "login" ? "Sign in" : "Send reset link"}
       </button>
 
+      {signingUp && (
+        <p className="muted small center">
+          By creating an account you agree to our{" "}
+          <a href="/terms" target="_blank" rel="noopener noreferrer">
+            Terms
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer">
+            Privacy Policy
+          </a>
+          .
+        </p>
+      )}
+
       <p className="muted small center">
         {mode === "signup" ? "Already have an account? " : mode === "login" ? "New here? " : "Remembered it? "}
         <button type="button" className="link inline" onClick={() => go(mode === "signup" ? "login" : mode === "login" ? "signup" : "login")}>

@@ -21,6 +21,33 @@ the real daily limits and the real Stripe price from `/api/me`, so it can't drif
 enforces. There are deliberately no testimonials or user counts: add real ones once you have them.
 The FAQ says FocusDay is not medical advice; keep that, and don't add medical claims.
 
+## Privacy, terms and your data
+
+- `/privacy` and `/terms` are public pages (`src/legal/LegalPage.tsx`), linked from the landing footer, the
+  sign-up form, the app footer and Settings. Each starts with a plain-English summary.
+- The text is written from what the code actually does (what is stored, who receives data, retention). **If you
+  change how data is handled (add analytics, a new provider, longer retention), update the policy in the same change.**
+- Fill in the operator details at **build time** with `VITE_OPERATOR_NAME`, `VITE_CONTACT_EMAIL`,
+  `VITE_GOVERNING_LAW`, `VITE_EMAIL_PROVIDER` and `VITE_HOSTING_PROVIDER` (see `.env.example`). Until all five are
+  set, both pages show a visible **"Draft: not ready to publish"** banner with yellow placeholders.
+- **Settings → Your data**: *Download my data* (JSON of the account, plan, streak and usage) and *Delete my account*
+  (needs the password; cancels any Pro subscription first and refuses to delete if Stripe can't be reached, so nobody
+  is billed after deleting; removes the account and everything tied to it from the database).
+
+### Before launch: have a lawyer review these, and decide
+
+These documents are a good-faith draft, **not legal advice**. A qualified lawyer should review them for your
+country, and you should confirm each of these choices is really yours:
+
+- Refund policy (drafted as "non-refundable unless the law requires otherwise").
+- Liability cap (drafted as the greater of 12 months of fees or USD 50) and governing law.
+- Minimum age (drafted as 16; change `MIN_AGE` in `src/legal/config.ts`).
+- The statements "we don't sell your data" and "no analytics or advertising trackers" (true today).
+- How long deleted data lingers in backups, and where your hosting provider stores data.
+- Whether Anthropic's data handling (see its policy) fits what you promise users, and whether you want to name
+  the AI provider's terms more specifically.
+- Whether you need extras for your market (e.g. a cookie banner if you add analytics, a DPA, a representative in the EU/UK).
+
 ## Accounts & payments
 
 - **Accounts:** email + password (scrypt-hashed), httpOnly session cookie, rate-limited login.
@@ -58,7 +85,7 @@ The FAQ says FocusDay is not medical advice; keep that, and don't add medical cl
 
 ### Before charging real money
 
-Add a privacy policy and terms (the landing footer has no links to them yet), set `SMTP_URL` so password resets and verification can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
+Complete and legally review the privacy policy and terms (see above), set `SMTP_URL` so password resets and verification can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
 run behind HTTPS with `NODE_ENV=production` and a persistent `DATA_DIR`, and back the database up.
 
 ## Run it
