@@ -8,18 +8,22 @@ import {
   DUMMY_HASH,
   consumeResetToken,
   createResetToken,
+  createVerifyToken,
+  markVerified,
   endSession,
   hashPassword,
   purgeExpired,
   rateLimit,
   requireUser,
+  requireVerified,
   revokeAllSessions,
   startSession,
   userFromRequest,
+  verifyEmailToken,
   verifyPassword,
 } from "./auth.js";
 import { LIMITS, consume, refund, used } from "./usage.js";
-import { sendResetEmail } from "./mail.js";
+import { sendResetEmail, sendVerificationEmail, verificationRequired } from "./mail.js";
 import {
   appUrl,
   billingEnabled,
@@ -58,10 +62,11 @@ app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), (req,
 app.use(express.json({ limit: "200kb" }));
 
 // ---------- helpers ----------
+const verified = requireVerified(verificationRequired);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function publicUser(u: User) {
-  return { email: u.email, pro: isPro(u), hasBilling: Boolean(u.stripe_customer_id) };
+  return { email: u.email, pro: isPro(u), hasBilling: Boolean(u.stripe_customer_id), verified: Boolean(u.email_verified_at) };
 }
 
 function limitsFor(u: User) {
@@ -95,8 +100,11 @@ app.post("/api/auth/signup", authLimit, async (req, res) => {
     const r = db
       .prepare("INSERT INTO users (email, pass_hash, created_at) VALUES (?, ?, ?)")
       .run(email, hash, Date.now());
-    startSession(res, Number(r.lastInsertRowid));
+    const userId = Number(r.lastInsertRowid);
+    startSession(res, userId);
     res.json({ ok: true });
+    const token = createVerifyToken(userId, email);
+    if (token) void sendVerificationEmail(email, `${appUrl}/?verify=${token}`);
   } catch {
     // Lost a race with a concurrent signup for the same email.
     res.status(409).json({ error: "An account with that email already exists. Try signing in." });
@@ -142,8 +150,35 @@ app.post("/api/auth/reset", authLimit, async (req, res) => {
     return;
   }
   db.prepare("UPDATE users SET pass_hash = ? WHERE id = ?").run(await hashPassword(password), userId);
+  markVerified(userId); // they just proved they control this inbox
   revokeAllSessions(userId); // sign out every device, including anyone who had access before
   startSession(res, userId);
+  res.json({ ok: true });
+});
+
+// Email verification. Opening the link verifies the address but does NOT sign anyone in, so it is
+// harmless if a mail scanner pre-fetches it.
+app.post("/api/auth/verify", authLimit, (req, res) => {
+  const token = typeof req.body?.token === "string" ? req.body.token : "";
+  if (!token || !verifyEmailToken(token)) {
+    res.status(400).json({ error: "This confirmation link is invalid or has expired." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+app.post("/api/auth/resend-verification", rateLimit(5, 15 * 60 * 1000), requireUser, (_req, res) => {
+  const user = res.locals.user as User;
+  if (user.email_verified_at) {
+    res.json({ ok: true, alreadyVerified: true });
+    return;
+  }
+  const token = createVerifyToken(user.id, user.email);
+  if (!token) {
+    res.status(429).json({ error: "We just sent one. Please wait a minute before requesting another." });
+    return;
+  }
+  void sendVerificationEmail(user.email, `${appUrl}/?verify=${token}`);
   res.json({ ok: true });
 });
 
@@ -160,7 +195,7 @@ app.get("/api/me", async (req, res) => {
     res.json({ user: null, demo, billing });
     return;
   }
-  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing });
+  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing, verificationRequired });
 });
 
 // ---------- synced state (plan + streak days) ----------
@@ -202,7 +237,7 @@ function quotaExceeded(res: express.Response, user: User, what: string) {
   });
 }
 
-app.post("/api/plan", requireUser, async (req, res) => {
+app.post("/api/plan", requireUser, verified, async (req, res) => {
   const user = res.locals.user as User;
   const body = (req.body ?? {}) as Partial<PlanRequest>;
   const dump = typeof body.dump === "string" ? body.dump.trim().slice(0, 6000) : "";
@@ -222,7 +257,7 @@ app.post("/api/plan", requireUser, async (req, res) => {
   }
 });
 
-app.post("/api/unstick", requireUser, async (req, res) => {
+app.post("/api/unstick", requireUser, verified, async (req, res) => {
   const user = res.locals.user as User;
   const body = (req.body ?? {}) as Partial<UnstickRequest>;
   const title = typeof body.title === "string" ? body.title.slice(0, 200) : "";
@@ -242,7 +277,7 @@ app.post("/api/unstick", requireUser, async (req, res) => {
 });
 
 // ---------- billing ----------
-app.post("/api/billing/checkout", requireUser, async (_req, res) => {
+app.post("/api/billing/checkout", requireUser, verified, async (_req, res) => {
   const user = res.locals.user as User;
   if (!billingEnabled) {
     res.status(503).json({ error: "Payments aren't set up yet." });

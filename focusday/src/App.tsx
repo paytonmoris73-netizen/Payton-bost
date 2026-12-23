@@ -13,6 +13,8 @@ import {
 } from "./storage";
 import AuthScreen from "./components/AuthScreen";
 import ResetScreen from "./components/ResetScreen";
+import VerifyScreen from "./components/VerifyScreen";
+import VerifyPrompt from "./components/VerifyPrompt";
 import AccountBar from "./components/AccountBar";
 import Paywall from "./components/Paywall";
 import BrainDump from "./components/BrainDump";
@@ -22,7 +24,8 @@ import FocusMode from "./components/FocusMode";
 // Read the emailed reset token once, at load, and remove it from the address bar right away so it
 // doesn't linger in history or leak via the Referer header. (Module scope: safe under StrictMode.)
 const INITIAL_RESET_TOKEN = new URLSearchParams(window.location.search).get("reset");
-if (INITIAL_RESET_TOKEN) window.history.replaceState({}, "", window.location.pathname);
+const INITIAL_VERIFY_TOKEN = new URLSearchParams(window.location.search).get("verify");
+if (INITIAL_RESET_TOKEN || INITIAL_VERIFY_TOKEN) window.history.replaceState({}, "", window.location.pathname);
 
 const RESET_KEY = "focusday.resetAt";
 const getResetAt = () => Number(localStorage.getItem(RESET_KEY)) || 0;
@@ -38,8 +41,10 @@ export default function App() {
   const [streak, setStreak] = useState(() => currentStreak());
   const [synced, setSynced] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(INITIAL_RESET_TOKEN);
+  const [verifyToken, setVerifyToken] = useState<string | null>(INITIAL_VERIFY_TOKEN);
   const [authMode, setAuthMode] = useState<"signup" | "login" | "forgot">("signup");
   const signedIn = Boolean(me?.user);
+  const needsVerify = Boolean(me?.user && me.verificationRequired && !me.user.verified);
 
   useEffect(() => savePlan(plan), [plan]);
 
@@ -112,6 +117,14 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [signedIn, pull]);
 
+  // While waiting for the user to confirm their email (possibly in another tab or on their phone),
+  // check back so this page unlocks by itself.
+  useEffect(() => {
+    if (!needsVerify) return;
+    const id = window.setInterval(() => document.visibilityState === "visible" && refreshMe(), 4000);
+    return () => window.clearInterval(id);
+  }, [needsVerify, refreshMe]);
+
   // Push changes (debounced).
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -152,7 +165,7 @@ export default function App() {
       setPlan({ ...p, updatedAt: Date.now() });
       setPaywall(null);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) await refreshMe(); // session expired
+      if (e instanceof ApiError && (e.status === 401 || e.verify)) await refreshMe(); // session expired / not verified yet
       else if (e instanceof ApiError && e.status === 402 && e.upgrade) setPaywall(e.message);
       else setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
@@ -189,6 +202,23 @@ export default function App() {
       </div>
     </header>
   );
+
+  if (verifyToken && !resetToken) {
+    return (
+      <main className="app">
+        {header}
+        <VerifyScreen
+          token={verifyToken}
+          canResend={signedIn}
+          onDone={async () => {
+            setVerifyToken(null);
+            const m = await refreshMe();
+            if (m?.user) await pull();
+          }}
+        />
+      </main>
+    );
+  }
 
   if (resetToken) {
     return (
@@ -250,7 +280,9 @@ export default function App() {
             />
           )}
 
-          {!plan && !showPaywall && <BrainDump busy={busy} error={error} onSubmit={build} />}
+          {needsVerify && !plan && <VerifyPrompt email={me.user.email} />}
+
+          {!plan && !showPaywall && !needsVerify && <BrainDump busy={busy} error={error} onSubmit={build} />}
 
           {plan && focusTask && (
             <FocusMode

@@ -5,6 +5,7 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public upgrade = false,
+    public verify = false,
   ) {
     super(message);
   }
@@ -19,14 +20,16 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const d = data as { error?: string; upgrade?: boolean };
-    throw new ApiError(d.error || "Something went wrong.", res.status, Boolean(d.upgrade));
+    const d = data as { error?: string; upgrade?: boolean; verify?: boolean };
+    throw new ApiError(d.error || "Something went wrong.", res.status, Boolean(d.upgrade), Boolean(d.verify));
   }
   return data as T;
 }
 
 export interface Me {
-  user: { email: string; pro: boolean; hasBilling: boolean } | null;
+  user: { email: string; pro: boolean; hasBilling: boolean; verified: boolean } | null;
+  /** When true, unverified accounts can't use AI features or check out. */
+  verificationRequired?: boolean;
   limits?: { plan: { used: number; max: number }; unstick: { used: number; max: number } };
   demo: boolean;
   billing: { enabled: boolean; price: string | null };
@@ -45,6 +48,8 @@ export const login = (email: string, password: string) => call<{ ok: true }>("PO
 export const forgotPassword = (email: string) => call<{ ok: true }>("POST", "/api/auth/forgot", { email });
 export const resetPassword = (token: string, password: string) =>
   call<{ ok: true }>("POST", "/api/auth/reset", { token, password });
+export const verifyEmail = (token: string) => call<{ ok: true }>("POST", "/api/auth/verify", { token });
+export const resendVerification = () => call<{ ok: true }>("POST", "/api/auth/resend-verification");
 export const logout = () => call<{ ok: true }>("POST", "/api/auth/logout");
 export const getState = () => call<SyncState>("GET", "/api/state");
 export const putState = (s: SyncState) => call<{ ok: true }>("PUT", "/api/state", s);

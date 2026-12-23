@@ -21,6 +21,11 @@ turns it into a **realistic** plan for today — then walks you through it one t
   any newer request). Using it signs out every other device. The response is identical whether or not
   the email has an account, and requests are throttled per IP and per email. Configure `SMTP_URL` and
   `MAIL_FROM`; in development without SMTP the link is printed to the server console.
+- **Email verification:** signup emails a one-time link (24 hours, stored hashed). Until it's confirmed, an
+  account can sign in and sync but can't generate plans, use "I'm stuck", or check out, which stops
+  fake-address free-plan farming. The page unlocks by itself once the link is opened (even on another
+  device), and a completed password reset also verifies the address. Enforcement turns on automatically
+  when `SMTP_URL` is set; override with `REQUIRE_EMAIL_VERIFICATION=1|0`.
 - **Free vs Pro:** free = 1 AI plan and 3 "I'm stuck" per day; Pro = 20 plans and 100 "I'm stuck"
   per day. Limits live in `server/usage.ts`. Failed AI calls are refunded.
 - **Payments:** Stripe Checkout to subscribe, Stripe's customer portal to manage/cancel.
@@ -38,8 +43,7 @@ turns it into a **realistic** plan for today — then walks you through it one t
 
 ### Before charging real money
 
-Add a privacy policy and terms and email verification (not built yet), set `SMTP_URL` so password
-resets can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
+Add a privacy policy and terms, set `SMTP_URL` so password resets and verification can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
 run behind HTTPS with `NODE_ENV=production` and a persistent `DATA_DIR`, and back the database up.
 
 ## Run it
@@ -69,5 +73,5 @@ src/                React UI (BrainDump -> PlanView -> FocusMode), localStorage 
 
 ## Next steps toward a paid product
 
-Email verification, daily reminder notifications, recurring tasks,
+Changing your email address, daily reminder notifications, recurring tasks,
 calendar import, history and insights, a landing page.
