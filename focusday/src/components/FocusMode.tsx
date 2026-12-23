@@ -1,0 +1,114 @@
+import { useEffect, useRef, useState } from "react";
+import type { Task } from "../../shared/types";
+import { requestUnstick } from "../api";
+
+interface Props {
+  task: Task;
+  index: number;
+  total: number;
+  onDone: () => void;
+  onSkip: () => void;
+  onSteps: (steps: string[]) => void;
+  onExit: () => void;
+}
+
+const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export default function FocusMode({ task, index, total, onDone, onSkip, onSteps, onExit }: Props) {
+  const [left, setLeft] = useState(task.minutes * 60);
+  const [running, setRunning] = useState(false);
+  const [stuckBusy, setStuckBusy] = useState(false);
+  const [stuckErr, setStuckErr] = useState<string | null>(null);
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const tick = useRef<number | undefined>(undefined);
+
+  // Reset the timer whenever the task changes.
+  useEffect(() => {
+    setLeft(task.minutes * 60);
+    setRunning(false);
+    setChecked({});
+    setStuckErr(null);
+  }, [task.id, task.minutes]);
+
+  useEffect(() => {
+    if (!running) return;
+    tick.current = window.setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
+    return () => window.clearInterval(tick.current);
+  }, [running]);
+
+  useEffect(() => {
+    if (left === 0 && running) setRunning(false);
+  }, [left, running]);
+
+  async function stuck() {
+    setStuckBusy(true);
+    setStuckErr(null);
+    try {
+      onSteps(await requestUnstick({ title: task.title, firstStep: task.firstStep }));
+    } catch (e) {
+      setStuckErr(e instanceof Error ? e.message : "Couldn't break that down.");
+    } finally {
+      setStuckBusy(false);
+    }
+  }
+
+  const pct = 100 - (left / (task.minutes * 60)) * 100;
+
+  return (
+    <div className="card focus">
+      <div className="focus-top">
+        <button className="link" onClick={onExit}>
+          ← Back to plan
+        </button>
+        <span className="muted">
+          Task {index + 1} of {total}
+        </span>
+      </div>
+
+      <h2 className="focus-title">{task.title}</h2>
+
+      <div className="first-step">
+        <span className="label">Just start with this</span>
+        <p>{task.firstStep}</p>
+      </div>
+
+      <div className="timer" aria-live="off">
+        <div className="timer-bar" style={{ width: `${pct}%` }} />
+        <span className="timer-text">{left === 0 ? "Time's up — nice work" : fmt(left)}</span>
+      </div>
+
+      <div className="row actions">
+        <button className="primary" onClick={() => setRunning((r) => !r)} disabled={left === 0}>
+          {running ? "Pause" : left === task.minutes * 60 ? "Start timer" : "Resume"}
+        </button>
+        <button className="success" onClick={onDone}>
+          ✓ Done
+        </button>
+      </div>
+      <div className="row actions">
+        <button onClick={stuck} disabled={stuckBusy}>
+          {stuckBusy ? "Thinking…" : "I'm stuck"}
+        </button>
+        <button onClick={onSkip}>Not now</button>
+      </div>
+
+      {stuckErr && <p className="error">{stuckErr}</p>}
+      {task.steps && (
+        <ul className="steps">
+          {task.steps.map((s, i) => (
+            <li key={i}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!checked[i]}
+                  onChange={(e) => setChecked({ ...checked, [i]: e.target.checked })}
+                />
+                <span className={checked[i] ? "struck" : ""}>{s}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
