@@ -42,6 +42,9 @@ export interface SyncState {
 export const getMe = () => call<Me>("GET", "/api/me");
 export const signup = (email: string, password: string) => call<{ ok: true }>("POST", "/api/auth/signup", { email, password });
 export const login = (email: string, password: string) => call<{ ok: true }>("POST", "/api/auth/login", { email, password });
+export const forgotPassword = (email: string) => call<{ ok: true }>("POST", "/api/auth/forgot", { email });
+export const resetPassword = (token: string, password: string) =>
+  call<{ ok: true }>("POST", "/api/auth/reset", { token, password });
 export const logout = () => call<{ ok: true }>("POST", "/api/auth/logout");
 export const getState = () => call<SyncState>("GET", "/api/state");
 export const putState = (s: SyncState) => call<{ ok: true }>("PUT", "/api/state", s);

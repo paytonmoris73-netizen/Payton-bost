@@ -192,3 +192,4 @@ button.link.inline { display: inline; padding: 0; }
 .paywall { border-color: var(--brand); text-align: left; }
 .perks { margin: 10px 0 4px; padding-left: 20px; color: var(--muted); }
 .perks li { margin: 4px 0; }
+.forgot { margin: 10px 0 0; text-align: right; }

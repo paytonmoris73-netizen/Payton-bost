@@ -92,8 +92,45 @@ export function rateLimit(max: number, windowMs: number) {
   };
 }
 
+// ---------- password reset ----------
+const RESET_MS = 60 * 60 * 1000;
+const lastResetRequest = new Map<string, number>(); // email -> ms, to stop mail-bombing one inbox
+
+/** Returns a fresh reset token, or null if one was requested for this email in the last minute. */
+export function createResetToken(userId: number, email: string): string | null {
+  const now = Date.now();
+  if ((lastResetRequest.get(email) ?? 0) > now - 60_000) return null;
+  lastResetRequest.set(email, now);
+  const token = crypto.randomBytes(32).toString("base64url");
+  // One active reset per user: a new request replaces the old link.
+  db.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
+  db.prepare("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(
+    sha256(token),
+    userId,
+    now + RESET_MS,
+  );
+  return token;
+}
+
+/** Consumes the token and returns its user id, or null if it's unknown, used or expired. */
+export function consumeResetToken(token: string): number | null {
+  const hash = sha256(token);
+  const row = db.prepare("SELECT user_id, expires_at FROM password_resets WHERE token_hash = ?").get(hash) as
+    | { user_id: number; expires_at: number }
+    | undefined;
+  if (!row) return null;
+  db.prepare("DELETE FROM password_resets WHERE token_hash = ?").run(hash); // single use, even if expired
+  return row.expires_at > Date.now() ? row.user_id : null;
+}
+
+export function revokeAllSessions(userId: number) {
+  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+}
+
 export function purgeExpired() {
   const now = Date.now();
   db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  db.prepare("DELETE FROM password_resets WHERE expires_at < ?").run(now);
+  for (const [k, t] of lastResetRequest) if (t < now - 60_000) lastResetRequest.delete(k);
   for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Plan, PlanRequest } from "../shared/types";
-import { ApiError, getMe, getState, logout, putState, requestPlan, type Me } from "./api";
+import { ApiError, forgotPassword, getMe, getState, logout, putState, requestPlan, type Me } from "./api";
 import {
   clearLocal,
   currentStreak,
@@ -12,11 +12,17 @@ import {
   todayStr,
 } from "./storage";
 import AuthScreen from "./components/AuthScreen";
+import ResetScreen from "./components/ResetScreen";
 import AccountBar from "./components/AccountBar";
 import Paywall from "./components/Paywall";
 import BrainDump from "./components/BrainDump";
 import PlanView from "./components/PlanView";
 import FocusMode from "./components/FocusMode";
+
+// Read the emailed reset token once, at load, and remove it from the address bar right away so it
+// doesn't linger in history or leak via the Referer header. (Module scope: safe under StrictMode.)
+const INITIAL_RESET_TOKEN = new URLSearchParams(window.location.search).get("reset");
+if (INITIAL_RESET_TOKEN) window.history.replaceState({}, "", window.location.pathname);
 
 const RESET_KEY = "focusday.resetAt";
 const getResetAt = () => Number(localStorage.getItem(RESET_KEY)) || 0;
@@ -31,6 +37,8 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [streak, setStreak] = useState(() => currentStreak());
   const [synced, setSynced] = useState(false);
+  const [resetToken, setResetToken] = useState<string | null>(INITIAL_RESET_TOKEN);
+  const [authMode, setAuthMode] = useState<"signup" | "login" | "forgot">("signup");
   const signedIn = Boolean(me?.user);
 
   useEffect(() => savePlan(plan), [plan]);
@@ -170,22 +178,53 @@ export default function App() {
   const focusTask = plan?.tasks.find((t) => t.id === focusId);
   const showPaywall = signedIn && !me?.user?.pro && paywall;
 
+  const header = (
+    <header className="brand">
+      <span className="logo" aria-hidden="true" />
+      <div>
+        <h1>
+          Focus<span>Day</span>
+        </h1>
+        <p className="muted">Turn the chaos in your head into a day you can actually finish.</p>
+      </div>
+    </header>
+  );
+
+  if (resetToken) {
+    return (
+      <main className="app">
+        {header}
+        <ResetScreen
+          token={resetToken}
+          onDone={async () => {
+            setResetToken(null);
+            const m = await refreshMe();
+            if (m?.user) await pull();
+          }}
+          onRequestNew={() => {
+            setResetToken(null);
+            if (me?.user) {
+              // Already signed in: send the new link straight to their own address.
+              forgotPassword(me.user.email).catch(() => {});
+              setNotice(`We've sent a new reset link to ${me.user.email}.`);
+            } else {
+              setAuthMode("forgot");
+            }
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="app">
-      <header className="brand">
-        <span className="logo" aria-hidden="true" />
-        <div>
-          <h1>
-            Focus<span>Day</span>
-          </h1>
-          <p className="muted">Turn the chaos in your head into a day you can actually finish.</p>
-        </div>
-      </header>
-
+      {header}
       {me === null && <p className="muted center">Loading…</p>}
 
       {me && !me.user && (
         <AuthScreen
+          key={authMode}
+          initialMode={authMode}
           onDone={async () => {
             const m = await refreshMe();
             if (m?.user) await pull();

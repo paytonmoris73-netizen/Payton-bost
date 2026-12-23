@@ -17,6 +17,10 @@ turns it into a **realistic** plan for today — then walks you through it one t
 
 - **Accounts:** email + password (scrypt-hashed), httpOnly session cookie, rate-limited login.
   Your plan and streak sync across devices (newest edit wins; "start over" propagates too).
+- **Password reset:** "Forgot password?" emails a one-time link (valid 1 hour, stored hashed, replaced by
+  any newer request). Using it signs out every other device. The response is identical whether or not
+  the email has an account, and requests are throttled per IP and per email. Configure `SMTP_URL` and
+  `MAIL_FROM`; in development without SMTP the link is printed to the server console.
 - **Free vs Pro:** free = 1 AI plan and 3 "I'm stuck" per day; Pro = 20 plans and 100 "I'm stuck"
   per day. Limits live in `server/usage.ts`. Failed AI calls are refunded.
 - **Payments:** Stripe Checkout to subscribe, Stripe's customer portal to manage/cancel.
@@ -34,7 +38,8 @@ turns it into a **realistic** plan for today — then walks you through it one t
 
 ### Before charging real money
 
-Add a privacy policy and terms, a password-reset email flow, and email verification (none exist yet),
+Add a privacy policy and terms and email verification (not built yet), set `SMTP_URL` so password
+resets can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
 run behind HTTPS with `NODE_ENV=production` and a persistent `DATA_DIR`, and back the database up.
 
 ## Run it
@@ -64,5 +69,5 @@ src/                React UI (BrainDump -> PlanView -> FocusMode), localStorage 
 
 ## Next steps toward a paid product
 
-Password reset + email verification, daily reminder notifications, recurring tasks,
+Email verification, daily reminder notifications, recurring tasks,
 calendar import, history and insights, a landing page.

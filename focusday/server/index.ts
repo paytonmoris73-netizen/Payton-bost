@@ -6,17 +6,22 @@ import { makePlan, unstick } from "./planner.js";
 import { db, isPro, type User } from "./db.js";
 import {
   DUMMY_HASH,
+  consumeResetToken,
+  createResetToken,
   endSession,
   hashPassword,
   purgeExpired,
   rateLimit,
   requireUser,
+  revokeAllSessions,
   startSession,
   userFromRequest,
   verifyPassword,
 } from "./auth.js";
 import { LIMITS, consume, refund, used } from "./usage.js";
+import { sendResetEmail } from "./mail.js";
 import {
+  appUrl,
   billingEnabled,
   createCheckoutUrl,
   createPortalUrl,
@@ -109,6 +114,36 @@ app.post("/api/auth/login", authLimit, async (req, res) => {
     return;
   }
   startSession(res, user.id);
+  res.json({ ok: true });
+});
+
+// Password reset. The response never reveals whether the email has an account.
+app.post("/api/auth/forgot", rateLimit(5, 15 * 60 * 1000), (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+  res.json({ ok: true });
+  if (!EMAIL_RE.test(email) || email.length > 254) return;
+  const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as User | undefined;
+  if (!user) return;
+  const token = createResetToken(user.id, email);
+  if (token) void sendResetEmail(email, `${appUrl}/?reset=${token}`);
+});
+
+app.post("/api/auth/reset", authLimit, async (req, res) => {
+  const token = typeof req.body?.token === "string" ? req.body.token : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  // Check the password first so a too-short typo doesn't use up the one-time link.
+  if (password.length < 8 || password.length > 200) {
+    res.status(400).json({ error: "Password must be at least 8 characters." });
+    return;
+  }
+  const userId = token ? consumeResetToken(token) : null;
+  if (userId === null) {
+    res.status(400).json({ error: "This reset link is invalid or has expired. Request a new one." });
+    return;
+  }
+  db.prepare("UPDATE users SET pass_hash = ? WHERE id = ?").run(await hashPassword(password), userId);
+  revokeAllSessions(userId); // sign out every device, including anyone who had access before
+  startSession(res, userId);
   res.json({ ok: true });
 });
 
