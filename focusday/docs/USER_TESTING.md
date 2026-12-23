@@ -235,9 +235,7 @@ Known gaps from the build. Most can burn a whole session if you find them live.
 1. **AI plan quality is unverified.** All tests ran in demo mode. Run 10 to 15 varied brain-dumps yourself first
    (messy, very short, very long, emotional, non-English) and read every plan. Look for padding, silly tasks, and
    plans that ignore the energy setting. Check the server log for parse failures.
-2. **The focus timer can drift.** It subtracts one second per tick, so when a phone locks or a tab goes to the
-   background the browser throttles it and it will show the wrong time. Worth fixing before testing (compute from a
-   start timestamp instead).
+2. ~~The focus timer can drift.~~ **Fixed:** it now computes time left from the clock, so locked phones and background tabs stay accurate. Still glance at it on a real phone.
 3. **Only tested in desktop Chromium at phone size.** Test on a real iPhone (Safari) and a real Android phone.
    Pay attention to the time picker, the keyboard covering the text area, and signing in.
 4. **Email deliverability** (section 3).
