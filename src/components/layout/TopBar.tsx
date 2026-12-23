@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Bell, Plus, Menu, X, ChevronLeft } from 'lucide-react';
-import { demoNotifications } from '../../data/demo-data';
+import { useApp } from '../../context/AppContext';
 
 interface TopBarProps {
   onMenuToggle: () => void;
@@ -11,6 +11,7 @@ interface TopBarProps {
 
 export function TopBar({ onMenuToggle, onSidebarToggle, sidebarCollapsed }: TopBarProps) {
   const navigate = useNavigate();
+  const { state, dispatch, unreadNotificationCount } = useApp();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
@@ -19,7 +20,7 @@ export function TopBar({ onMenuToggle, onSidebarToggle, sidebarCollapsed }: TopB
   const notifRef = useRef<HTMLDivElement>(null);
   const createRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = demoNotifications.filter(n => !n.read).length;
+  const unreadCount = unreadNotificationCount;
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -110,9 +111,9 @@ export function TopBar({ onMenuToggle, onSidebarToggle, sidebarCollapsed }: TopB
             <div className="topbar-dropdown-menu topbar-notif-menu">
               <div className="topbar-notif-header">
                 <span className="topbar-notif-title">Notifications</span>
-                <button className="btn-ghost btn-sm">Mark all read</button>
+                <button className="btn-ghost btn-sm" onClick={() => dispatch({ type: 'MARK_ALL_NOTIFICATIONS_READ' })}>Mark all read</button>
               </div>
-              {demoNotifications.map(n => (
+              {state.notifications.map(n => (
                 <div key={n.id} className={`topbar-notif-item ${!n.read ? 'topbar-notif-item--unread' : ''}`}>
                   <div className="topbar-notif-dot" />
                   <div>

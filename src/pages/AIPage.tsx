@@ -1,58 +1,74 @@
 import { useState, useRef, useEffect } from 'react';
-import { Send, Sparkles, Bot, User, AlertCircle } from 'lucide-react';
+import { Send, Sparkles, Bot, User, AlertCircle, Settings, Zap } from 'lucide-react';
 import type { AIMessage } from '../data/types';
+import { aiService } from '../engine/ai-service';
+import { useApp } from '../context/AppContext';
 
 const examplePrompts = [
-  'Best gaming laptop under $1,200',
-  'Which headphones have the best noise canceling?',
-  'Compare iPhone 16 Pro and Galaxy S24 Ultra',
-  'Best beginner camera for photography',
-  'Which running shoes are most durable?',
-  'Best standing desk for home office',
+  { text: 'Best gaming laptop under $1,200', category: 'tech' },
+  { text: 'Which headphones have the best noise canceling?', category: 'entertainment' },
+  { text: 'Compare iPhone 16 Pro and Galaxy S24 Ultra', category: 'tech' },
+  { text: 'Best beginner camera for photography', category: 'tech' },
+  { text: 'Which running shoes are most durable?', category: 'fitness' },
+  { text: 'Best standing desk for home office', category: 'home' },
 ];
 
-const demoResponses: Record<string, string> = {
-  default: `I'd be happy to help you find the right option! To give you the best recommendations, I'll analyze products based on specifications, community ratings, and expert reviews.
-
-**Here's what I can help with:**
-- Finding products that match your specific needs and budget
-- Comparing options side by side with detailed quality breakdowns
-- Explaining the tradeoffs between different choices
-- Highlighting what matters most for your use case
-
-This is a demonstration of the FINDA AI assistant interface. When connected to a live AI provider, I'll be able to provide real-time, personalized recommendations based on current product data and community insights.
-
-*Note: This response is a demo placeholder. No live AI connection is active.*`,
-};
-
 export function AIPage() {
+  const { state } = useApp();
   const [messages, setMessages] = useState<AIMessage[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  const status = aiService.getStatus();
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  function handleSend() {
-    if (!input.trim() || isTyping) return;
-    const userMsg: AIMessage = { id: `m${Date.now()}`, role: 'user', content: input.trim(), timestamp: new Date().toISOString() };
+  async function handleSend(text?: string) {
+    const msgText = text || input.trim();
+    if (!msgText || isTyping) return;
+
+    const userMsg: AIMessage = { id: `m${Date.now()}`, role: 'user', content: msgText, timestamp: new Date().toISOString() };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      const aiMsg: AIMessage = {
-        id: `m${Date.now() + 1}`,
-        role: 'assistant',
-        content: demoResponses.default,
-        timestamp: new Date().toISOString(),
-      };
-      setMessages(prev => [...prev, aiMsg]);
-      setIsTyping(false);
-    }, 1500);
+    const isComparison = msgText.toLowerCase().includes('compare') || msgText.toLowerCase().includes('vs');
+    const mentionedProducts = state.products.filter(p =>
+      msgText.toLowerCase().includes(p.name.toLowerCase()) ||
+      msgText.toLowerCase().includes(p.brand.toLowerCase())
+    );
+
+    const response = await aiService.sendMessage(
+      [...messages, userMsg],
+      {
+        products: mentionedProducts.length > 0 ? mentionedProducts : undefined,
+        comparisonMode: isComparison,
+        userPriorities: extractPriorities(msgText),
+      }
+    );
+
+    const aiMsg: AIMessage = {
+      id: `m${Date.now() + 1}`,
+      role: 'assistant',
+      content: response.content,
+      timestamp: new Date().toISOString(),
+      products: response.products,
+    };
+    setMessages(prev => [...prev, aiMsg]);
+    setIsTyping(false);
+  }
+
+  function extractPriorities(text: string): string[] {
+    const priorities: string[] = [];
+    const keywords = ['performance', 'battery', 'price', 'value', 'comfort', 'build quality', 'durability', 'design', 'camera', 'display', 'portability', 'sound', 'noise canceling', 'cooling'];
+    for (const kw of keywords) {
+      if (text.toLowerCase().includes(kw)) priorities.push(kw);
+    }
+    return priorities;
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -60,6 +76,25 @@ export function AIPage() {
       e.preventDefault();
       handleSend();
     }
+  }
+
+  function renderContent(text: string) {
+    return text.split('\n').map((line, i) => {
+      if (line.startsWith('**') && line.endsWith('**')) {
+        return <h4 key={i} style={{ fontWeight: 700, marginTop: 8, marginBottom: 4 }}>{line.replace(/\*\*/g, '')}</h4>;
+      }
+      if (line.match(/^\*\*.*\*\*$/)) {
+        return <h4 key={i} style={{ fontWeight: 700, marginTop: 8, marginBottom: 4 }}>{line.replace(/\*\*/g, '')}</h4>;
+      }
+      if (line.match(/^\*\*.+\*\*/)) {
+        const parts = line.split(/(\*\*.*?\*\*)/g);
+        return <p key={i}>{parts.map((part, j) => part.startsWith('**') ? <strong key={j}>{part.replace(/\*\*/g, '')}</strong> : part)}</p>;
+      }
+      if (line.startsWith('- ')) return <div key={i} style={{ paddingLeft: 16, marginBottom: 2 }}>• {line.slice(2)}</div>;
+      if (line.match(/^\d+\. /)) return <div key={i} style={{ paddingLeft: 16, marginBottom: 2 }}>{line}</div>;
+      if (line.startsWith('*') && line.endsWith('*')) return <em key={i} style={{ color: 'var(--text-tertiary)', fontSize: 13, display: 'block', marginTop: 8 }}>{line.replace(/\*/g, '')}</em>;
+      return <p key={i}>{line || <br />}</p>;
+    });
   }
 
   return (
@@ -71,16 +106,30 @@ export function AIPage() {
           </div>
           <h1 className="ai-welcome-title">FINDA AI</h1>
           <p className="ai-welcome-desc">Your discovery and comparison assistant. Ask me anything about products, and I'll help you find what's worth choosing.</p>
-          <div className="ai-welcome-notice">
-            <AlertCircle size={16} />
-            <span>Demo mode — no live AI provider is connected. Responses are placeholder demonstrations.</span>
+
+          <div className="ai-status-bar">
+            {status.available ? (
+              <div className="ai-status ai-status--connected">
+                <Zap size={14} /> Connected to {status.provider}
+              </div>
+            ) : (
+              <div className="ai-status ai-status--demo">
+                <AlertCircle size={14} /> Demo mode — no live AI provider is connected. Responses are placeholder demonstrations.
+              </div>
+            )}
           </div>
+
           <div className="ai-prompts-grid">
             {examplePrompts.map(prompt => (
-              <button key={prompt} className="ai-prompt-card card card-interactive" onClick={() => { setInput(prompt); inputRef.current?.focus(); }}>
-                <span>{prompt}</span>
+              <button key={prompt.text} className="ai-prompt-card card card-interactive" onClick={() => handleSend(prompt.text)}>
+                <span>{prompt.text}</span>
               </button>
             ))}
+          </div>
+
+          <div className="ai-integration-info">
+            <Settings size={14} />
+            <span>To connect a live AI provider, configure the AI service adapter in the application settings.</span>
           </div>
         </div>
       ) : (
@@ -92,12 +141,12 @@ export function AIPage() {
               </div>
               <div className="ai-message-content">
                 <div className="ai-message-role">{msg.role === 'assistant' ? 'FINDA AI' : 'You'}</div>
-                <div className="ai-message-text">{msg.content.split('\n').map((line, i) => {
-                  if (line.startsWith('**') && line.endsWith('**')) return <strong key={i}>{line.replace(/\*\*/g, '')}</strong>;
-                  if (line.startsWith('- ')) return <div key={i} style={{ paddingLeft: 16 }}>{line}</div>;
-                  if (line.startsWith('*') && line.endsWith('*')) return <em key={i} style={{ color: 'var(--text-tertiary)', fontSize: 13 }}>{line.replace(/\*/g, '')}</em>;
-                  return <p key={i}>{line || <br />}</p>;
-                })}</div>
+                <div className="ai-message-text">{renderContent(msg.content)}</div>
+                {msg.role === 'assistant' && !status.available && (
+                  <div style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <AlertCircle size={10} /> Demo response — not from a live AI provider
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -127,11 +176,13 @@ export function AIPage() {
             onKeyDown={handleKeyDown}
             rows={1}
           />
-          <button className="btn btn-sm btn-primary ai-send-btn" onClick={handleSend} disabled={!input.trim() || isTyping}>
+          <button className="btn btn-sm btn-primary ai-send-btn" onClick={() => handleSend()} disabled={!input.trim() || isTyping}>
             <Send size={16} />
           </button>
         </div>
-        <div className="ai-input-hint">Demo mode active. Press Enter to send.</div>
+        <div className="ai-input-hint">
+          {status.available ? `Connected to ${status.provider}` : 'Demo mode active'} · Press Enter to send
+        </div>
       </div>
 
       <style>{`
@@ -150,19 +201,25 @@ export function AIPage() {
         }
         .ai-welcome-title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: var(--space-2); }
         .ai-welcome-desc { font-size: 15px; color: var(--text-secondary); max-width: 480px; margin-bottom: var(--space-4); }
-        .ai-welcome-notice {
+        .ai-status-bar { margin-bottom: var(--space-6); }
+        .ai-status {
           display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4);
-          background: var(--warning-bg); color: var(--warning); border-radius: var(--radius-md);
-          font-size: 13px; margin-bottom: var(--space-6);
+          border-radius: var(--radius-md); font-size: 13px;
         }
+        .ai-status--demo { background: var(--warning-bg); color: var(--warning); }
+        .ai-status--connected { background: var(--success-bg); color: var(--success); }
         .ai-prompts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); width: 100%; max-width: 560px; }
         .ai-prompt-card { padding: var(--space-3) var(--space-4); font-size: 13px; text-align: left; color: var(--text-secondary); }
+        .ai-integration-info {
+          display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-6);
+          font-size: 12px; color: var(--text-tertiary);
+        }
         .ai-messages { flex: 1; overflow-y: auto; padding: var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-5); }
         .ai-message { display: flex; gap: var(--space-3); }
         .ai-avatar-bot { background: var(--brand-accent-soft); color: var(--brand-accent); }
         .ai-message-role { font-size: 12px; font-weight: 600; margin-bottom: 4px; color: var(--text-tertiary); }
         .ai-message-text { font-size: 14px; line-height: 1.7; color: var(--text-primary); }
-        .ai-message-text p { margin-bottom: 8px; }
+        .ai-message-text p { margin-bottom: 4px; }
         .ai-message--user .ai-message-text { color: var(--text-secondary); }
         .ai-typing { display: flex; gap: 4px; padding: 8px 0; }
         .ai-typing span {

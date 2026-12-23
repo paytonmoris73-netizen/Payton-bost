@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { Search, ArrowRight, TrendingUp, MessageSquare, Eye, ChevronRight, Zap, Shield, Users, Star } from 'lucide-react';
 import { categories } from '../data/categories';
 import { demoComparisons, demoProducts, demoPosts, formatNumber, getScoreColor } from '../data/demo-data';
+import { useApp } from '../context/AppContext';
 import * as Icons from 'lucide-react';
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { state } = useApp();
   const [heroQuery, setHeroQuery] = useState('');
 
   function handleHeroSearch(e: React.FormEvent) {
@@ -16,7 +18,7 @@ export function HomePage() {
     }
   }
 
-  const trendingComparisons = demoComparisons.slice(0, 4);
+  const trendingComparisons = [...state.userComparisons, ...demoComparisons].slice(0, 4);
   const popularProducts = demoProducts.slice(0, 6);
   const recentPosts = demoPosts.slice(0, 3);
 
