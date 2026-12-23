@@ -31,6 +31,8 @@ export interface Me {
   /** When true, unverified accounts can't use AI features or check out. */
   verificationRequired?: boolean;
   limits?: { plan: { used: number; max: number }; unstick: { used: number; max: number } };
+  /** Daily limits per tier, straight from the server so the page can't drift out of date. */
+  tiers?: { free: { plan: number; unstick: number }; pro: { plan: number; unstick: number } };
   demo: boolean;
   billing: { enabled: boolean; price: string | null };
 }

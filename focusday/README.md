@@ -13,6 +13,14 @@ turns it into a **realistic** plan for today — then walks you through it one t
 - **Nothing is dropped** — what doesn't fit goes to "Parked", with no guilt.
 - Focus mode: one task, one timer, and a no-shame streak.
 
+## Landing page
+
+Signed-out visitors see a marketing page (`src/components/Landing.tsx`): hero with an example plan, how it
+works, features, pricing and FAQ. "Start free" / "Sign in" open the auth form. The pricing section reads
+the real daily limits and the real Stripe price from `/api/me`, so it can't drift from what the server
+enforces. There are deliberately no testimonials or user counts: add real ones once you have them.
+The FAQ says FocusDay is not medical advice; keep that, and don't add medical claims.
+
 ## Accounts & payments
 
 - **Accounts:** email + password (scrypt-hashed), httpOnly session cookie, rate-limited login.
@@ -43,7 +51,7 @@ turns it into a **realistic** plan for today — then walks you through it one t
 
 ### Before charging real money
 
-Add a privacy policy and terms, set `SMTP_URL` so password resets and verification can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
+Add a privacy policy and terms (the landing footer has no links to them yet), set `SMTP_URL` so password resets and verification can be delivered (and check the emails don't land in spam: set up SPF/DKIM with your provider),
 run behind HTTPS with `NODE_ENV=production` and a persistent `DATA_DIR`, and back the database up.
 
 ## Run it
@@ -74,4 +82,4 @@ src/                React UI (BrainDump -> PlanView -> FocusMode), localStorage 
 ## Next steps toward a paid product
 
 Changing your email address, daily reminder notifications, recurring tasks,
-calendar import, history and insights, a landing page.
+calendar import, history and insights.

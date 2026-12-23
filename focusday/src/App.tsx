@@ -12,6 +12,7 @@ import {
   todayStr,
 } from "./storage";
 import AuthScreen from "./components/AuthScreen";
+import Landing from "./components/Landing";
 import ResetScreen from "./components/ResetScreen";
 import VerifyScreen from "./components/VerifyScreen";
 import VerifyPrompt from "./components/VerifyPrompt";
@@ -42,6 +43,7 @@ export default function App() {
   const [synced, setSynced] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(INITIAL_RESET_TOKEN);
   const [verifyToken, setVerifyToken] = useState<string | null>(INITIAL_VERIFY_TOKEN);
+  const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<"signup" | "login" | "forgot">("signup");
   const signedIn = Boolean(me?.user);
   const needsVerify = Boolean(me?.user && me.verificationRequired && !me.user.verified);
@@ -175,6 +177,9 @@ export default function App() {
   }
 
   async function signOut() {
+    // Stop syncing first, so a pending debounced save can't fire after the session is gone.
+    window.clearTimeout(timer.current);
+    setSynced(false);
     await logout().catch(() => {});
     clearLocal();
     localStorage.removeItem(RESET_KEY);
@@ -185,6 +190,7 @@ export default function App() {
     setNotice(null);
     setStreak(0);
     setSynced(false);
+    setShowAuth(false);
     await refreshMe();
   }
 
@@ -202,6 +208,36 @@ export default function App() {
       </div>
     </header>
   );
+
+  // Until we know whether this visitor is signed in, show a neutral loader (no app chrome flashing by).
+  if (me === null && !resetToken && !verifyToken) {
+    return (
+      <main className="app boot" aria-busy="true" aria-label="Loading FocusDay">
+        <span className="logo pulse" aria-hidden="true" />
+      </main>
+    );
+  }
+
+  // Signed-out visitors land on the marketing page; "Start free" / "Sign in" open the auth form.
+  if (me && !me.user && !showAuth && !resetToken && !verifyToken) {
+    return (
+      <main className="app wide">
+        <Landing
+          me={me}
+          onStart={() => {
+            setAuthMode("signup");
+            setShowAuth(true);
+            window.scrollTo(0, 0);
+          }}
+          onSignIn={() => {
+            setAuthMode("login");
+            setShowAuth(true);
+            window.scrollTo(0, 0);
+          }}
+        />
+      </main>
+    );
+  }
 
   if (verifyToken && !resetToken) {
     return (
@@ -252,14 +288,19 @@ export default function App() {
       {me === null && <p className="muted center">Loading…</p>}
 
       {me && !me.user && (
-        <AuthScreen
-          key={authMode}
-          initialMode={authMode}
-          onDone={async () => {
-            const m = await refreshMe();
-            if (m?.user) await pull();
-          }}
-        />
+        <>
+          <button className="link" onClick={() => setShowAuth(false)}>
+            ← Back
+          </button>
+          <AuthScreen
+            key={authMode}
+            initialMode={authMode}
+            onDone={async () => {
+              const m = await refreshMe();
+              if (m?.user) await pull();
+            }}
+          />
+        </>
       )}
 
       {me?.user && (

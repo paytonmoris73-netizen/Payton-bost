@@ -192,10 +192,10 @@ app.get("/api/me", async (req, res) => {
   const demo = !process.env.ANTHROPIC_API_KEY;
   const billing = { enabled: billingEnabled, price: billingEnabled ? await getPriceLabel() : null };
   if (!user) {
-    res.json({ user: null, demo, billing });
+    res.json({ user: null, demo, billing, tiers: LIMITS });
     return;
   }
-  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing, verificationRequired });
+  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing, verificationRequired, tiers: LIMITS });
 });
 
 // ---------- synced state (plan + streak days) ----------
