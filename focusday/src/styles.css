@@ -269,3 +269,12 @@ html { scroll-behavior: smooth; }
 @keyframes pulse { 50% { transform: scale(0.92); opacity: 0.7; } }
 .plan .badge { justify-self: start; }
 .price.soft { font-size: 18px; font-weight: 600; color: var(--muted); letter-spacing: -0.01em; padding: 8px 0; }
+
+/* Reminders */
+.switch { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; font-weight: 600; cursor: pointer; }
+.switch input { width: 44px; height: 26px; accent-color: var(--brand); cursor: pointer; flex: none; }
+.ok-msg { color: var(--ok); margin: 12px 0 0; font-weight: 600; }
+.nudge { border-color: var(--brand); background: var(--brand-soft); }
+.nudge p { margin: 0 0 10px; }
+input[type="time"] { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+input[type="time"]:disabled { opacity: 0.5; }

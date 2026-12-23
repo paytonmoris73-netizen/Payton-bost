@@ -34,6 +34,13 @@ The FAQ says FocusDay is not medical advice; keep that, and don't add medical cl
   fake-address free-plan farming. The page unlocks by itself once the link is opened (even on another
   device), and a completed password reset also verifies the address. Enforcement turns on automatically
   when `SMTP_URL` is set; override with `REQUIRE_EMAIL_VERIFICATION=1|0`.
+- **Daily reminders (opt-in):** a user picks a time; the server emails a nudge at that time in *their* time
+  zone (detected from the browser). It runs in-process every minute (`server/reminders.ts`), so run a single
+  server instance. Rules: at most one per local day; skipped if they've already planned that day; a reminder
+  more than 3 hours late (e.g. after downtime) is dropped; saving a time that has already passed today means
+  the first one is tomorrow; only verified addresses are emailed. Every email has an unsubscribe link and a
+  `List-Unsubscribe` header, and a one-time in-app nudge offers reminders after the first plan. A reminder is
+  marked sent *before* delivery, so a crash can miss one but never double-sends.
 - **Free vs Pro:** free = 1 AI plan and 3 "I'm stuck" per day; Pro = 20 plans and 100 "I'm stuck"
   per day. Limits live in `server/usage.ts`. Failed AI calls are refunded.
 - **Payments:** Stripe Checkout to subscribe, Stripe's customer portal to manage/cancel.
@@ -81,5 +88,5 @@ src/                React UI (BrainDump -> PlanView -> FocusMode), localStorage 
 
 ## Next steps toward a paid product
 
-Changing your email address, daily reminder notifications, recurring tasks,
+Changing your email address, web-push reminders, recurring tasks,
 calendar import, history and insights.

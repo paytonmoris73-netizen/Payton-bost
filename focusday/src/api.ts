@@ -27,7 +27,15 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
 }
 
 export interface Me {
-  user: { email: string; pro: boolean; hasBilling: boolean; verified: boolean } | null;
+  user: {
+    email: string;
+    pro: boolean;
+    hasBilling: boolean;
+    verified: boolean;
+    reminders: { enabled: boolean; time: string; timezone: string; configured: boolean };
+  } | null;
+  /** False when the server has no SMTP, so email features can't work. */
+  mailEnabled?: boolean;
   /** When true, unverified accounts can't use AI features or check out. */
   verificationRequired?: boolean;
   limits?: { plan: { used: number; max: number }; unstick: { used: number; max: number } };
@@ -52,6 +60,9 @@ export const resetPassword = (token: string, password: string) =>
   call<{ ok: true }>("POST", "/api/auth/reset", { token, password });
 export const verifyEmail = (token: string) => call<{ ok: true }>("POST", "/api/auth/verify", { token });
 export const resendVerification = () => call<{ ok: true }>("POST", "/api/auth/resend-verification");
+export const saveReminders = (r: { enabled: boolean; time: string; timezone: string }) =>
+  call<{ ok: true }>("PUT", "/api/reminders", r);
+export const unsubscribeReminders = (token: string) => call<{ ok: true }>("POST", "/api/reminders/unsubscribe", { token });
 export const logout = () => call<{ ok: true }>("POST", "/api/auth/logout");
 export const getState = () => call<SyncState>("GET", "/api/state");
 export const putState = (s: SyncState) => call<{ ok: true }>("PUT", "/api/state", s);

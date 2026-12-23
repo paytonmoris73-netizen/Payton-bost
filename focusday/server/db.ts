@@ -48,11 +48,18 @@ db.exec(`
   );
 `);
 
-// Migration for databases created before email verification existed.
-const userCols = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-if (!userCols.some((c) => c.name === "email_verified_at")) {
-  db.exec("ALTER TABLE users ADD COLUMN email_verified_at INTEGER");
+// Lightweight migrations for databases created before a column existed.
+function addColumn(table: string, column: string, ddl: string) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
 }
+addColumn("users", "email_verified_at", "INTEGER");
+addColumn("users", "reminder_enabled", "INTEGER NOT NULL DEFAULT 0");
+addColumn("users", "reminder_time", "TEXT"); // "HH:MM" in the user's own time zone
+addColumn("users", "timezone", "TEXT"); // IANA name, e.g. "America/Chicago"
+addColumn("users", "reminder_last_sent", "TEXT"); // the user's local date (YYYY-MM-DD) of the last send
+addColumn("users", "unsub_token", "TEXT");
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_unsub ON users(unsub_token)");
 
 export interface User {
   id: number;
@@ -61,6 +68,11 @@ export interface User {
   stripe_customer_id: string | null;
   sub_status: string | null;
   email_verified_at: number | null;
+  reminder_enabled: number;
+  reminder_time: string | null;
+  timezone: string | null;
+  reminder_last_sent: string | null;
+  unsub_token: string | null;
 }
 
 export const isPro = (u: Pick<User, "sub_status">) => u.sub_status === "active" || u.sub_status === "trialing";

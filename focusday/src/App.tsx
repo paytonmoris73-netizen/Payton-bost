@@ -16,6 +16,8 @@ import Landing from "./components/Landing";
 import ResetScreen from "./components/ResetScreen";
 import VerifyScreen from "./components/VerifyScreen";
 import VerifyPrompt from "./components/VerifyPrompt";
+import ReminderSettings from "./components/ReminderSettings";
+import UnsubscribeScreen from "./components/UnsubscribeScreen";
 import AccountBar from "./components/AccountBar";
 import Paywall from "./components/Paywall";
 import BrainDump from "./components/BrainDump";
@@ -26,7 +28,9 @@ import FocusMode from "./components/FocusMode";
 // doesn't linger in history or leak via the Referer header. (Module scope: safe under StrictMode.)
 const INITIAL_RESET_TOKEN = new URLSearchParams(window.location.search).get("reset");
 const INITIAL_VERIFY_TOKEN = new URLSearchParams(window.location.search).get("verify");
-if (INITIAL_RESET_TOKEN || INITIAL_VERIFY_TOKEN) window.history.replaceState({}, "", window.location.pathname);
+const INITIAL_UNSUB_TOKEN = new URLSearchParams(window.location.search).get("unsubscribe");
+const NUDGE_KEY = "focusday.reminderNudgeDismissed";
+if (INITIAL_RESET_TOKEN || INITIAL_VERIFY_TOKEN || INITIAL_UNSUB_TOKEN) window.history.replaceState({}, "", window.location.pathname);
 
 const RESET_KEY = "focusday.resetAt";
 const getResetAt = () => Number(localStorage.getItem(RESET_KEY)) || 0;
@@ -44,6 +48,9 @@ export default function App() {
   const [resetToken, setResetToken] = useState<string | null>(INITIAL_RESET_TOKEN);
   const [verifyToken, setVerifyToken] = useState<string | null>(INITIAL_VERIFY_TOKEN);
   const [showAuth, setShowAuth] = useState(false);
+  const [unsubToken, setUnsubToken] = useState<string | null>(INITIAL_UNSUB_TOKEN);
+  const [showReminders, setShowReminders] = useState(false);
+  const [nudgeDismissed, setNudgeDismissed] = useState(() => localStorage.getItem(NUDGE_KEY) === "1");
   const [authMode, setAuthMode] = useState<"signup" | "login" | "forgot">("signup");
   const signedIn = Boolean(me?.user);
   const needsVerify = Boolean(me?.user && me.verificationRequired && !me.user.verified);
@@ -164,7 +171,8 @@ export default function App() {
     setError(null);
     try {
       const p = await requestPlan(req);
-      setPlan({ ...p, updatedAt: Date.now() });
+      // The plan belongs to the user's local calendar day, not the server's (UTC) day.
+      setPlan({ ...p, date: todayStr(), updatedAt: Date.now() });
       setPaywall(null);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.verify)) await refreshMe(); // session expired / not verified yet
@@ -210,7 +218,7 @@ export default function App() {
   );
 
   // Until we know whether this visitor is signed in, show a neutral loader (no app chrome flashing by).
-  if (me === null && !resetToken && !verifyToken) {
+  if (me === null && !resetToken && !verifyToken && !unsubToken) {
     return (
       <main className="app boot" aria-busy="true" aria-label="Loading FocusDay">
         <span className="logo pulse" aria-hidden="true" />
@@ -219,7 +227,7 @@ export default function App() {
   }
 
   // Signed-out visitors land on the marketing page; "Start free" / "Sign in" open the auth form.
-  if (me && !me.user && !showAuth && !resetToken && !verifyToken) {
+  if (me && !me.user && !showAuth && !resetToken && !verifyToken && !unsubToken) {
     return (
       <main className="app wide">
         <Landing
@@ -235,6 +243,15 @@ export default function App() {
             window.scrollTo(0, 0);
           }}
         />
+      </main>
+    );
+  }
+
+  if (unsubToken && !resetToken && !verifyToken) {
+    return (
+      <main className="app">
+        {header}
+        <UnsubscribeScreen token={unsubToken} onDone={() => setUnsubToken(null)} />
       </main>
     );
   }
@@ -305,11 +322,15 @@ export default function App() {
 
       {me?.user && (
         <>
-          <AccountBar me={me} onUpgrade={() => setPaywall("Get more out of FocusDay")} onLogout={signOut} />
+          <AccountBar me={me} onUpgrade={() => setPaywall("Get more out of FocusDay")} onLogout={signOut} onReminders={() => setShowReminders((v) => !v)} />
           {notice && (
             <p className="notice" role="status">
               {notice}
             </p>
+          )}
+
+          {showReminders && (
+            <ReminderSettings me={me} onSaved={refreshMe} onClose={() => setShowReminders(false)} />
           )}
 
           {showPaywall && (
@@ -346,6 +367,27 @@ export default function App() {
               }}
               onSteps={(steps) => update(focusTask.id, { steps })}
             />
+          )}
+
+          {plan && !focusTask && !showPaywall && !showReminders && me.mailEnabled && !me.user.reminders.configured && !nudgeDismissed && (
+            <div className="card nudge" role="region" aria-label="Daily reminder">
+              <p>
+                <strong>Want a daily nudge?</strong> We can email you each morning so planning becomes a habit.
+              </p>
+              <div className="row actions">
+                <button className="primary" onClick={() => setShowReminders(true)}>
+                  Set a reminder
+                </button>
+                <button
+                  onClick={() => {
+                    localStorage.setItem(NUDGE_KEY, "1");
+                    setNudgeDismissed(true);
+                  }}
+                >
+                  No thanks
+                </button>
+              </div>
+            </div>
           )}
 
           {plan && !focusTask && !showPaywall && (

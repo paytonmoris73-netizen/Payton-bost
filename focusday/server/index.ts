@@ -23,7 +23,8 @@ import {
   verifyPassword,
 } from "./auth.js";
 import { LIMITS, consume, refund, used } from "./usage.js";
-import { sendResetEmail, sendVerificationEmail, verificationRequired } from "./mail.js";
+import { mailEnabled, sendResetEmail, sendVerificationEmail, verificationRequired } from "./mail.js";
+import { ensureUnsubToken, localParts, parseTime, startReminderScheduler, validTimezone } from "./reminders.js";
 import {
   appUrl,
   billingEnabled,
@@ -66,7 +67,18 @@ const verified = requireVerified(verificationRequired);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function publicUser(u: User) {
-  return { email: u.email, pro: isPro(u), hasBilling: Boolean(u.stripe_customer_id), verified: Boolean(u.email_verified_at) };
+  return {
+    email: u.email,
+    pro: isPro(u),
+    hasBilling: Boolean(u.stripe_customer_id),
+    verified: Boolean(u.email_verified_at),
+    reminders: {
+      enabled: Boolean(u.reminder_enabled),
+      time: u.reminder_time ?? "08:00",
+      timezone: u.timezone ?? "UTC",
+      configured: u.reminder_time !== null,
+    },
+  };
 }
 
 function limitsFor(u: User) {
@@ -195,7 +207,7 @@ app.get("/api/me", async (req, res) => {
     res.json({ user: null, demo, billing, tiers: LIMITS });
     return;
   }
-  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing, verificationRequired, tiers: LIMITS });
+  res.json({ user: publicUser(user), limits: limitsFor(user), demo, billing, verificationRequired, mailEnabled, tiers: LIMITS });
 });
 
 // ---------- synced state (plan + streak days) ----------
@@ -223,6 +235,35 @@ app.put("/api/state", requireUser, (req, res) => {
     `INSERT INTO state (user_id, json, updated_at) VALUES (?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at`,
   ).run(user.id, JSON.stringify({ plan, days, resetAt: resetAt ?? 0 }), Date.now());
+  res.json({ ok: true });
+});
+
+// ---------- daily reminders ----------
+app.put("/api/reminders", requireUser, verified, (req, res) => {
+  const user = res.locals.user as User;
+  const { enabled, time, timezone } = (req.body ?? {}) as { enabled?: unknown; time?: unknown; timezone?: unknown };
+  if (typeof enabled !== "boolean" || parseTime(time) === null || !validTimezone(timezone)) {
+    res.status(400).json({ error: "Choose a valid time." });
+    return;
+  }
+  // If today's reminder time has already passed, the first one is tomorrow (never "instantly" on save).
+  const now = localParts(new Date(), timezone);
+  const lastSent = now.minutes >= parseTime(time)! ? now.date : null;
+  db.prepare(
+    "UPDATE users SET reminder_enabled = ?, reminder_time = ?, timezone = ?, reminder_last_sent = ? WHERE id = ?",
+  ).run(enabled ? 1 : 0, time as string, timezone, lastSent, user.id);
+  if (enabled) ensureUnsubToken(user.id);
+  res.json({ ok: true });
+});
+
+// One-click unsubscribe from the emailed link; works without being signed in.
+app.post("/api/reminders/unsubscribe", authLimit, (req, res) => {
+  const token = typeof req.body?.token === "string" ? req.body.token : "";
+  const r = token ? db.prepare("UPDATE users SET reminder_enabled = 0 WHERE unsub_token = ?").run(token) : { changes: 0 };
+  if (!Number(r.changes)) {
+    res.status(400).json({ error: "This unsubscribe link isn't valid." });
+    return;
+  }
   res.json({ ok: true });
 });
 
@@ -310,6 +351,7 @@ app.post("/api/billing/portal", requireUser, async (_req, res) => {
 });
 
 setInterval(purgeExpired, 60 * 60 * 1000).unref();
+startReminderScheduler();
 
 if (isProd) {
   const clientDist = path.join(__dirname, "..", "dist", "client");

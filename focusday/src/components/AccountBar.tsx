@@ -5,9 +5,10 @@ interface Props {
   me: Me;
   onUpgrade: () => void;
   onLogout: () => void;
+  onReminders: () => void;
 }
 
-export default function AccountBar({ me, onUpgrade, onLogout }: Props) {
+export default function AccountBar({ me, onUpgrade, onLogout, onReminders }: Props) {
   const [busy, setBusy] = useState(false);
   if (!me.user) return null;
   const { user, limits } = me;
@@ -44,6 +45,9 @@ export default function AccountBar({ me, onUpgrade, onLogout }: Props) {
           Billing
         </button>
       )}
+      <button className="link inline" onClick={onReminders}>
+        Reminders
+      </button>
       <button className="link inline" onClick={onLogout}>
         Sign out
       </button>

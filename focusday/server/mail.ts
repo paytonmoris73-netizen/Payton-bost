@@ -28,6 +28,8 @@ interface Message {
   link: string;
   outro: string;
   devLabel: string;
+  /** Adds an unsubscribe footer and the List-Unsubscribe header (for non-essential mail). */
+  unsubscribe?: string;
 }
 
 /**
@@ -35,10 +37,20 @@ interface Message {
  * reveal whether an account exists), and failures are logged.
  */
 async function deliver(m: Message): Promise<void> {
-  const text = [m.intro, "", `${m.linkLabel}:`, m.link, "", m.outro].join("\n");
+  const text = [
+    m.intro,
+    "",
+    `${m.linkLabel}:`,
+    m.link,
+    "",
+    m.outro,
+    ...(m.unsubscribe ? ["", `Don't want these emails? Unsubscribe: ${m.unsubscribe}`] : []),
+  ].join("\n");
   const html = `<p>${m.intro}</p>
 <p><a href="${m.link}">${m.linkLabel}</a></p>
-<p style="color:#666">${m.outro}</p>`;
+<p style="color:#666">${m.outro}</p>${
+    m.unsubscribe ? `\n<p style="color:#888;font-size:12px">Don't want these emails? <a href="${m.unsubscribe}">Unsubscribe</a></p>` : ""
+  }`;
 
   if (!transport) {
     // Development convenience only. Tokens must never end up in production logs.
@@ -46,7 +58,14 @@ async function deliver(m: Message): Promise<void> {
     return;
   }
   try {
-    await transport.sendMail({ from, to: m.to, subject: m.subject, text, html });
+    await transport.sendMail({
+      from,
+      to: m.to,
+      subject: m.subject,
+      text,
+      html,
+      ...(m.unsubscribe ? { list: { unsubscribe: m.unsubscribe } } : {}),
+    });
   } catch (err) {
     console.error(`Failed to send "${m.subject}":`, err instanceof Error ? err.message : err);
   }
@@ -72,4 +91,18 @@ export const sendVerificationEmail = (to: string, link: string) =>
     linkLabel: "Confirm my email (expires in 24 hours)",
     outro: "If you didn't create a FocusDay account, you can ignore this email.",
     devLabel: "Email verification link",
+  });
+
+export const sendReminderEmail = (to: string, link: string, unsubscribe: string, streak: number) =>
+  deliver({
+    to,
+    link,
+    unsubscribe,
+    subject: "Ready to plan your day?",
+    intro:
+      "Good morning! Take two minutes to empty your head into FocusDay and get a plan you can actually finish." +
+      (streak > 0 ? ` You're on a ${streak}-day streak, so let's keep it going.` : ""),
+    linkLabel: "Plan my day",
+    outro: "You're getting this because you turned on daily reminders. You can change the time or turn them off in the app.",
+    devLabel: "Daily reminder",
   });
