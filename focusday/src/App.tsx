@@ -51,11 +51,14 @@ export default function App() {
 
   return (
     <main className="app">
-      <header>
-        <h1>
-          Focus<span>Day</span>
-        </h1>
-        <p className="muted">Turn the chaos in your head into a day you can actually finish.</p>
+      <header className="brand">
+        <span className="logo" aria-hidden="true" />
+        <div>
+          <h1>
+            Focus<span>Day</span>
+          </h1>
+          <p className="muted">Turn the chaos in your head into a day you can actually finish.</p>
+        </div>
       </header>
 
       {!plan && <BrainDump busy={busy} error={error} onSubmit={build} />}

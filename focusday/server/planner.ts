@@ -113,7 +113,7 @@ function demoPlan(req: PlanRequest): Plan {
   }
   return {
     date: today(),
-    summary: `Demo mode: ${tasks.length} task${tasks.length === 1 ? "" : "s"} that fit your ${req.hours} hours with room to breathe.`,
+    summary: `${tasks.length} task${tasks.length === 1 ? "" : "s"} that fit your ${req.hours} hours with room to breathe.`,
     tasks,
     parked,
     tip: "Add an API key to get a smarter plan with realistic time estimates.",

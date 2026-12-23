@@ -1,10 +1,13 @@
 import { useState } from "react";
 import type { Energy, PlanRequest } from "../../shared/types";
 
+const EXAMPLE =
+  "call the dentist\nreply to Sam about the trip\nlaundry is piling up\nfinish the slides for Thursday\nbuy birthday gift\nrenew passport";
+
 const ENERGY: { id: Energy; label: string; hint: string }[] = [
-  { id: "low", label: "Low", hint: "Keep it gentle" },
-  { id: "ok", label: "Okay", hint: "Normal day" },
-  { id: "high", label: "High", hint: "Let's go" },
+  { id: "low", label: "🌱 Low", hint: "Keep it gentle" },
+  { id: "ok", label: "🙂 Okay", hint: "Normal day" },
+  { id: "high", label: "⚡ High", hint: "Let's go" },
 ];
 
 interface Props {
@@ -28,6 +31,9 @@ export default function BrainDump({ busy, error, onSubmit }: Props) {
     >
       <h2>What's on your mind?</h2>
       <p className="muted">Dump everything — messy is fine. No order, no filtering.</p>
+      <button type="button" className="chip" onClick={() => setDump(EXAMPLE)}>
+        ✨ Try an example
+      </button>
       <textarea
         value={dump}
         onChange={(e) => setDump(e.target.value)}

@@ -72,9 +72,19 @@ export default function FocusMode({ task, index, total, onDone, onSkip, onSteps,
         <p>{task.firstStep}</p>
       </div>
 
-      <div className="timer" aria-live="off">
-        <div className="timer-bar" style={{ width: `${pct}%` }} />
-        <span className="timer-text">{left === 0 ? "Time's up — nice work" : fmt(left)}</span>
+      <div className="timer" role="timer" aria-label="Time left">
+        <svg viewBox="0 0 120 120">
+          <circle className="ring-bg" cx="60" cy="60" r="52" />
+          <circle
+            className={`ring-fg ${pct === 0 ? "empty" : ""}`}
+            cx="60"
+            cy="60"
+            r="52"
+            strokeDasharray={`${(pct / 100) * 326.7} 326.7`}
+          />
+        </svg>
+        <span className="timer-text">{left === 0 ? "Time's up" : fmt(left)}</span>
+        <span className="timer-sub">{left === 0 ? "Nice work" : `${task.minutes} min block`}</span>
       </div>
 
       <div className="row actions">
