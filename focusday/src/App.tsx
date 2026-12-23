@@ -1,22 +1,122 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Plan, PlanRequest } from "../shared/types";
-import { requestPlan } from "./api";
-import { currentStreak, loadPlan, markDayActive, savePlan } from "./storage";
+import { ApiError, getMe, getState, logout, putState, requestPlan, type Me } from "./api";
+import {
+  clearLocal,
+  currentStreak,
+  loadDays,
+  loadPlan,
+  markDayActive,
+  saveDays,
+  savePlan,
+  todayStr,
+} from "./storage";
+import AuthScreen from "./components/AuthScreen";
+import AccountBar from "./components/AccountBar";
+import Paywall from "./components/Paywall";
 import BrainDump from "./components/BrainDump";
 import PlanView from "./components/PlanView";
 import FocusMode from "./components/FocusMode";
 
+const RESET_KEY = "focusday.resetAt";
+const getResetAt = () => Number(localStorage.getItem(RESET_KEY)) || 0;
+
 export default function App() {
+  const [me, setMe] = useState<Me | null>(null);
   const [plan, setPlan] = useState<Plan | null>(() => loadPlan());
   const [focusId, setFocusId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paywall, setPaywall] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [streak, setStreak] = useState(() => currentStreak());
+  const [synced, setSynced] = useState(false);
+  const signedIn = Boolean(me?.user);
 
   useEffect(() => savePlan(plan), [plan]);
 
+  // Every user edit goes through here so the newest copy can win when syncing across devices.
+  const edit = useCallback((fn: (p: Plan | null) => Plan | null) => {
+    setPlan((p) => {
+      const next = fn(p);
+      return next ? { ...next, updatedAt: Date.now() } : next;
+    });
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const m = await getMe();
+      setMe(m);
+      return m;
+    } catch {
+      setMe((prev) => prev ?? { user: null, demo: false, billing: { enabled: false, price: null } });
+      return null;
+    }
+  }, []);
+
+  /** Pull the server copy and keep whichever plan was edited most recently. */
+  const pull = useCallback(async () => {
+    try {
+      const remote = await getState();
+      saveDays([...loadDays(), ...remote.days]);
+      setStreak(currentStreak());
+      const remoteReset = remote.resetAt ?? 0;
+      if (remoteReset > getResetAt()) localStorage.setItem(RESET_KEY, String(remoteReset));
+      const rp = remote.plan && remote.plan.date === todayStr() ? remote.plan : null;
+      setPlan((local) => {
+        const resetAt = getResetAt();
+        if (local && resetAt > (local.updatedAt ?? 0)) return null; // reset on another device
+        if (rp && rp.updatedAt && rp.updatedAt <= resetAt) return local;
+        if (rp && (!local || (rp.updatedAt ?? 0) > (local.updatedAt ?? 0))) return rp;
+        return local;
+      });
+    } catch {
+      /* offline or server hiccup: keep working locally */
+    }
+    setSynced(true);
+  }, []);
+
+  // Initial load; also handle the return from Stripe Checkout (?upgraded=1).
+  useEffect(() => {
+    const returning = new URLSearchParams(window.location.search).has("upgraded");
+    if (returning) window.history.replaceState({}, "", window.location.pathname);
+    (async () => {
+      let m = await refreshMe();
+      if (returning && m?.user && !m.user.pro) {
+        // The webhook can land a moment after the redirect: poll briefly.
+        setNotice("Confirming your upgrade…");
+        for (let i = 0; i < 8 && m?.user && !m.user.pro; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          m = await refreshMe();
+        }
+        setNotice(m?.user?.pro ? "Welcome to Pro! 🎉" : "Payment received — Pro will switch on in a moment. Refresh if it doesn't.");
+        setPaywall(null);
+      }
+      if (m?.user) await pull();
+    })();
+  }, [refreshMe, pull]);
+
+  // Re-sync when returning to the tab (e.g. switching from phone to laptop).
+  useEffect(() => {
+    if (!signedIn) return;
+    const onVisible = () => document.visibilityState === "visible" && pull();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [signedIn, pull]);
+
+  // Push changes (debounced).
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!signedIn || !synced) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      putState({ plan, days: loadDays(), resetAt: getResetAt() }).catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(timer.current);
+  }, [plan, signedIn, synced]);
+
   function update(id: string, patch: Partial<Plan["tasks"][number]>) {
-    setPlan((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+    edit((p) => p && { ...p, tasks: p.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
   }
 
   function complete(id: string, done: boolean) {
@@ -30,8 +130,9 @@ export default function App() {
   // After finishing/skipping, move to the next open task, or back to the plan.
   function advance(fromId: string) {
     if (!plan) return;
+    const from = plan.tasks.findIndex((x) => x.id === fromId);
     const open = plan.tasks.filter((t) => t.id !== fromId && !t.done && !t.skipped);
-    const later = open.find((t) => plan.tasks.indexOf(t) > plan.tasks.findIndex((x) => x.id === fromId));
+    const later = open.find((t) => plan.tasks.indexOf(t) > from);
     setFocusId((later ?? open[0])?.id ?? null);
   }
 
@@ -39,15 +140,35 @@ export default function App() {
     setBusy(true);
     setError(null);
     try {
-      setPlan(await requestPlan(req));
+      const p = await requestPlan(req);
+      setPlan({ ...p, updatedAt: Date.now() });
+      setPaywall(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      if (e instanceof ApiError && e.status === 401) await refreshMe(); // session expired
+      else if (e instanceof ApiError && e.status === 402 && e.upgrade) setPaywall(e.message);
+      else setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
       setBusy(false);
+      refreshMe();
     }
   }
 
+  async function signOut() {
+    await logout().catch(() => {});
+    clearLocal();
+    localStorage.removeItem(RESET_KEY);
+    window.clearTimeout(timer.current);
+    setPlan(null);
+    setFocusId(null);
+    setPaywall(null);
+    setNotice(null);
+    setStreak(0);
+    setSynced(false);
+    await refreshMe();
+  }
+
   const focusTask = plan?.tasks.find((t) => t.id === focusId);
+  const showPaywall = signedIn && !me?.user?.pro && paywall;
 
   return (
     <main className="app">
@@ -61,39 +182,76 @@ export default function App() {
         </div>
       </header>
 
-      {!plan && <BrainDump busy={busy} error={error} onSubmit={build} />}
+      {me === null && <p className="muted center">Loading…</p>}
 
-      {plan && focusTask && (
-        <FocusMode
-          task={focusTask}
-          index={plan.tasks.indexOf(focusTask)}
-          total={plan.tasks.length}
-          onExit={() => setFocusId(null)}
-          onDone={() => {
-            complete(focusTask.id, true);
-            advance(focusTask.id);
+      {me && !me.user && (
+        <AuthScreen
+          onDone={async () => {
+            const m = await refreshMe();
+            if (m?.user) await pull();
           }}
-          onSkip={() => {
-            update(focusTask.id, { skipped: true });
-            advance(focusTask.id);
-          }}
-          onSteps={(steps) => update(focusTask.id, { steps })}
         />
       )}
 
-      {plan && !focusTask && (
-        <PlanView
-          plan={plan}
-          streak={streak}
-          onFocus={setFocusId}
-          onToggle={(id) => complete(id, !plan.tasks.find((t) => t.id === id)!.done)}
-          onReset={() => {
-            if (confirm("Discard today's plan and start over?")) {
-              setPlan(null);
-              setFocusId(null);
-            }
-          }}
-        />
+      {me?.user && (
+        <>
+          <AccountBar me={me} onUpgrade={() => setPaywall("Get more out of FocusDay")} onLogout={signOut} />
+          {notice && (
+            <p className="notice" role="status">
+              {notice}
+            </p>
+          )}
+
+          {showPaywall && (
+            <Paywall
+              message={paywall}
+              enabled={me.billing.enabled}
+              price={me.billing.price}
+              onClose={() => setPaywall(null)}
+            />
+          )}
+
+          {!plan && !showPaywall && <BrainDump busy={busy} error={error} onSubmit={build} />}
+
+          {plan && focusTask && (
+            <FocusMode
+              task={focusTask}
+              index={plan.tasks.indexOf(focusTask)}
+              total={plan.tasks.length}
+              canUpgrade={!me.user.pro && me.billing.enabled}
+              onUpgrade={() => {
+                setFocusId(null);
+                setPaywall("You've used today's free “I'm stuck” help");
+              }}
+              onExit={() => setFocusId(null)}
+              onDone={() => {
+                complete(focusTask.id, true);
+                advance(focusTask.id);
+              }}
+              onSkip={() => {
+                update(focusTask.id, { skipped: true });
+                advance(focusTask.id);
+              }}
+              onSteps={(steps) => update(focusTask.id, { steps })}
+            />
+          )}
+
+          {plan && !focusTask && !showPaywall && (
+            <PlanView
+              plan={plan}
+              streak={streak}
+              onFocus={setFocusId}
+              onToggle={(id) => complete(id, !plan.tasks.find((t) => t.id === id)!.done)}
+              onReset={() => {
+                if (confirm("Discard today's plan and start over?")) {
+                  localStorage.setItem(RESET_KEY, String(Date.now()));
+                  setPlan(null);
+                  setFocusId(null);
+                }
+              }}
+            />
+          )}
+        </>
       )}
     </main>
   );

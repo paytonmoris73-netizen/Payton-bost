@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "../../shared/types";
-import { requestUnstick } from "../api";
+import { ApiError, requestUnstick } from "../api";
 
 interface Props {
   task: Task;
@@ -10,15 +10,18 @@ interface Props {
   onSkip: () => void;
   onSteps: (steps: string[]) => void;
   onExit: () => void;
+  canUpgrade: boolean;
+  onUpgrade: () => void;
 }
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function FocusMode({ task, index, total, onDone, onSkip, onSteps, onExit }: Props) {
+export default function FocusMode({ task, index, total, onDone, onSkip, onSteps, onExit, canUpgrade, onUpgrade }: Props) {
   const [left, setLeft] = useState(task.minutes * 60);
   const [running, setRunning] = useState(false);
   const [stuckBusy, setStuckBusy] = useState(false);
   const [stuckErr, setStuckErr] = useState<string | null>(null);
+  const [limitHit, setLimitHit] = useState(false);
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const tick = useRef<number | undefined>(undefined);
 
@@ -28,6 +31,7 @@ export default function FocusMode({ task, index, total, onDone, onSkip, onSteps,
     setRunning(false);
     setChecked({});
     setStuckErr(null);
+    setLimitHit(false);
   }, [task.id, task.minutes]);
 
   useEffect(() => {
@@ -46,6 +50,7 @@ export default function FocusMode({ task, index, total, onDone, onSkip, onSteps,
     try {
       onSteps(await requestUnstick({ title: task.title, firstStep: task.firstStep }));
     } catch (e) {
+      setLimitHit(e instanceof ApiError && e.upgrade);
       setStuckErr(e instanceof Error ? e.message : "Couldn't break that down.");
     } finally {
       setStuckBusy(false);
@@ -103,6 +108,11 @@ export default function FocusMode({ task, index, total, onDone, onSkip, onSteps,
       </div>
 
       {stuckErr && <p className="error">{stuckErr}</p>}
+      {limitHit && canUpgrade && (
+        <button className="primary" onClick={onUpgrade}>
+          See Pro
+        </button>
+      )}
       {task.steps && (
         <ul className="steps">
           {task.steps.map((s, i) => (

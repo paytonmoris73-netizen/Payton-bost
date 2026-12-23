@@ -3,10 +3,9 @@ import type { Plan } from "../shared/types";
 const PLAN_KEY = "focusday.plan";
 const DAYS_KEY = "focusday.days";
 
-export const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+const fmt = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const todayStr = () => fmt(new Date());
 
 export function loadPlan(): Plan | null {
   try {
@@ -26,18 +25,21 @@ export function savePlan(plan: Plan | null) {
 }
 
 /** Days on which the user finished at least one task. */
-function loadDays(): string[] {
+export function loadDays(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(DAYS_KEY) || "[]") as string[];
+    const v = JSON.parse(localStorage.getItem(DAYS_KEY) || "[]");
+    return Array.isArray(v) ? (v as string[]) : [];
   } catch {
     return [];
   }
 }
 
+export function saveDays(days: Iterable<string>) {
+  localStorage.setItem(DAYS_KEY, JSON.stringify([...new Set(days)].sort().slice(-400)));
+}
+
 export function markDayActive() {
-  const days = new Set(loadDays());
-  days.add(todayStr());
-  localStorage.setItem(DAYS_KEY, JSON.stringify([...days].sort().slice(-400)));
+  saveDays([...loadDays(), todayStr()]);
 }
 
 /** Consecutive active days ending today (or yesterday, so an unfinished today doesn't zero it). */
@@ -53,6 +55,8 @@ export function currentStreak(): number {
   return n;
 }
 
-function fmt(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** On sign-out, don't leave one person's data on a shared device. */
+export function clearLocal() {
+  localStorage.removeItem(PLAN_KEY);
+  localStorage.removeItem(DAYS_KEY);
 }

@@ -13,6 +13,30 @@ turns it into a **realistic** plan for today — then walks you through it one t
 - **Nothing is dropped** — what doesn't fit goes to "Parked", with no guilt.
 - Focus mode: one task, one timer, and a no-shame streak.
 
+## Accounts & payments
+
+- **Accounts:** email + password (scrypt-hashed), httpOnly session cookie, rate-limited login.
+  Your plan and streak sync across devices (newest edit wins; "start over" propagates too).
+- **Free vs Pro:** free = 1 AI plan and 3 "I'm stuck" per day; Pro = 20 plans and 100 "I'm stuck"
+  per day. Limits live in `server/usage.ts`. Failed AI calls are refunded.
+- **Payments:** Stripe Checkout to subscribe, Stripe's customer portal to manage/cancel.
+  The signed webhook (`/api/stripe/webhook`) is the single source of truth for who is Pro.
+  If the Stripe variables are unset, the app works fully on the free tier and hides upgrade buttons.
+- **Data:** SQLite via Node's built-in `node:sqlite` (**Node 22.5+**). The file lives in `DATA_DIR`.
+
+### Turning payments on (test mode first)
+
+1. In Stripe, create a product with a recurring price; put its `price_...` id in `STRIPE_PRICE_ID`.
+2. Put your test secret key in `STRIPE_SECRET_KEY`.
+3. Locally: `stripe listen --forward-to localhost:8788/api/stripe/webhook`, and put the
+   printed `whsec_...` in `STRIPE_WEBHOOK_SECRET`.
+4. Subscribe with Stripe's test card `4242 4242 4242 4242`. You should flip to Pro within seconds.
+
+### Before charging real money
+
+Add a privacy policy and terms, a password-reset email flow, and email verification (none exist yet),
+run behind HTTPS with `NODE_ENV=production` and a persistent `DATA_DIR`, and back the database up.
+
 ## Run it
 
 ```bash
@@ -22,19 +46,23 @@ cp .env.example .env     # optional: add ANTHROPIC_API_KEY for AI planning
 npm run dev              # http://localhost:5174
 ```
 
-Without an API key the app runs in **demo mode** with a simple built-in planner.
+Without an API key the app runs in **demo mode** with a simple built-in planner. You still need to
+create an account (stored locally in `./data`).
 
 ## Layout
 
 ```
 server/planner.ts   Claude prompts + JSON parsing + demo fallback
-server/index.ts     /api/plan, /api/unstick
+server/index.ts     Routes: auth, /api/plan, /api/unstick, /api/state, billing, Stripe webhook
+server/db.ts        SQLite schema (users, sessions, usage, state)
+server/auth.ts      Password hashing, sessions, rate limiting
+server/usage.ts     Daily free/Pro quotas
+server/billing.ts   Stripe Checkout, portal, webhook handling
 shared/types.ts     Types shared by client and server
 src/                React UI (BrainDump -> PlanView -> FocusMode), localStorage persistence
 ```
 
 ## Next steps toward a paid product
 
-Accounts + sync across devices, daily reminder notifications, recurring tasks,
-calendar import, and a subscription (free: 1 plan/day; paid: unlimited plans,
-"I'm stuck", history and insights).
+Password reset + email verification, daily reminder notifications, recurring tasks,
+calendar import, history and insights, a landing page.

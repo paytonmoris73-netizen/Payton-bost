@@ -1,16 +1,52 @@
 import type { Plan, PlanRequest, UnstickRequest } from "../shared/types";
 
-async function post<T>(url: string, body: unknown): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public upgrade = false,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || "Something went wrong.");
+  if (!res.ok) {
+    const d = data as { error?: string; upgrade?: boolean };
+    throw new ApiError(d.error || "Something went wrong.", res.status, Boolean(d.upgrade));
+  }
   return data as T;
 }
 
-export const requestPlan = (req: PlanRequest) => post<Plan>("/api/plan", req);
+export interface Me {
+  user: { email: string; pro: boolean; hasBilling: boolean } | null;
+  limits?: { plan: { used: number; max: number }; unstick: { used: number; max: number } };
+  demo: boolean;
+  billing: { enabled: boolean; price: string | null };
+}
+
+export interface SyncState {
+  plan: Plan | null;
+  days: string[];
+  /** ms timestamp of the last "start over", so a reset on one device reaches the others. */
+  resetAt?: number;
+}
+
+export const getMe = () => call<Me>("GET", "/api/me");
+export const signup = (email: string, password: string) => call<{ ok: true }>("POST", "/api/auth/signup", { email, password });
+export const login = (email: string, password: string) => call<{ ok: true }>("POST", "/api/auth/login", { email, password });
+export const logout = () => call<{ ok: true }>("POST", "/api/auth/logout");
+export const getState = () => call<SyncState>("GET", "/api/state");
+export const putState = (s: SyncState) => call<{ ok: true }>("PUT", "/api/state", s);
+export const requestPlan = (req: PlanRequest) => call<Plan>("POST", "/api/plan", req);
 export const requestUnstick = (req: UnstickRequest) =>
-  post<{ steps: string[] }>("/api/unstick", req).then((r) => r.steps);
+  call<{ steps: string[] }>("POST", "/api/unstick", req).then((r) => r.steps);
+export const startCheckout = () => call<{ url: string }>("POST", "/api/billing/checkout").then((r) => r.url);
+export const openPortal = () => call<{ url: string }>("POST", "/api/billing/portal").then((r) => r.url);

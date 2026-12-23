@@ -169,3 +169,26 @@ button.chip {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Accounts & billing */
+.field.spaced { margin-top: 14px; }
+.field input {
+  width: 100%; font: inherit; color: inherit; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.field input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
+.field em { font-style: normal; opacity: 0.8; }
+.center { text-align: center; }
+button.link.inline { display: inline; padding: 0; }
+.account { display: flex; align-items: center; gap: 8px; margin: -6px 0 16px; white-space: nowrap; }
+.account .spacer { flex: 1; }
+.account .email { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.account .quota { flex: none; }
+.account button.link { font-size: 13px; }
+.tier { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 9px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.tier.pro { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; }
+.notice { background: var(--brand-soft); color: var(--brand); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-weight: 600; }
+.paywall { border-color: var(--brand); text-align: left; }
+.perks { margin: 10px 0 4px; padding-left: 20px; color: var(--muted); }
+.perks li { margin: 4px 0; }

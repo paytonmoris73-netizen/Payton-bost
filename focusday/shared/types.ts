@@ -19,6 +19,8 @@ export interface Plan {
   parked: string[];
   tip: string;
   demo: boolean;
+  /** ms timestamp of the last local edit; used to pick the newest copy when syncing. */
+  updatedAt?: number;
 }
 
 export interface PlanRequest {
