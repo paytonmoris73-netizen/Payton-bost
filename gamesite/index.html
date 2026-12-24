@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Period</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Free Period</h1>
+  <nav>
+    <button data-tab="games" class="on">Games</button>
+    <button data-tab="videos">Videos</button>
+  </nav>
+</header>
+
+<main>
+  <section id="games" class="tab on">
+    <div class="cards">
+      <button class="card" data-game="snake"><b>Snake</b><small>arrows / WASD</small></button>
+      <button class="card" data-game="breakout"><b>Breakout</b><small>mouse or arrows</small></button>
+      <button class="card" data-game="flappy"><b>Flappy</b><small>space / click</small></button>
+      <button class="card" data-game="g2048"><b>2048</b><small>arrows</small></button>
+    </div>
+    <div id="stage" hidden>
+      <div class="bar"><span id="title"></span><span id="score">0</span><button id="restart">Restart</button><button id="close">Back</button></div>
+      <canvas id="cv" width="480" height="480"></canvas>
+    </div>
+  </section>
+
+  <section id="videos" class="tab">
+    <form id="vform">
+      <input id="vurl" placeholder="Paste a YouTube link or video ID" autocomplete="off">
+      <button>Play</button>
+    </form>
+    <div class="player"><iframe id="vframe" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    <h3>Saved</h3>
+    <ul id="saved"></ul>
+  </section>
+</main>
+<script src="games.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
