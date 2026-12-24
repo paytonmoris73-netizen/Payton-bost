@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arcade</title>
+<style>
+  :root{--bg:#10131a;--card:#1a1f2b;--accent:#4ade80;--text:#e6e9ef}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;text-align:center}
+  h1{margin:16px 0 8px}
+  nav button{background:var(--card);color:var(--text);border:2px solid transparent;padding:10px 18px;margin:4px;border-radius:8px;cursor:pointer;font-size:16px}
+  nav button.on{border-color:var(--accent)}
+  #stage{margin:16px auto;max-width:480px}
+  canvas{background:#000;border-radius:8px;max-width:100%;touch-action:none}
+  #info{margin:8px;min-height:24px}
+  .ttt{display:grid;grid-template-columns:repeat(3,100px);gap:6px;justify-content:center}
+  .ttt button{width:100px;height:100px;font-size:48px;background:var(--card);color:var(--text);border:0;border-radius:8px;cursor:pointer}
+  .reset{margin-top:12px;padding:8px 16px;border-radius:8px;border:0;background:var(--accent);color:#000;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>Arcade</h1>
+<nav id="nav"></nav>
+<div id="info"></div>
+<div id="stage"></div>
+
+<script>
+"use strict";
+const stage = document.getElementById("stage");
+const info = document.getElementById("info");
+const nav = document.getElementById("nav");
+let stop = () => {};
+
+function makeCanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  stage.appendChild(c);
+  return c.getContext("2d");
+}
+
+function addReset(fn) {
+  const b = document.createElement("button");
+  b.className = "reset"; b.textContent = "Restart"; b.onclick = fn;
+  stage.appendChild(b);
+}
+
+/* ---------- Snake (arrow keys / WASD / swipe) ---------- */
+function snake() {
+  const N = 20, S = 20, ctx = makeCanvas(N * S, N * S);
+  let body, dir, next, food, score, dead, timer;
+  const rnd = () => Math.floor(Math.random() * N);
+  function reset() {
+    body = [{x: 10, y: 10}]; dir = next = {x: 1, y: 0};
+    score = 0; dead = false; placeFood(); info.textContent = "Score: 0";
+  }
+  function placeFood() {
+    do { food = {x: rnd(), y: rnd()}; } while (body.some(s => s.x === food.x && s.y === food.y));
+  }
+  function setDir(x, y) { if (x !== -dir.x || y !== -dir.y) next = {x, y}; }
+  function tick() {
+    if (dead) return;
+    dir = next;
+    const h = {x: body[0].x + dir.x, y: body[0].y + dir.y};
+    if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || body.some(s => s.x === h.x && s.y === h.y)) {
+      dead = true; info.textContent = "Game over. Score: " + score; return;
+    }
+    body.unshift(h);
+    if (h.x === food.x && h.y === food.y) { score++; info.textContent = "Score: " + score; placeFood(); }
+    else body.pop();
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, N * S, N * S);
+    ctx.fillStyle = "#f87171"; ctx.fillRect(food.x * S, food.y * S, S - 2, S - 2);
+    ctx.fillStyle = "#4ade80"; body.forEach(s => ctx.fillRect(s.x * S, s.y * S, S - 2, S - 2));
+  }
+  const keys = {ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
+  const onKey = e => { const k = keys[e.key]; if (k) { setDir(k[0], k[1]); e.preventDefault(); } };
+  let t0 = null;
+  const ts = e => { t0 = e.touches[0]; };
+  const te = e => {
+    if (!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX - t0.clientX, dy = t.clientY - t0.clientY;
+    if (Math.abs(dx) > Math.abs(dy)) setDir(Math.sign(dx), 0); else setDir(0, Math.sign(dy));
+    t0 = null;
+  };
+  addEventListener("keydown", onKey);
+  ctx.canvas.addEventListener("touchstart", ts);
+  ctx.canvas.addEventListener("touchend", te);
+  reset(); timer = setInterval(tick, 110);
+  addReset(reset);
+  stop = () => { clearInterval(timer); removeEventListener("keydown", onKey); };
+}
+
+/* ---------- Pong (mouse / touch / W-S / arrows) ---------- */
+function pong() {
+  const W = 480, H = 320, ctx = makeCanvas(W, H);
+  let py, ay, bx, by, vx, vy, ps, as, raf, up = false, down = false;
+  function serve(dirX) { bx = W / 2; by = H / 2; vx = 4 * dirX; vy = (Math.random() * 4) - 2; }
+  function reset() { py = ay = H / 2 - 30; ps = as = 0; serve(1); }
+  function step() {
+    if (up) py -= 6; if (down) py += 6;
+    py = Math.max(0, Math.min(H - 60, py));
+    const target = by - 30; ay += Math.max(-4, Math.min(4, target - ay));
+    ay = Math.max(0, Math.min(H - 60, ay));
+    bx += vx; by += vy;
+    if (by < 4 || by > H - 4) vy = -vy;
+    if (vx < 0 && bx < 20 && by > py && by < py + 60) { vx = -vx * 1.05; vy += (by - (py + 30)) / 10; }
+    if (vx > 0 && bx > W - 20 && by > ay && by < ay + 60) { vx = -vx * 1.05; vy += (by - (ay + 30)) / 10; }
+    if (bx < 0) { as++; serve(1); }
+    if (bx > W) { ps++; serve(-1); }
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#4ade80"; ctx.fillRect(8, py, 8, 60);
+    ctx.fillStyle = "#f87171"; ctx.fillRect(W - 16, ay, 8, 60);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, by, 5, 0, 7); ctx.fill();
+    info.textContent = "You " + ps + " : " + as + " CPU";
+    raf = requestAnimationFrame(step);
+  }
+  const kd = e => { if (e.key === "ArrowUp" || e.key === "w") up = true; if (e.key === "ArrowDown" || e.key === "s") down = true; };
+  const ku = e => { if (e.key === "ArrowUp" || e.key === "w") up = false; if (e.key === "ArrowDown" || e.key === "s") down = false; };
+  const mv = e => {
+    const r = ctx.canvas.getBoundingClientRect(), p = e.touches ? e.touches[0] : e;
+    py = (p.clientY - r.top) * (H / r.height) - 30;
+  };
+  addEventListener("keydown", kd); addEventListener("keyup", ku);
+  ctx.canvas.addEventListener("mousemove", mv);
+  ctx.canvas.addEventListener("touchmove", mv);
+  reset(); step(); addReset(reset);
+  stop = () => { cancelAnimationFrame(raf); removeEventListener("keydown", kd); removeEventListener("keyup", ku); };
+}
+
+/* ---------- Tic-tac-toe (vs. CPU, minimax so it never loses) ---------- */
+function ttt() {
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let b;
+  const win = s => { for (const [a,c,d] of L) if (s[a] && s[a] === s[c] && s[a] === s[d]) return s[a]; return s.includes("") ? null : "draw"; };
+  function mm(s, turn) {
+    const w = win(s);
+    if (w === "O") return {v: 1}; if (w === "X") return {v: -1}; if (w === "draw") return {v: 0};
+    let best = {v: turn === "O" ? -2 : 2};
+    s.forEach((c, i) => {
+      if (c) return;
+      s[i] = turn; const r = mm(s, turn === "O" ? "X" : "O"); s[i] = "";
+      if (turn === "O" ? r.v > best.v : r.v < best.v) best = {v: r.v, i};
+    });
+    return best;
+  }
+  const grid = document.createElement("div"); grid.className = "ttt"; stage.appendChild(grid);
+  function draw() {
+    grid.innerHTML = "";
+    b.forEach((c, i) => {
+      const el = document.createElement("button"); el.textContent = c;
+      el.onclick = () => play(i); grid.appendChild(el);
+    });
+    const w = win(b);
+    info.textContent = w ? (w === "draw" ? "Draw." : w === "X" ? "You win!" : "CPU wins.") : "Your move (X).";
+  }
+  function play(i) {
+    if (b[i] || win(b)) return;
+    b[i] = "X";
+    if (!win(b)) { const m = mm(b, "O"); if (m.i !== undefined) b[m.i] = "O"; }
+    draw();
+  }
+  function reset() { b = Array(9).fill(""); draw(); }
+  reset(); addReset(reset);
+  stop = () => {};
+}
+
+const GAMES = {Snake: snake, Pong: pong, "Tic-Tac-Toe": ttt};
+function launch(name) {
+  stop(); stage.innerHTML = ""; info.textContent = "";
+  [...nav.children].forEach(b => b.classList.toggle("on", b.textContent === name));
+  GAMES[name]();
+}
+Object.keys(GAMES).forEach(n => {
+  const b = document.createElement("button"); b.textContent = n;
+  b.onclick = () => launch(n); nav.appendChild(b);
+});
+launch("Snake");
+</script>
+</body>
+</html>
