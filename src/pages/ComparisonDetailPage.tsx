@@ -1,9 +1,10 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MessageSquare, Share2, Bookmark, BookmarkCheck, Eye, AlertCircle, CheckCircle, XCircle, ThumbsUp, Info, ChevronDown, ChevronUp, Send, Edit3, Trash2, Flag } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Share2, Bookmark, BookmarkCheck, Eye, AlertCircle, CheckCircle, XCircle, ThumbsUp, Send, Edit3, Trash2, Flag } from 'lucide-react';
 import { formatNumber, getScoreColor } from '../data/demo-data';
 import { categories } from '../data/categories';
 import { useApp } from '../context/AppContext';
-import { compareProducts, getScoreExplanation } from '../engine/quality';
+import { compareProducts } from '../engine/quality';
+import { FullComparison } from '../components/compare/FullComparison';
 import { useState, useMemo } from 'react';
 import type { Comment } from '../data/types';
 
@@ -20,7 +21,6 @@ export function ComparisonDetailPage() {
   const [replyText, setReplyText] = useState('');
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
-  const [expandedScore, setExpandedScore] = useState<string | null>(null);
   const [commentSort, setCommentSort] = useState<'newest' | 'oldest' | 'popular'>('newest');
 
   if (!comp) {
@@ -294,86 +294,10 @@ export function ComparisonDetailPage() {
             ))}
           </div>
 
-          {/* Specifications table */}
+          {/* Full side-by-side comparison: every part, speed and quality */}
           {comp.items.length >= 2 && (
-            <div className="comp-specs card" style={{ padding: 'var(--space-5)' }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Specifications</h3>
-              <div className="comp-specs-table">
-                <div className="comp-spec-header-row">
-                  <div className="comp-spec-key"></div>
-                  {comp.items.map((item, idx) => (
-                    <div key={item.productId} className="comp-spec-val" style={{ fontWeight: 700, color: idx === 0 ? 'var(--brand-accent)' : 'var(--score-excellent)' }}>
-                      {item.product.name}
-                    </div>
-                  ))}
-                </div>
-                {(() => {
-                  const allKeys = new Set<string>();
-                  comp.items.forEach(i => Object.keys(i.product.specs).forEach(k => allKeys.add(k)));
-                  return Array.from(allKeys).map(key => {
-                    const vals = comp.items.map(i => i.product.specs[key] || '—');
-                    const allSame = vals.every(v => v === vals[0]);
-                    return (
-                      <div key={key} className={`comp-spec-row ${!allSame ? 'comp-spec-row--diff' : ''}`}>
-                        <div className="comp-spec-key">{key}</div>
-                        {vals.map((v, i) => (
-                          <div key={i} className="comp-spec-val">{v}</div>
-                        ))}
-                      </div>
-                    );
-                  });
-                })()}
-              </div>
-            </div>
+            <FullComparison products={products} criteria={criteria} categoryId={comp.category} />
           )}
-
-          {/* Quality breakdown with expandable explanations */}
-          <div className="comp-scores card">
-            <h3 className="comp-scores-title">Quality Breakdown</h3>
-            <div className="comp-scores-note">
-              <AlertCircle size={14} /> All scores shown are demonstration data for illustration purposes only.
-            </div>
-            {analysis.assessments[0]?.scores.map((scoreA, idx) => {
-              const scoreB = analysis.assessments[1]?.scores[idx];
-              const criterion = criteria.find(c => c.label === scoreA.criterion) || { key: scoreA.criterion, label: scoreA.criterion };
-              const isExpanded = expandedScore === scoreA.criterion;
-              const explanation = getScoreExplanation(criterion, scoreA);
-
-              return (
-                <div key={scoreA.criterion}>
-                  <div className="comp-score-row" onClick={() => setExpandedScore(isExpanded ? null : scoreA.criterion)} style={{ cursor: 'pointer' }}>
-                    <div className="comp-score-side">
-                      <span className="comp-score-val" style={{ color: getScoreColor(scoreA.score) }}>{scoreA.score}</span>
-                      <div className="score-bar" style={{ flex: 1 }}>
-                        <div className="score-bar__fill" style={{ width: `${scoreA.score}%`, background: getScoreColor(scoreA.score) }} />
-                      </div>
-                    </div>
-                    <div className="comp-score-label">
-                      {scoreA.criterion}
-                      {isExpanded ? <ChevronUp size={12} style={{ marginLeft: 4 }} /> : <ChevronDown size={12} style={{ marginLeft: 4 }} />}
-                    </div>
-                    <div className="comp-score-side comp-score-side--b">
-                      <div className="score-bar" style={{ flex: 1 }}>
-                        <div className="score-bar__fill" style={{ width: `${scoreB?.score || 0}%`, background: getScoreColor(scoreB?.score || 0) }} />
-                      </div>
-                      <span className="comp-score-val" style={{ color: getScoreColor(scoreB?.score || 0) }}>{scoreB?.score || '—'}</span>
-                    </div>
-                  </div>
-                  {isExpanded && (
-                    <div className="comp-score-explanation fade-in">
-                      <div className="comp-score-explain-row"><Info size={12} /> <strong>What is evaluated:</strong> {explanation.whatIsEvaluated}</div>
-                      <div className="comp-score-explain-row"><strong>Methodology:</strong> {explanation.howCalculated}</div>
-                      <div className="comp-score-explain-row"><strong>Evidence:</strong> {explanation.evidenceUsed.join('; ')}</div>
-                      {explanation.unavailableInfo.length > 0 && (
-                        <div className="comp-score-explain-row"><strong>Missing:</strong> {explanation.unavailableInfo.join(', ')}</div>
-                      )}
-                      <div className="comp-score-explain-row"><strong>Confidence:</strong> {explanation.confidenceLevel}</div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
 
           {/* Strengths & Weaknesses */}
           <div className="comp-sidebyside-grid">
