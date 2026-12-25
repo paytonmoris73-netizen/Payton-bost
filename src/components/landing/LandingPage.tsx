@@ -165,7 +165,7 @@ export function LandingPage() {
           <h2 style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-0.03em', marginBottom: '12px' }}>How LeadGuard Works</h2>
           <p style={{ color: 'var(--color-text-secondary)', maxWidth: '500px', margin: '0 auto' }}>Three simple steps to protect your business from losing customers to website problems.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '32px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '32px' }}>
           {howItWorks.map(item => (
             <div key={item.step} style={{
               padding: '32px',
@@ -190,7 +190,7 @@ export function LandingPage() {
           <h2 style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-0.03em', marginBottom: '12px' }}>Everything You Need to Protect Your Website</h2>
           <p style={{ color: 'var(--color-text-secondary)', maxWidth: '500px', margin: '0 auto' }}>Comprehensive monitoring that catches the problems businesses actually lose customers to.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '24px' }}>
           {features.map(f => (
             <div key={f.title} style={{
               padding: '28px',
@@ -222,7 +222,7 @@ export function LandingPage() {
           background: 'linear-gradient(135deg, rgba(74,124,255,0.08) 0%, rgba(124,58,237,0.06) 100%)',
           border: '1px solid rgba(74,124,255,0.15)',
           borderRadius: 'var(--radius-xl)',
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '40px',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '40px',
           alignItems: 'center',
         }}>
           <div>
@@ -259,7 +259,7 @@ export function LandingPage() {
           <h2 style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-0.03em', marginBottom: '12px' }}>Simple, Transparent Pricing</h2>
           <p style={{ color: 'var(--color-text-secondary)' }}>Start free for 14 days. No credit card required.</p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '24px' }}>
           {pricing.map(plan => (
             <div key={plan.name} style={{
               padding: '36px 32px',
@@ -368,7 +368,7 @@ export function LandingPage() {
         maxWidth: '1000px', margin: '0 auto',
       }}>
         <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '32px',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(160px, 100%), 1fr))', gap: '32px',
           marginBottom: '40px',
         }}>
           <div>

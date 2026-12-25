@@ -1,9 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import {
-  LayoutDashboard, Globe, AlertTriangle, Bell, BarChart3,
-  Building2, Settings, Menu, X, Scan
-} from 'lucide-react';
+import { LayoutDashboard, Globe, AlertTriangle, Bell, BarChart3, Building2, Settings, Menu, X, Scan, Brain, Zap, Shield } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 
 const navItems = [
@@ -13,6 +10,9 @@ const navItems = [
   { label: 'Alerts', icon: <Bell size={20} />, path: '/app/alerts' },
   { label: 'Reports', icon: <BarChart3 size={20} />, path: '/app/reports' },
   { label: 'Scanner', icon: <Scan size={20} />, path: '/app/scanner' },
+  { label: 'AI Intelligence', icon: <Brain size={20} />, path: '/app/ai' },
+  { label: 'Automation', icon: <Zap size={20} />, path: '/app/automation' },
+  { label: 'Protection', icon: <Shield size={20} />, path: '/app/protection' },
   { label: 'Agency', icon: <Building2 size={20} />, path: '/app/agency' },
   { label: 'Settings', icon: <Settings size={20} />, path: '/app/settings' },
 ];

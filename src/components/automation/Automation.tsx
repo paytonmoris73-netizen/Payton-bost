@@ -8,6 +8,7 @@ import { Select } from '../ui/Select';
 import { Modal } from '../ui/Modal';
 import { useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { formatDateTime } from '../../lib/utils';
 
 const TRIGGER_TYPES = [
   { value: 'issue_detected', label: 'Issue Detected' },
@@ -121,7 +122,7 @@ export function Automation() {
                     {exec.status}
                   </Badge>
                   <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-                    {new Date(exec.createdAt).toLocaleString()}
+                    {formatDateTime(exec.createdAt)}
                   </span>
                 </div>
               ))}
@@ -222,7 +223,7 @@ function RuleCard({ rule, onToggle, onDelete }: { rule: any; onToggle: (id: stri
             </span>
             {rule.lastTriggeredAt && (
               <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-                Last triggered: {new Date(rule.lastTriggeredAt).toLocaleString()}
+                Last triggered: {formatDateTime(rule.lastTriggeredAt)}
               </span>
             )}
           </div>

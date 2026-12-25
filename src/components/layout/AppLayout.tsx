@@ -23,14 +23,15 @@ export function AppLayout({ children }: AppLayoutProps) {
   useEffect(() => {
     if (backendAvailable) {
       fetch('/api/dashboard/stats')
-        .then(r => r.json())
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
         .then(data => {
           setIssueCount(data.activeIssues ?? 0);
           setAlertCount(data.unreadAlerts ?? 0);
         })
         .catch(() => {
-          setIssueCount(mockIssues.filter(i => i.status !== 'resolved').length);
-          setAlertCount(mockAlerts.filter(a => !a.read).length);
+          // Live mode: don't show demo numbers as if they were real.
+          setIssueCount(0);
+          setAlertCount(0);
         });
     } else {
       setIssueCount(mockIssues.filter(i => i.status !== 'resolved').length);

@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { formatDateTime } from '../../lib/utils';
 
 export function Protection() {
   const { data: summary } = useApi(() => api.ai.protectionSummary());
@@ -150,7 +151,7 @@ export function Protection() {
                     {event.description}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '4px' }}>
-                    {new Date(event.createdAt).toLocaleString()}
+                    {formatDateTime(event.createdAt)}
                   </div>
                 </div>
               </div>

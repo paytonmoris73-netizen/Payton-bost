@@ -10,6 +10,7 @@ import { issues as mockIssues, DEMO_LABEL } from '../../data/mockData';
 import { formatRelativeTime } from '../../lib/utils';
 import { useData, useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { InlineError } from '../ui/InlineError';
 
 function normalizeIssue(i: any, fromApi: boolean) {
   if (!fromApi) return i;
@@ -48,6 +49,7 @@ export function Issues() {
     ? (apiData as any).issues.map((i: any) => normalizeIssue(i, true))
     : mockIssues;
   const isDemo = !backendAvailable;
+  const [actionError, setActionError] = useState('');
 
   const filtered = rawIssues.filter((issue: any) => {
     if (search && !issue.title.toLowerCase().includes(search.toLowerCase()) && !(issue.websiteName || '').toLowerCase().includes(search.toLowerCase())) return false;
@@ -65,15 +67,17 @@ export function Issues() {
   const handleStatusUpdate = async (issueId: string, newStatus: string) => {
     if (!backendAvailable) return;
     setUpdatingId(issueId);
+    setActionError('');
     try {
       await api.issues.updateStatus(issueId, newStatus);
       refetch();
-    } catch { /* ignore */ }
+    } catch (e: any) { setActionError(e?.message || 'The issue could not be updated.'); }
     finally { setUpdatingId(null); }
   };
 
   return (
     <div>
+      <InlineError message={actionError} onDismiss={() => setActionError('')} />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-0.03em' }}>Issues</h1>

@@ -352,14 +352,6 @@ export function Dashboard() {
       </Card>
 
       {isDemo && <p style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '20px', textAlign: 'center' }}>{DEMO_LABEL}</p>}
-
-      {/* Responsive override */}
-      <style>{`
-        @media (max-width: 900px) {
-          div[style*="grid-template-columns: 1fr 280px"] { grid-template-columns: 1fr !important; }
-          div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr !important; }
-        }
-      `}</style>
     </div>
   );
 }

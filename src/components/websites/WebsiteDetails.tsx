@@ -14,6 +14,8 @@ import { formatRelativeTime, formatDate } from '../../lib/utils';
 import { AreaChart, Area, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar } from 'recharts';
 import { useData, useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { healthToStatus } from '../../lib/utils';
+import { InlineError } from '../ui/InlineError';
 
 const mockUptimeData = generateUptimeData(30);
 
@@ -23,6 +25,7 @@ export function WebsiteDetails() {
   const { backendAvailable } = useData();
   const [checkLoading, setCheckLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const { data: apiData, loading: apiLoading, refetch } = useApi(
     () => api.websites.get(id!),
@@ -39,13 +42,12 @@ export function WebsiteDetails() {
   const pagesFromApi = backendAvailable && apiData ? (apiData as any).pages : null;
   const checksFromApi = backendAvailable ? (historyData as any)?.checks : null;
 
-  const healthMap: Record<string, string> = { healthy: 'healthy', degraded: 'warning', down: 'critical', unknown: 'offline' };
 
   const site = siteFromApi ? {
     id: siteFromApi.id,
     name: siteFromApi.name,
     url: siteFromApi.url,
-    status: healthMap[siteFromApi.health] || 'offline',
+    status: healthToStatus(siteFromApi.health),
     uptime: siteFromApi.uptime_percent ?? '--',
     responseTime: siteFromApi.avg_response_time ?? '--',
     activeIssues: siteFromApi.active_issues ?? 0,
@@ -84,11 +86,17 @@ export function WebsiteDetails() {
   const siteIssues = !siteFromApi ? mockIssues.filter(i => i.websiteId === id) : [];
   const siteAlerts = !siteFromApi ? mockAlerts.filter(a => a.websiteId === id) : [];
 
-  const uptimeChartData = checksFromApi
-    ? checksFromApi
-        .filter((c: any) => c.check_type === 'availability')
+  // History comes newest first; charts read left to right, oldest first.
+  const availabilityChecks = checksFromApi
+    ? [...checksFromApi]
+        .filter((c: any) => c.check_type === 'availability' && c.status !== 'running')
+        .sort((a: any, b: any) => String(a.started_at).localeCompare(String(b.started_at)))
+    : null;
+
+  const uptimeChartData = availabilityChecks
+    ? availabilityChecks
         .reduce((acc: any[], c: any) => {
-          const date = (c.created_at || '').slice(0, 10);
+          const date = (c.started_at || '').slice(0, 10);
           const existing = acc.find(d => d.date === date);
           if (existing) {
             existing.total++;
@@ -101,28 +109,31 @@ export function WebsiteDetails() {
         }, [])
     : mockUptimeData;
 
-  const responseChartData = checksFromApi
-    ? checksFromApi
-        .filter((c: any) => c.check_type === 'availability' && c.response_time_ms)
+  const responseChartData = availabilityChecks
+    ? availabilityChecks
+        .filter((c: any) => c.response_time_ms)
         .slice(-30)
-        .map((c: any) => ({ date: (c.created_at || '').slice(0, 10), responseTime: c.response_time_ms }))
+        .map((c: any) => ({ date: (c.started_at || '').slice(0, 10), responseTime: c.response_time_ms }))
     : mockUptimeData.map(d => ({ ...d, responseTime: 150 + Math.random() * ((site as any).responseTime || 300) * 1.5 }));
 
   const handleCheck = async () => {
     if (!backendAvailable) return;
     setCheckLoading(true);
-    try { await api.websites.check(site.id); refetch(); } catch { /* ignore */ }
+    setActionError('');
+    try { await api.websites.check(site.id); refetch(); }
+    catch (e: any) { setActionError(e?.message || 'The check could not be run.'); }
     finally { setCheckLoading(false); }
   };
 
   const handlePauseResume = async () => {
     if (!backendAvailable || !siteFromApi) return;
     setActionLoading('pause');
+    setActionError('');
     try {
       if (site.monitoringEnabled) await api.websites.pause(site.id);
       else await api.websites.resume(site.id);
       refetch();
-    } catch { /* ignore */ }
+    } catch (e: any) { setActionError(e?.message || 'Monitoring could not be changed.'); }
     finally { setActionLoading(''); }
   };
 
@@ -130,7 +141,9 @@ export function WebsiteDetails() {
     if (!backendAvailable) return;
     if (!confirm('Delete this website and all its monitoring data?')) return;
     setActionLoading('delete');
-    try { await api.websites.delete(site.id); navigate('/app/websites'); } catch { /* ignore */ }
+    setActionError('');
+    try { await api.websites.delete(site.id); navigate('/app/websites'); }
+    catch (e: any) { setActionError(e?.message || 'The website could not be deleted.'); }
     finally { setActionLoading(''); }
   };
 
@@ -144,6 +157,8 @@ export function WebsiteDetails() {
       >
         <ArrowLeft size={16} /> Back to Websites
       </button>
+
+      <InlineError message={actionError} onDismiss={() => setActionError('')} />
 
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '32px', flexWrap: 'wrap', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -206,7 +221,7 @@ export function WebsiteDetails() {
           id: 'overview',
           label: 'Overview',
           content: (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: '20px' }}>
               <Card>
                 <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px' }}>Availability History</h3>
                 <div style={{ height: '220px' }}>

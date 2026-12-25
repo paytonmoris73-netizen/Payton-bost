@@ -1,86 +1,58 @@
-# BunnyX
+# LeadGuard
 
-BunnyX is an app builder: describe an app in plain language, and it streams back a
-working, self-contained app you can preview, iterate on, and download.
+Website monitoring and protection for businesses that depend on their website.
+LeadGuard checks each site's availability, key pages, SSL certificate and links,
+opens issues when something breaks, resolves them when it recovers, and adds an
+AI layer (baselines, anomalies, predictions, health scores) and automation rules
+on top. See [ARCHITECTURE.md](./ARCHITECTURE.md) for how it fits together and
+[docs/AUDIT_REPORT.md](./docs/AUDIT_REPORT.md) for the latest quality audit.
 
-It's the [BunnyX system prompt](./BUNNYX_SYSTEM_PROMPT.md) wired up to Claude — every
-generation runs under that standard, plus a small "app generation" addendum
-(`server/systemPrompt.ts`) that tells the model to return one complete, runnable
-HTML file per response.
+## Run it on your computer
 
-## How it works
-
-- You describe an app in the composer.
-- The server sends your conversation, with the BunnyX standard as the system prompt,
-  to the Claude API and streams the response back over SSE.
-- The client extracts the ```html code block from the response and renders it in a
-  sandboxed `<iframe>`.
-- Follow-up messages ("make the button bigger", "add a dark mode toggle") are sent
-  with the full conversation history, so Claude edits the existing app rather than
-  starting over.
-
-Generated apps are single HTML files with inline CSS/JS — no external requests, no
-build step. Anything that needs to persist data uses `localStorage` inside the file.
-This keeps every generated app safely sandboxable and instantly previewable, at the
-cost of not supporting a real backend, auth, or multi-file projects — out of scope
-for this MVP.
-
-## Setup
+You need [Node.js](https://nodejs.org) 20 or newer and Git.
 
 ```bash
+git clone https://github.com/paytonmoris73-netizen/Payton-bost.git
+cd Payton-bost
+git checkout claude/ai-intelligence-automation
 npm install
-cp .env.example .env
-# edit .env and set ANTHROPIC_API_KEY
-npm run dev
+npm run dev:all
 ```
 
-This starts the Vite dev server (client, port 5173) and the Express API (port 8787)
-together, with `/api/*` proxied from client to server. Open http://localhost:5173.
+Then open http://localhost:5173. The API runs on port 3001 and the frontend
+forwards `/api` calls to it. The SQLite database (`leadguard.db`) is created on
+first run; no other setup is needed.
 
-### Configuration
+If you already cloned the repo earlier and are on `main`, run `git fetch origin`
+before `git checkout claude/ai-intelligence-automation`. If Git refuses to switch
+because you have local changes, `git stash` sets them aside and `git stash pop`
+brings them back later.
 
-All in `.env` (see `.env.example`):
+`npm run dev:all` works in Windows Command Prompt, PowerShell, macOS and Linux.
+Press Ctrl+C once to stop both servers.
 
-| Variable            | Default            | Purpose                                   |
-| ------------------- | ------------------- | ------------------------------------------ |
-| `ANTHROPIC_API_KEY` | —                    | Required. Your Anthropic API key.          |
-| `BUNNYX_MODEL`      | `claude-sonnet-5`    | Model used for generation.                 |
-| `PORT`              | `8787`               | Port for the API/production server.        |
+## Scripts
 
-If the key is missing, the UI shows a banner instead of letting you submit — it
-won't fail silently mid-generation.
+| Command | What it does |
+| --- | --- |
+| `npm run dev:all` | API and frontend together (use this one) |
+| `npm run dev:server` | API only, restarts on file changes |
+| `npm run dev` | Frontend only |
+| `npm test` | All tests. Starts its own API on a temporary database, so nothing needs to be running and your data isn't touched |
+| `npm run typecheck` | TypeScript check for frontend and server |
+| `npm run build` | Production frontend build into `dist/` |
 
-## Production build
+## Configuration
 
-```bash
-npm run build
-npm start
-```
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3001` | API port (the frontend proxy follows it) |
+| `DATABASE_PATH` | `./leadguard.db` | SQLite file location |
 
-`npm run build` type-checks the whole project and builds the client into
-`dist/client`. `npm start` runs the Express server in production mode, which serves
-that build and the `/api` routes from a single process on `$PORT`.
+## Not built yet
 
-## Project structure
-
-```
-server/
-  index.ts          Express app: /api/config, /api/generate (SSE stream)
-  systemPrompt.ts    Loads BUNNYX_SYSTEM_PROMPT.md + the app-generation addendum
-src/
-  App.tsx            Top-level state: conversation, streaming, current app
-  components/
-    Composer.tsx      Prompt input
-    BuildLog.tsx       Revision history (left sidebar)
-    PreviewPane.tsx    Preview/Code tabs, copy/download
-  lib/
-    stream.ts          SSE client (fetch + ReadableStream, no EventSource — POST body)
-    extractCode.ts      Pulls the HTML document out of a model response
-    types.ts            Shared types
-```
-
-## Notes
-
-- No authentication, database, or multi-user support — this is a single-player local
-  tool. Add those if you deploy it somewhere shared.
-- The Anthropic API key is only ever used server-side; it's never sent to the browser.
+- Accounts and sign-in: every request uses one local workspace, and the server
+  refuses to start this way when `NODE_ENV=production`.
+- Billing: no payment provider is connected; the app shows "Free Plan".
+- Email or SMS alert delivery: alerts appear in the app only.
+- Reports and Agency pages show labeled sample data.

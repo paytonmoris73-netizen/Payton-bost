@@ -67,7 +67,7 @@ export function Reports() {
       </div>
 
       {/* Summary stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '12px', marginBottom: '32px' }}>
         {[
           { label: 'Avg Uptime', value: `${weeklyStats.uptimeAvg}%`, icon: <TrendingUp size={18} />, bg: 'var(--color-success-muted)', color: 'var(--color-success)' },
           { label: 'Issues Detected', value: weeklyStats.issuesDetected.toString(), icon: <AlertTriangle size={18} />, bg: 'var(--color-warning-muted)', color: 'var(--color-warning)' },
@@ -87,7 +87,7 @@ export function Reports() {
       </div>
 
       {/* Charts */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: '20px', marginBottom: '32px' }}>
         <Card>
           <h3 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px' }}>Uptime Trend</h3>
           <div style={{ height: '220px' }}>

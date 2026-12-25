@@ -6,6 +6,57 @@ import { createDefaultRules } from '../services/automationEngine.js';
 const router = Router();
 const defaultRulesInitialized = new Set<string>();
 
+const VALID_TRIGGERS = ['issue_detected', 'anomaly_detected', 'prediction_created', 'threshold_crossed', 'schedule', 'recovery_detected'];
+const VALID_OPERATORS = ['equals', 'not_equals', 'greater_than', 'less_than', 'contains', 'in'];
+const VALID_ACTIONS = ['create_alert', 'escalate_severity', 'pause_monitoring', 'resume_monitoring', 'log_event', 'mark_investigating', 'run_check'];
+const VALID_ALERT_TYPES = ['critical', 'warning', 'info', 'resolved'];
+const MAX_ITEMS = 10;
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Validates the fields of a rule that are present in the request.
+ * Returns an error message, or null when everything present is valid.
+ */
+function validateRuleFields(body: any, requireAll: boolean): string | null {
+  const { name, description, enabled, triggerType, triggerConfig, conditions, actions, cooldownMinutes } = body ?? {};
+  if (requireAll || name !== undefined) {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) return 'Name must be 1 to 100 characters';
+  }
+  if (requireAll || triggerType !== undefined) {
+    if (!VALID_TRIGGERS.includes(triggerType)) return 'Invalid trigger type';
+  }
+  if (description !== undefined && description !== null && (typeof description !== 'string' || description.length > 500)) {
+    return 'Description must be text of 500 characters or fewer';
+  }
+  if (enabled !== undefined && typeof enabled !== 'boolean') return 'Enabled must be true or false';
+  if (triggerConfig !== undefined && !isPlainObject(triggerConfig)) return 'Trigger config must be an object';
+  if (conditions !== undefined) {
+    if (!Array.isArray(conditions) || conditions.length > MAX_ITEMS) return `Conditions must be a list of up to ${MAX_ITEMS}`;
+    for (const c of conditions) {
+      if (!isPlainObject(c) || typeof c.field !== 'string' || !c.field || !VALID_OPERATORS.includes(c.operator as string)) {
+        return 'Each condition needs a field and a valid operator';
+      }
+    }
+  }
+  if (actions !== undefined) {
+    if (!Array.isArray(actions) || actions.length > MAX_ITEMS) return `Actions must be a list of up to ${MAX_ITEMS}`;
+    for (const a of actions) {
+      if (!isPlainObject(a) || !VALID_ACTIONS.includes(a.type as string)) return 'Each action needs a valid type';
+      if (a.config !== undefined && !isPlainObject(a.config)) return 'Action config must be an object';
+      const alertType = (a.config as any)?.alertType;
+      if (a.type === 'create_alert' && alertType !== undefined && !VALID_ALERT_TYPES.includes(alertType)) {
+        return 'Invalid alert type in create_alert action';
+      }
+    }
+  }
+  if (cooldownMinutes !== undefined && (!Number.isInteger(cooldownMinutes) || cooldownMinutes < 1 || cooldownMinutes > 10080)) {
+    return 'Cooldown must be a whole number of minutes from 1 to 10080';
+  }
+  return null;
+}
+
 // GET /api/automation/rules — list rules
 router.get('/rules', (req: Request, res: Response) => {
   const workspaceId = (req as any).workspaceId;
@@ -50,16 +101,16 @@ router.post('/rules', (req: Request, res: Response) => {
     return;
   }
 
-  const validTriggers = ['issue_detected', 'anomaly_detected', 'prediction_created', 'threshold_crossed', 'schedule', 'recovery_detected'];
-  if (!validTriggers.includes(triggerType)) {
-    res.status(400).json({ error: 'Invalid trigger type' });
+  const validationError = validateRuleFields(req.body, true);
+  if (validationError) {
+    res.status(400).json({ error: validationError });
     return;
   }
 
   const id = uuid();
   db.prepare(
     `INSERT INTO automation_rules (id, workspace_id, name, description, trigger_type, trigger_config, conditions, actions, cooldown_minutes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, workspaceId, name, description || null, triggerType,
+  ).run(id, workspaceId, name.trim(), description || null, triggerType,
     JSON.stringify(triggerConfig || {}),
     JSON.stringify(conditions || []),
     JSON.stringify(actions || []),
@@ -96,10 +147,16 @@ router.put('/rules/:id', (req: Request, res: Response) => {
     return;
   }
 
+  const validationError = validateRuleFields(req.body, false);
+  if (validationError) {
+    res.status(400).json({ error: validationError });
+    return;
+  }
+
   db.prepare(
     `UPDATE automation_rules SET name = ?, description = ?, enabled = ?, trigger_type = ?, trigger_config = ?, conditions = ?, actions = ?, cooldown_minutes = ?, updated_at = datetime('now') WHERE id = ?`
   ).run(
-    name ?? existing.name,
+    typeof name === 'string' ? name.trim() : existing.name,
     description !== undefined ? description : existing.description,
     enabled !== undefined ? (enabled ? 1 : 0) : existing.enabled,
     triggerType ?? existing.trigger_type,
@@ -145,7 +202,7 @@ router.patch('/rules/:id/toggle', (req: Request, res: Response) => {
 router.get('/executions', (req: Request, res: Response) => {
   const workspaceId = (req as any).workspaceId;
   const db = getDb();
-  const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 200);
 
   const executions = db.prepare(
     `SELECT ae.*, ar.name as rule_name FROM automation_executions ae JOIN automation_rules ar ON ar.id = ae.rule_id WHERE ae.workspace_id = ? ORDER BY ae.created_at DESC LIMIT ?`

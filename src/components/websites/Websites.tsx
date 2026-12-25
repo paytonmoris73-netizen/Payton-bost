@@ -13,15 +13,15 @@ import { websites as mockWebsites, DEMO_LABEL } from '../../data/mockData';
 import { formatRelativeTime } from '../../lib/utils';
 import { useData, useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { healthToStatus } from '../../lib/utils';
 
 function normalizeWebsite(w: any, fromApi: boolean) {
   if (!fromApi) return w;
-  const healthMap: Record<string, string> = { healthy: 'healthy', degraded: 'warning', down: 'critical', unknown: 'offline' };
   return {
     id: w.id,
     name: w.name,
     url: w.url,
-    status: healthMap[w.health] || 'offline',
+    status: healthToStatus(w.health),
     uptime: w.uptime_percent ?? '--',
     responseTime: w.avg_response_time ?? '--',
     activeIssues: w.active_issues ?? 0,
@@ -152,7 +152,7 @@ export function Websites() {
 
       {/* Website cards */}
       {(!apiLoading || !backendAvailable) && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: '16px' }}>
           {filtered.map((site: any) => (
             <Card
               key={site.id}

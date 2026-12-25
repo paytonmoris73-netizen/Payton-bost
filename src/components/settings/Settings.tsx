@@ -277,15 +277,6 @@ export function Settings() {
           )}
         </div>
       </div>
-
-      {/* Responsive override for settings sidebar */}
-      <style>{`
-        @media (max-width: 768px) {
-          div[style*="grid-template-columns: 200px 1fr"] {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

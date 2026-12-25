@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { getDb } from '../db/schema.js';
+import { toSqlTime } from '../lib/time.js';
 
 const SCAN_LIMIT = 5;
 const SCAN_WINDOW_MINUTES = 60;
@@ -8,7 +9,7 @@ export function scanRateLimit(req: Request, res: Response, next: NextFunction): 
   const ip = req.ip || req.socket.remoteAddress || 'unknown';
   const db = getDb();
 
-  const windowStart = new Date(Date.now() - SCAN_WINDOW_MINUTES * 60 * 1000).toISOString();
+  const windowStart = toSqlTime(new Date(Date.now() - SCAN_WINDOW_MINUTES * 60 * 1000));
 
   db.prepare(`DELETE FROM scan_rate_limits WHERE window_start < ?`).run(windowStart);
 

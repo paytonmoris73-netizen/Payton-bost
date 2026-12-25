@@ -55,7 +55,8 @@ router.get('/stats', (req: Request, res: Response) => {
 
 router.get('/uptime-history', (req: Request, res: Response) => {
   const db = getDb();
-  const days = Math.min(parseInt(req.query.days as string) || 14, 90);
+  const parsed = parseInt(String(req.query.days ?? ''), 10);
+  const days = Number.isFinite(parsed) && parsed >= 1 ? Math.min(parsed, 90) : 14;
 
   const data = db.prepare(
     `SELECT DATE(cr.started_at) as date,

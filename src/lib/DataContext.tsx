@@ -21,10 +21,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => setTick(t => t + 1), []);
 
   useEffect(() => {
-    isBackendAvailable().then(available => {
-      setBackendAvailable(available);
-      setLoading(false);
-    });
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const check = () => {
+      isBackendAvailable().then(available => {
+        if (cancelled) return;
+        setBackendAvailable(available);
+        setLoading(false);
+        // If the API isn't up yet (for example it starts a few seconds after
+        // the frontend), keep checking so the app switches to live data
+        // without a manual reload.
+        if (!available) retry = setTimeout(check, 5000);
+      });
+    };
+    check();
+
+    return () => {
+      cancelled = true;
+      if (retry) clearTimeout(retry);
+    };
   }, [tick]);
 
   return (
@@ -52,11 +68,15 @@ export function useApi<T>(fetcher: () => Promise<T>, deps: any[] = []) {
       setLoading(false);
       return;
     }
+    // Ignore a response that arrives after the page changed or a newer
+    // request started, so stale data never overwrites fresh data.
+    let current = true;
     setLoading(true);
     setError(null);
     fetcher()
-      .then(d => { setData(d); setLoading(false); })
-      .catch(e => { setError(e.message); setLoading(false); });
+      .then(d => { if (current) { setData(d); setLoading(false); } })
+      .catch(e => { if (current) { setError(e.message); setLoading(false); } });
+    return () => { current = false; };
   }, [backendAvailable, tick, ...deps]);
 
   return { data, error, loading, refetch, backendAvailable };

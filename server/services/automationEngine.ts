@@ -1,6 +1,7 @@
 import { v4 as uuid } from 'uuid';
 import { getDb } from '../db/schema.js';
 import { createAlert } from './alertManager.js';
+import { parseDbTime } from '../lib/time.js';
 
 export interface AutomationRule {
   id: string;
@@ -41,7 +42,7 @@ export async function evaluateAutomationRules(
     try {
       if (rule.last_triggered_at) {
         const cooldownMs = (rule.cooldown_minutes || 60) * 60 * 1000;
-        const lastTriggered = new Date(rule.last_triggered_at).getTime();
+        const lastTriggered = parseDbTime(rule.last_triggered_at);
         if (Date.now() - lastTriggered < cooldownMs) continue;
       }
 

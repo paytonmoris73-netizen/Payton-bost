@@ -2,6 +2,7 @@ import { v4 as uuid } from 'uuid';
 import { getDb } from '../db/schema.js';
 import { updateBaselines, detectAnomalies, resolveAnomalies, generatePredictions, calculateHealthScore, generateInsights } from './aiEngine.js';
 import { evaluateAutomationRules, createDefaultRules } from './automationEngine.js';
+import { hoursSince } from '../lib/time.js';
 
 // Run the full AI analysis pipeline after each monitoring cycle
 export async function runProtectionAnalysis(websiteId: string): Promise<void> {
@@ -45,9 +46,7 @@ export async function runProtectionAnalysis(websiteId: string): Promise<void> {
       `SELECT created_at FROM insights WHERE workspace_id = ? ORDER BY created_at DESC LIMIT 1`
     ).get(website.workspace_id) as any;
 
-    const hoursSinceLastInsight = lastInsight
-      ? (Date.now() - new Date(lastInsight.created_at).getTime()) / (1000 * 60 * 60)
-      : Infinity;
+    const hoursSinceLastInsight = hoursSince(lastInsight?.created_at);
 
     if (hoursSinceLastInsight >= 24) {
       generateInsights(website.workspace_id);

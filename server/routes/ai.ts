@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { getDb } from '../db/schema.js';
+import { toSqlTime } from '../lib/time.js';
 import { calculateHealthScore, generateInsights } from '../services/aiEngine.js';
 import { getProtectionSummary, getProtectionTimeline } from '../services/protectionService.js';
 
@@ -15,7 +16,7 @@ router.get('/protection-summary', (req: Request, res: Response) => {
 // GET /api/ai/protection-timeline — protection event timeline
 router.get('/protection-timeline', (req: Request, res: Response) => {
   const workspaceId = (req as any).workspaceId;
-  const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+  const limit = Math.min(Math.max(parseInt(req.query.limit as string) || 50, 1), 200);
   const timeline = getProtectionTimeline(workspaceId, limit);
   res.json({ events: timeline });
 });
@@ -58,7 +59,7 @@ router.patch('/anomalies/:id/status', (req: Request, res: Response) => {
     return;
   }
 
-  const resolvedAt = (status === 'resolved' || status === 'false_positive') ? new Date().toISOString() : null;
+  const resolvedAt = (status === 'resolved' || status === 'false_positive') ? toSqlTime() : null;
   db.prepare(`UPDATE anomalies SET status = ?, resolved_at = COALESCE(?, resolved_at) WHERE id = ?`)
     .run(status, resolvedAt, req.params.id);
 

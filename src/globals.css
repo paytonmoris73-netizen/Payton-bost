@@ -193,3 +193,45 @@ ul, ol {
   background: var(--color-primary-muted);
   color: var(--color-text);
 }
+
+/* Plain link-style button for pages that render outside the main layout
+   (error and not-found pages). Matches the secondary Button look. */
+.lg-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  cursor: pointer;
+}
+.lg-button:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+}
+
+/* Responsive layout, applied on every page.
+   Two-column inline grids stack on tablets and phones; side panels
+   (Dashboard quick actions, Settings tabs) stack too. */
+@media (max-width: 900px) {
+  div[style*="grid-template-columns: 1fr 1fr;"],
+  div[style*="grid-template-columns: 1fr 280px"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+@media (max-width: 768px) {
+  div[style*="grid-template-columns: 200px 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+/* Very small phones (320 to 375px): three-up stat rows get tight. */
+@media (max-width: 380px) {
+  div[style*="grid-template-columns: 1fr 1fr 1fr"] {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}

@@ -317,4 +317,18 @@ const migrations: { version: number; sql: string }[] = [
       CREATE INDEX idx_protection_events_created ON protection_events(created_at);
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- Normalize timestamps that were written as ISO strings ("...T...Z") to
+      -- SQLite's UTC text format, so time-window comparisons with
+      -- datetime('now', ...) are correct. Values are converted, not removed.
+      UPDATE check_runs SET started_at = datetime(started_at) WHERE started_at LIKE '%T%' AND datetime(started_at) IS NOT NULL;
+      UPDATE check_runs SET completed_at = datetime(completed_at) WHERE completed_at LIKE '%T%' AND datetime(completed_at) IS NOT NULL;
+      UPDATE websites SET last_checked_at = datetime(last_checked_at) WHERE last_checked_at LIKE '%T%' AND datetime(last_checked_at) IS NOT NULL;
+      UPDATE monitored_pages SET last_checked_at = datetime(last_checked_at) WHERE last_checked_at LIKE '%T%' AND datetime(last_checked_at) IS NOT NULL;
+      UPDATE anomalies SET resolved_at = datetime(resolved_at) WHERE resolved_at LIKE '%T%' AND datetime(resolved_at) IS NOT NULL;
+      UPDATE scan_rate_limits SET window_start = datetime(window_start) WHERE window_start LIKE '%T%' AND datetime(window_start) IS NOT NULL;
+    `,
+  },
 ];

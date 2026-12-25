@@ -1,13 +1,13 @@
 {
   "name": "leadguard",
   "version": "1.0.0",
-  "description": "LeadGuard — website protection for businesses that depend on their online presence.",
+  "description": "LeadGuard \u2014 website protection for businesses that depend on their online presence.",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:server": "tsx watch server/index.ts",
-    "dev:all": "npm run dev:server & npm run dev",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",

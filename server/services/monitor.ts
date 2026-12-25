@@ -4,11 +4,60 @@ import { validateUrl, validateRedirectUrl } from './urlValidator.js';
 import { detectIssues } from './issueDetector.js';
 import tls from 'tls';
 import { URL } from 'url';
+import { toSqlTime } from '../lib/time.js';
 
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const MAX_LINKS_PER_SCAN = 25;
+
+/**
+ * Reads at most `maxBytes` of a response body and then stops the download,
+ * instead of buffering the whole response before truncating it.
+ */
+export async function readBodyLimited(resp: Response, maxBytes = MAX_RESPONSE_BYTES): Promise<string> {
+  if (!resp.body) return '';
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let received = 0;
+  let text = '';
+  try {
+    while (received < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value.byteLength + received > maxBytes ? value.subarray(0, maxBytes - received) : value;
+      received += chunk.byteLength;
+      text += decoder.decode(chunk, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return text;
+}
+
+/**
+ * Fetches a URL without following redirects automatically. Each redirect
+ * target is checked with the SSRF validator before it is requested, so a
+ * public site can't bounce a check to an internal address.
+ */
+export async function fetchWithSafeRedirects(url: string, init: RequestInit, maxRedirects = MAX_REDIRECTS): Promise<Response> {
+  let current = url;
+  let resp = await fetch(current, { ...init, redirect: 'manual' });
+  let count = 0;
+  while (resp.status >= 300 && resp.status < 400 && count < maxRedirects) {
+    const location = resp.headers.get('location');
+    if (!location) break;
+    const next = new URL(location, current).toString();
+    const check = await validateRedirectUrl(next, new URL(current).hostname);
+    if (!check.valid) break;
+    resp.body?.cancel().catch(() => {});
+    current = next;
+    resp = await fetch(current, { ...init, redirect: 'manual' });
+    count++;
+  }
+  return resp;
+}
 
 export interface CheckResult {
   id: string;
@@ -28,7 +77,7 @@ export async function runAvailabilityCheck(websiteId: string): Promise<CheckResu
   if (!website) throw new Error(`Website ${websiteId} not found`);
 
   const checkId = uuid();
-  const startedAt = new Date().toISOString();
+  const startedAt = toSqlTime();
 
   db.prepare(`INSERT INTO check_runs (id, website_id, check_type, started_at, status) VALUES (?, ?, 'availability', ?, 'running')`)
     .run(checkId, websiteId, startedAt);
@@ -45,7 +94,7 @@ export async function runAvailabilityCheck(websiteId: string): Promise<CheckResu
     result = { id: checkId, websiteId, pageId: null, checkType: 'availability', status: 'error', httpStatus: null, responseTimeMs: null, errorMessage: err.message || 'Unknown error', resultData: null };
   }
 
-  const completedAt = new Date().toISOString();
+  const completedAt = toSqlTime();
   db.prepare(`UPDATE check_runs SET completed_at = ?, status = ?, http_status = ?, response_time_ms = ?, error_message = ?, result_data = ? WHERE id = ?`)
     .run(completedAt, result.status, result.httpStatus, result.responseTimeMs, result.errorMessage, result.resultData ? JSON.stringify(result.resultData) : null, checkId);
 
@@ -64,7 +113,7 @@ export async function runPageCheck(websiteId: string, pageId: string): Promise<C
   if (!page) throw new Error(`Page ${pageId} not found`);
 
   const checkId = uuid();
-  const startedAt = new Date().toISOString();
+  const startedAt = toSqlTime();
   const fullUrl = new URL(page.url, page.website_url).href;
 
   db.prepare(`INSERT INTO check_runs (id, website_id, page_id, check_type, started_at, status) VALUES (?, ?, ?, 'page', ?, 'running')`)
@@ -82,7 +131,7 @@ export async function runPageCheck(websiteId: string, pageId: string): Promise<C
     result = { id: checkId, websiteId, pageId, checkType: 'page', status: 'error', httpStatus: null, responseTimeMs: null, errorMessage: err.message || 'Unknown error', resultData: null };
   }
 
-  const completedAt = new Date().toISOString();
+  const completedAt = toSqlTime();
   db.prepare(`UPDATE check_runs SET completed_at = ?, status = ?, http_status = ?, response_time_ms = ?, error_message = ?, result_data = ? WHERE id = ?`)
     .run(completedAt, result.status, result.httpStatus, result.responseTimeMs, result.errorMessage, result.resultData ? JSON.stringify(result.resultData) : null, checkId);
 
@@ -132,7 +181,7 @@ async function performHttpCheck(
     const responseTimeMs = Math.round(performance.now() - start);
     const httpStatus = resp.status;
 
-    const body = await resp.text().then(t => t.slice(0, MAX_RESPONSE_BYTES));
+    const body = await readBodyLimited(resp);
     const contentLength = parseInt(resp.headers.get('content-length') || '0', 10);
 
     let status: 'success' | 'warning' | 'error';
@@ -192,7 +241,7 @@ export async function checkSsl(websiteId: string): Promise<CheckResult> {
   if (!website) throw new Error(`Website ${websiteId} not found`);
 
   const checkId = uuid();
-  const startedAt = new Date().toISOString();
+  const startedAt = toSqlTime();
   db.prepare(`INSERT INTO check_runs (id, website_id, check_type, started_at, status) VALUES (?, ?, 'ssl', ?, 'running')`)
     .run(checkId, websiteId, startedAt);
 
@@ -205,6 +254,8 @@ export async function checkSsl(websiteId: string): Promise<CheckResult> {
       return result;
     }
 
+    const sslValidation = await validateUrl(website.url);
+    if (!sslValidation.valid) throw new Error(sslValidation.error || 'URL validation failed');
     const certInfo = await getSslCertInfo(parsed.hostname, parseInt(parsed.port || '443', 10));
     const now = Date.now();
     const expiresAt = certInfo.validTo ? new Date(certInfo.validTo).getTime() : 0;
@@ -270,7 +321,7 @@ export async function checkLinks(websiteId: string): Promise<CheckResult> {
   if (!website) throw new Error(`Website ${websiteId} not found`);
 
   const checkId = uuid();
-  const startedAt = new Date().toISOString();
+  const startedAt = toSqlTime();
   db.prepare(`INSERT INTO check_runs (id, website_id, check_type, started_at, status) VALUES (?, ?, 'links', ?, 'running')`)
     .run(checkId, websiteId, startedAt);
 
@@ -279,20 +330,27 @@ export async function checkLinks(websiteId: string): Promise<CheckResult> {
     const baseUrl = new URL(website.url);
     const checked = new Set<string>();
     const brokenLinks: { page: string; link: string; status: number | null; error: string }[] = [];
+    const checkedLinks: string[] = [];
 
     for (const page of pages.slice(0, 5)) {
-      const pageUrl = new URL(page.url, website.url).href;
+      let pageUrl: string;
+      try { pageUrl = new URL(page.url, website.url).href; } catch { continue; }
       if (checked.has(pageUrl)) continue;
       checked.add(pageUrl);
 
+      // Pages must stay on the website's own host and pass the SSRF checks.
+      if (new URL(pageUrl).hostname !== baseUrl.hostname) continue;
+      const pageValidation = await validateUrl(pageUrl);
+      if (!pageValidation.valid) continue;
+
       try {
-        const resp = await fetch(pageUrl, {
+        const resp = await fetchWithSafeRedirects(pageUrl, {
           headers: { 'User-Agent': 'LeadGuard-LinkChecker/1.0' },
           signal: AbortSignal.timeout(10000),
         });
         if (!resp.ok) continue;
 
-        const html = await resp.text().then(t => t.slice(0, MAX_RESPONSE_BYTES));
+        const html = await readBodyLimited(resp);
         const linkMatches = html.matchAll(/href=["']([^"']+)["']/gi);
 
         let linkCount = 0;
@@ -307,14 +365,14 @@ export async function checkLinks(websiteId: string): Promise<CheckResult> {
           const linkHref = linkUrl.href;
           if (checked.has(linkHref)) continue;
           checked.add(linkHref);
+          checkedLinks.push(linkHref);
           linkCount++;
 
           try {
-            const linkResp = await fetch(linkHref, {
+            const linkResp = await fetchWithSafeRedirects(linkHref, {
               method: 'HEAD',
               headers: { 'User-Agent': 'LeadGuard-LinkChecker/1.0' },
               signal: AbortSignal.timeout(8000),
-              redirect: 'follow',
             });
             if (linkResp.status >= 400) {
               brokenLinks.push({ page: pageUrl, link: linkHref, status: linkResp.status, error: `HTTP ${linkResp.status}` });
@@ -330,7 +388,7 @@ export async function checkLinks(websiteId: string): Promise<CheckResult> {
     const result: CheckResult = {
       id: checkId, websiteId, pageId: null, checkType: 'links', status, httpStatus: null, responseTimeMs: null,
       errorMessage: brokenLinks.length > 0 ? `Found ${brokenLinks.length} broken link(s)` : null,
-      resultData: { brokenLinks, checkedCount: checked.size },
+      resultData: { brokenLinks, checkedLinks, checkedCount: checked.size },
     };
 
     db.prepare(`UPDATE check_runs SET completed_at = datetime('now'), status = ?, error_message = ?, result_data = ? WHERE id = ?`)
@@ -404,7 +462,7 @@ export async function runPublicScan(url: string): Promise<{
       scanRedirects++;
     }
     const responseTime = Math.round(performance.now() - start);
-    const body = await resp.text().then(t => t.slice(0, MAX_RESPONSE_BYTES));
+    const body = await readBodyLimited(resp);
 
     checks.push({
       category: 'Availability', name: 'Website Reachable',
@@ -462,7 +520,7 @@ export async function runPublicScan(url: string): Promise<{
       try {
         const v = await validateUrl(link);
         if (!v.valid) continue;
-        const lr = await fetch(link, { method: 'HEAD', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'LeadGuard-Scanner/1.0' } });
+        const lr = await fetchWithSafeRedirects(link, { method: 'HEAD', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'LeadGuard-Scanner/1.0' } });
         if (lr.status >= 400) brokenCount++;
       } catch { brokenCount++; }
     }

@@ -1,6 +1,7 @@
 import { getDb } from '../db/schema.js';
 import { runAvailabilityCheck, runPageCheck, checkSsl, checkLinks } from './monitor.js';
 import { runProtectionAnalysis } from './protectionService.js';
+import { hoursSince } from '../lib/time.js';
 
 const MAX_CONCURRENT_CHECKS = 5;
 const POLL_INTERVAL_MS = 10000;
@@ -35,8 +36,22 @@ export function stopScheduler(): void {
   console.log('[scheduler] Stopped monitoring scheduler');
 }
 
+/** Marks checks left 'running' by a previous server process as failed. */
+export function recoverInterruptedChecks(): number {
+  const db = getDb();
+  const interrupted = db.prepare(
+    `UPDATE check_runs SET status = 'error', completed_at = datetime('now'), error_message = 'Check was interrupted because the server stopped' WHERE status = 'running'`
+  ).run();
+  if (interrupted.changes > 0) {
+    console.log(`[scheduler] Marked ${interrupted.changes} interrupted check(s) as failed`);
+  }
+  return interrupted.changes;
+}
+
 function recoverOverdueJobs(): void {
   const db = getDb();
+  recoverInterruptedChecks();
+
   const overdue = db.prepare(
     `UPDATE websites SET next_check_at = datetime('now') WHERE monitoring_enabled = 1 AND (next_check_at IS NULL OR next_check_at < datetime('now', '-1 hour'))`
   ).run();
@@ -93,9 +108,7 @@ async function runWebsiteChecks(website: any): Promise<void> {
       `SELECT started_at FROM check_runs WHERE website_id = ? AND check_type = 'ssl' ORDER BY started_at DESC LIMIT 1`
     ).get(website.id) as any;
 
-    const sslHoursAgo = lastSsl
-      ? (Date.now() - new Date(lastSsl.started_at).getTime()) / (1000 * 60 * 60)
-      : Infinity;
+    const sslHoursAgo = hoursSince(lastSsl?.started_at);
 
     if (sslHoursAgo >= SSL_CHECK_INTERVAL_HOURS) {
       try { await checkSsl(website.id); } catch (err) {
@@ -107,9 +120,7 @@ async function runWebsiteChecks(website: any): Promise<void> {
       `SELECT started_at FROM check_runs WHERE website_id = ? AND check_type = 'links' ORDER BY started_at DESC LIMIT 1`
     ).get(website.id) as any;
 
-    const linkHoursAgo = lastLinks
-      ? (Date.now() - new Date(lastLinks.started_at).getTime()) / (1000 * 60 * 60)
-      : Infinity;
+    const linkHoursAgo = hoursSince(lastLinks?.started_at);
 
     if (linkHoursAgo >= LINK_CHECK_INTERVAL_HOURS) {
       try { await checkLinks(website.id); } catch (err) {

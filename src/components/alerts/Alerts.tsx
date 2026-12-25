@@ -9,6 +9,7 @@ import { alerts as mockAlerts, DEMO_LABEL } from '../../data/mockData';
 import { formatRelativeTime } from '../../lib/utils';
 import { useData, useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { InlineError } from '../ui/InlineError';
 
 function normalizeAlert(a: any, fromApi: boolean) {
   if (!fromApi) return a;
@@ -39,6 +40,7 @@ export function Alerts() {
     ? (apiData as any).alerts.map((a: any) => normalizeAlert(a, true))
     : demoAlertList;
   const isDemo = !backendAvailable;
+  const [actionError, setActionError] = useState('');
 
   const unreadCount = backendAvailable && apiData
     ? (apiData as any).unreadCount
@@ -46,7 +48,9 @@ export function Alerts() {
 
   const markAllRead = async () => {
     if (backendAvailable) {
-      try { await api.alerts.markAllRead(); refetch(); } catch { /* ignore */ }
+      setActionError('');
+      try { await api.alerts.markAllRead(); refetch(); }
+      catch (e: any) { setActionError(e?.message || 'Alerts could not be marked as read.'); }
     } else {
       setDemoAlertList(prev => prev.map(a => ({ ...a, read: true })));
     }
@@ -58,7 +62,7 @@ export function Alerts() {
         await api.alerts.markRead(id);
         setLocalReadSet(prev => new Set(prev).add(id));
         refetch();
-      } catch { /* ignore */ }
+      } catch (e: any) { setActionError(e?.message || 'The alert could not be marked as read.'); }
     } else {
       setDemoAlertList(prev => prev.map(a => a.id === id ? { ...a, read: !a.read } : a));
     }
@@ -100,6 +104,7 @@ export function Alerts() {
 
   return (
     <div>
+      <InlineError message={actionError} onDismiss={() => setActionError('')} />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-0.03em' }}>Alerts</h1>

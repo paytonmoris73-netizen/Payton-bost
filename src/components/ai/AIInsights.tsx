@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
 import { useApi } from '../../lib/DataContext';
 import { api } from '../../lib/api';
+import { formatDate, formatDateTime } from '../../lib/utils';
 
 export function AIInsights() {
   const [activeTab, setActiveTab] = useState<'overview' | 'anomalies' | 'predictions' | 'insights'>('overview');
@@ -217,7 +218,7 @@ function OverviewTab({ summary, timeline, anomalies, predictions, insights, onRe
                   <div style={{ fontSize: '13px', fontWeight: 500 }}>{e.title}</div>
                   <div style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', marginTop: '2px' }}>{e.description}</div>
                   <div style={{ fontSize: '11px', color: 'var(--color-text-tertiary)', marginTop: '4px' }}>
-                    {new Date(e.createdAt).toLocaleString()}
+                    {formatDateTime(e.createdAt)}
                   </div>
                 </div>
               </div>
@@ -394,7 +395,7 @@ function PredictionCard({ prediction, onRefetch }: { prediction: any; onRefetch:
           <div style={{ display: 'flex', gap: '16px', marginBottom: '8px' }}>
             <MetricChip label="Confidence" value={`${Math.round((prediction.confidence || 0) * 100)}%`} />
             {prediction.predicted_at && (
-              <MetricChip label="Expected" value={new Date(prediction.predicted_at).toLocaleDateString()} />
+              <MetricChip label="Expected" value={formatDate(prediction.predicted_at)} />
             )}
           </div>
           {prediction.recommendation && (

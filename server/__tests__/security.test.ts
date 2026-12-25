@@ -1,14 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-const BASE = 'http://localhost:3001/api';
+import { startTestServer, makeRequester, type TestServer } from './helpers/testServer';
 
-async function req(path: string, options?: RequestInit) {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    ...options,
-  });
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
+let server: TestServer;
+beforeAll(async () => { server = await startTestServer(); });
+afterAll(async () => { await server?.close(); });
+
+const req = makeRequester(() => server.base);
 
 describe('Security: AI Endpoint Authorization', () => {
   it('rejects anomaly status update for non-existent ID', async () => {

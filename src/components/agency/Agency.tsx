@@ -32,7 +32,7 @@ export function Agency() {
       </div>
 
       {/* Stats */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '12px', marginBottom: '32px' }}>
         {[
           { label: 'Total Clients', value: agencyClients.length, icon: <Users size={18} />, bg: 'var(--color-primary-muted)', color: 'var(--color-primary)' },
           { label: 'Total Websites', value: totalWebsites, icon: <Globe size={18} />, bg: 'var(--color-info-muted)', color: 'var(--color-info)' },
@@ -57,7 +57,7 @@ export function Agency() {
       </div>
 
       {/* Client cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))', gap: '16px' }}>
         {filtered.map(client => {
           const healthPct = client.websites > 0 ? Math.round((client.healthyWebsites / client.websites) * 100) : 100;
           return (
