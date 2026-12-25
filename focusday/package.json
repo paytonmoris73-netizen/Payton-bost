@@ -1,7 +1,7 @@
 {
   "name": "focusday",
   "version": "0.1.0",
-  "description": "FocusDay — turn a messy brain-dump into a realistic plan for today.",
+  "description": "FocusDay \u2014 turn a messy brain-dump into a realistic plan for today.",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,8 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "metrics": "tsx server/metrics.ts"
+    "metrics": "tsx server/metrics.ts",
+    "check:ai": "tsx server/ai-check.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.32.1",

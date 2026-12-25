@@ -104,7 +104,11 @@ cp .env.example .env     # optional: add ANTHROPIC_API_KEY for AI planning
 npm run dev              # http://localhost:5174
 ```
 
-Without an API key the app runs in **demo mode** with a simple built-in planner. You still need to
+Without an API key the app runs in **demo mode** with a simple built-in planner.
+
+To check real AI plans before testers see them, set `ANTHROPIC_API_KEY` and run `npm run check:ai`
+(`server/ai-check.ts`): 12 varied brain-dumps and 3 "I'm stuck" requests, checked against the planner's rules, with
+every plan printed so you can read it. You still need to
 create an account (stored locally in `./data`).
 
 ## Layout

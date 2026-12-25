@@ -5,10 +5,14 @@ interface Props {
   message: string;
   enabled: boolean;
   price: string | null;
+  /** Pro's daily limits from the server (`/api/me` tiers), so this copy can't drift from what's enforced. */
+  proLimits?: { plan: number; unstick: number };
   onClose?: () => void;
 }
 
-export default function Paywall({ message, enabled, price, onClose }: Props) {
+export default function Paywall({ message, enabled, price, proLimits, onClose }: Props) {
+  const plans = proLimits?.plan ?? 20;
+  const unstick = proLimits?.unstick ?? 100;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,9 +32,9 @@ export default function Paywall({ message, enabled, price, onClose }: Props) {
       <span className="badge">FocusDay Pro</span>
       <h2>{message}</h2>
       <ul className="perks">
-        <li>Plan as many days as you need (up to 20 a day)</li>
-        <li>Unlimited “I'm stuck” help</li>
-        <li>Everything syncs across your devices</li>
+        <li>Up to {plans} AI plans a day</li>
+        <li>Up to {unstick} “I'm stuck” helps a day</li>
+        <li>Everything in Free, including sync across your devices</li>
       </ul>
       {enabled ? (
         <button className="primary big" onClick={upgrade} disabled={busy}>

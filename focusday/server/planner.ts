@@ -75,7 +75,7 @@ function normalizePlan(raw: unknown, demo: boolean): Plan {
 /** Simple local planner used when no API key is configured, so the app is always usable. */
 function demoPlan(req: PlanRequest): Plan {
   const items = req.dump
-    .split(/\n|;|•|\d+\.\s/)
+    .split(/\n|;|,|•|\d+\.\s/)
     .map((s) => s.replace(/^[-*\s]+/, "").trim())
     .filter((s) => s.length > 1);
   const maxTasks = req.energy === "low" ? 3 : req.energy === "ok" ? 5 : 6;

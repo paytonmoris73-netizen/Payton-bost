@@ -371,6 +371,7 @@ export default function App() {
               message={paywall}
               enabled={me.billing.enabled}
               price={me.billing.price}
+              proLimits={me.tiers?.pro}
               onClose={() => setPaywall(null)}
             />
           )}

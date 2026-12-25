@@ -232,19 +232,25 @@ that's your answer.
 
 Known gaps from the build. Most can burn a whole session if you find them live.
 
-1. **AI plan quality is unverified.** All tests ran in demo mode. Run 10 to 15 varied brain-dumps yourself first
-   (messy, very short, very long, emotional, non-English) and read every plan. Look for padding, silly tasks, and
+1. **AI plan quality is unverified.** All tests ran in demo mode. Run `npm run check:ai` with your real
+   `ANTHROPIC_API_KEY` set: it sends 12 varied brain-dumps (messy, very short, very long, emotional, Spanish, duplicates,
+   not enough time, a planted instruction) plus 3 "I'm stuck" requests through the real planner, flags rule breaks
+   (over the 70% time budget, too many tasks for the energy level, dropped items, long titles, weak first steps) and
+   prints every plan. About 15 API calls. Then read every plan yourself. Look for padding, silly tasks, and
    plans that ignore the energy setting. Check the server log for parse failures.
-2. ~~The focus timer can drift.~~ **Fixed:** it now computes time left from the clock, so locked phones and background tabs stay accurate. Still glance at it on a real phone.
-3. **Only tested in desktop Chromium at phone size.** Test on a real iPhone (Safari) and a real Android phone.
+2. ~~The upgrade screen promised unlimited "I'm stuck" help.~~ **Fixed:** it now shows Pro's real daily limits from the
+   server (up to 20 plans and 100 "I'm stuck" a day), like the landing page, and no longer lists sync as a Pro perk
+   (free accounts sync too).
+3. ~~The focus timer can drift.~~ **Fixed:** it now computes time left from the clock, so locked phones and background tabs stay accurate. Still glance at it on a real phone.
+4. **Only tested in desktop Chromium at phone size.** Test on a real iPhone (Safari) and a real Android phone.
    Pay attention to the time picker, the keyboard covering the text area, and signing in.
-4. **Email deliverability** (section 3).
-5. **Reminders are email only.** If participants say "I'd need a phone notification", that's a major finding: push
+5. **Email deliverability** (section 3).
+6. **Reminders are email only.** If participants say "I'd need a phone notification", that's a major finding: push
    notifications are the logical next build.
-6. **One plan per day on the free tier.** A participant who wants to redo their plan in the session will hit the
+7. **One plan per day on the free tier.** A participant who wants to redo their plan in the session will hit the
    paywall. That's useful to observe, but have the quota reset ready (appendix F) so you can continue.
-7. **Daily limits reset at midnight UTC**, not local time, so an evening user may see odd resets.
-8. Plans **can't be edited by hand**: you can only complete, skip, or start over. Expect people to ask for it.
+8. **Daily limits reset at midnight UTC**, not local time, so an evening user may see odd resets.
+9. Plans **can't be edited by hand**: you can only complete, skip, or start over. Expect people to ask for it.
 
 ## 9. Making sense of it (week 3)
 
