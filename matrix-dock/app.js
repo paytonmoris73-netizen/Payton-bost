@@ -5,7 +5,7 @@
   var TOKEN = 'matrixdock.token', TIERS = { standard: 'Standard', pro: 'Pro', archer: 'Archer Matrix' };
   var STATUS = { pending: 'waiting', confirmed: 'confirmed', rejected: 'refused', cancelled: 'cancelled', refunded: 'refunded', active: 'active', paused: 'paused', ended: 'ended' };
   var S = null, token = read(), tab = 'shop', ownerView = 'requests';
-  var mode = 'login', term = 'month', busy = false, snapshot = '', seenWaiting = null, shownPoints = 0, latest = 0, drawn = '';
+  var mode = 'login', term = 'month', busy = false, snapshot = '', seenWaiting = null, seenUnlocks = null, shownPoints = 0, latest = 0, drawn = '';
 
   function read() {
     try { return sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; }
@@ -61,6 +61,9 @@
         var n = waitingCount();
         if (seenWaiting !== null && n > seenWaiting) { toast('New request just came in!'); FX.burst(); }
         seenWaiting = n;
+        var unlocks = s.requests.filter(function (r) { return r.kind === 'points'; });
+        if (seenUnlocks !== null && unlocks.length > seenUnlocks) toast(unlocks[0].username + ' unlocked ' + unlocks[0].name + ' with points');
+        seenUnlocks = unlocks.length;
       }
       if (quiet && next === snapshot) return;
       // don't yank the page out from under someone who is typing
@@ -119,7 +122,7 @@
     btn.disabled = true; err.textContent = '';
     api.call(mode, { username: f.username.value, password: f.password.value, agreed: !!(f.agreed && f.agreed.checked) }).then(function (res) {
       keep(res.token, remember);
-      tab = 'shop'; ownerView = 'requests'; snapshot = ''; seenWaiting = null;
+      tab = 'shop'; ownerView = 'requests'; snapshot = ''; seenWaiting = null; seenUnlocks = null;
       return refresh().then(function () { if (S) { FX.burst(); toast('Welcome, ' + S.me.username); } });
     }).catch(function (e) {
       err.textContent = e.message;
@@ -217,11 +220,15 @@
         (items.length ? '<div class="grid">' + items.map(function (i) {
           var price = term === 'year' ? i.priceYear : i.price, sold = term === 'month' || i.priceYear > 0;
           var short = i.pointsPrice - S.me.points, arch = i.tier === 'archer';
+          var until = S.plans.reduce(function (end, p) {
+            return p.userId === S.me.id && p.name === i.name && p.status === 'active' && !expired(p) && p.endsAt > end ? p.endsAt : end;
+          }, '');
           var card = '<article class="glass card"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span><h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
+            (until ? '<p class="status active">✓ Unlocked until ' + day(until) + '</p>' : '') +
             '<div class="stack"><div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div><span class="mut">' + (sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Monthly only') + '</span>' +
             '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
             (i.pointsPrice ? '<button class="btn" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
-              (short > 0 ? short + ' more points to unlock' : 'Use ' + i.pointsPrice + ' points · 1 month') + '</button>' : '') + '</div></article>';
+              (short > 0 ? short + ' more points to unlock' : 'Unlock with ' + i.pointsPrice + ' points · 1 month') + '</button>' : '') + '</div></article>';
           return arch ? '<div class="arch"><i class="halo"></i><i class="chain left"></i><i class="chain right"></i>' + card +
             '</div>' : card;
         }).join('') + '</div>' : '<h2>Plans</h2>' + empty('No plans here yet.'));
@@ -229,7 +236,7 @@
     mine: function () {
       var plans = S.plans.filter(function (p) { return p.userId === S.me.id; });
       return '<h2>My plans</h2>' + (plans.length ? plans.map(function (p) { return planRow(p, false); }).join('')
-        : empty('You have no plans yet. Once the owner confirms your request, it shows up here.<br><br><button class="btn primary" data-do="tab" data-v="shop">See plans</button>'));
+        : empty('You have no plans yet. Unlock one with points, or send a payment and it shows here once the owner confirms.<br><br><button class="btn primary" data-do="tab" data-v="shop">See plans</button>'));
     },
     points: function () {
       var me = S.me, days = S.settings.expiryDays;
@@ -351,9 +358,12 @@
     },
     buyPoints: function (el, id) {
       var i = byId(S.items, id);
-      open('Use points: ' + esc(i.name), '<p>You have <b>' + S.me.points + '</b> points. This uses <b>' + i.pointsPrice + '</b>.</p>',
-        'Send to owner', function () {
-          act('send_request', { itemId: id, kind: 'points', expectedCost: i.pointsPrice }, sent);
+      open('Unlock ' + esc(i.name), '<p>You have <b>' + S.me.points + '</b> points. This uses <b>' + i.pointsPrice + '</b> and unlocks 1 month right away.</p>',
+        'Unlock now', function () {
+          act('send_request', { itemId: id, kind: 'points', expectedCost: i.pointsPrice }, function () {
+            tab = 'mine'; toast(i.name + ' unlocked!');
+            if (i.tier === 'archer') FX.arch(innerWidth / 2, innerHeight / 3, 1); else FX.burst();
+          });
         });
     },
     cancel: function (el, id) { sure('Cancel request?', 'Any points you used come straight back.', 'Yes, cancel it', function () { act('cancel_request', { id: id }, function () { toast('Cancelled'); }); }); },

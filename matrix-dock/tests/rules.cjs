@@ -95,20 +95,13 @@ async function run(call) {
   await rejects(points('pro', 1000), /Not enough/);
   await points('standard', 500);
   k = await state(kid);
-  assert.equal(k.me.points, 100);
-  r = k.requests.find(x => x.status === 'pending');
-  assert.deepEqual([r.kind, r.points, r.price, r.balanceAt], ['points', 500, 0, 600]);
-  await rejects(call('edit_request', { id: r.id, itemId: 'pro', term: 'month' }, boss), /changing/);
-  await call('decide_request', { id: r.id, decision: 'reject' }, boss);
-  assert.equal((await state(kid)).me.points, 600, 'refused points come back');
-  await points('standard', 500);
-  r = (await state(kid)).requests.find(x => x.status === 'pending');
-  await call('cancel_request', { id: r.id }, kid);
-  assert.equal((await state(kid)).me.points, 600, 'cancelled points come back');
-  await points('standard', 500);
-  r = (await state(kid)).requests.find(x => x.status === 'pending');
-  await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'standard', expectedTerm: 'month' }, boss);
-  assert.equal((await state(kid)).me.points, 100, 'no points earned on a points purchase');
+  assert.equal(k.me.points, 100, 'points are spent and nothing is earned');
+  r = k.requests.find(x => x.kind === 'points');
+  assert.deepEqual([r.status, r.points, r.price, r.balanceAt], ['confirmed', 500, 0, 600]);
+  assert.deepEqual(k.plans.filter(p => p.requestId === r.id).map(p => [p.name, p.status]), [['Standard', 'active']], 'unlocked at once');
+  await rejects(call('cancel_request', { id: r.id }, kid), /no longer/);
+  await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'standard', expectedTerm: 'month' }, boss), /already/);
+  await rejects(points('standard', 500), /Not enough/);
   await call('decide_request', { id: r.id, decision: 'refund' }, boss);
   k = await state(kid);
   assert.equal(k.me.points, 600);
@@ -123,6 +116,8 @@ async function run(call) {
 
   for (let i = 0; i < 5; i++) await money('standard', 100);
   await rejects(money('standard', 100), /5 requests/);
+  // a full queue of payments does not block unlocking with points
+  await points('standard', 500).catch(e => assert.match(e.message, /Not enough/));
 
   await rejects(call('adjust_points', { userId: kidId, delta: '' }, boss), /Points/);
   await call('adjust_points', { userId: kidId, delta: -5000 }, boss);

@@ -243,7 +243,7 @@ begin
     perform 1 from users where id = me.id for update;
     select * into cfg from config;
     if not (cfg.settings->>'shopOpen')::boolean then raise exception 'The shop is closed right now'; end if;
-    if (select count(*) from requests where user_id = me.id and status = 'pending') >= 5 then raise exception 'You already have 5 requests waiting'; end if;
+    if args->>'kind' = 'money' and (select count(*) from requests where user_id = me.id and status = 'pending') >= 5 then raise exception 'You already have 5 requests waiting'; end if;
     select * into it from items where id = args->>'itemId' and active;
     if it.id is null then raise exception 'That plan is no longer available'; end if;
     msg := clip(args->>'message', 300);
@@ -265,12 +265,18 @@ begin
     bal := balance(me.id);
     if k = 'points' then
       if bal < cost then raise exception 'Not enough points yet'; end if;
-      perform take_points(me.id, cost, 'Bought with points: ' || it.name);
+      perform take_points(me.id, cost, 'Unlocked with points: ' || it.name);
     end if;
     nm := 'MD-' || upper(substr(new_id(),1,6));
+    tok := new_id();
     insert into requests (id,code,user_id,item_id,name,tier,term,kind,price,points,pay_method,proof,message,balance_at)
-    values (new_id(), nm, me.id, it.id, it.name, it.tier, per, k,
+    values (tok, nm, me.id, it.id, it.name, it.tier, per, k,
       case when k = 'money' then cost else 0 end, case when k = 'money' then earned(cost, it.tier) else cost end, method, why, msg, bal);
+    -- Points are already proven, so the plan unlocks now. The owner can still refund it.
+    if k = 'points' then
+      update requests set status = 'confirmed' where id = tok;
+      perform add_plan(me.id, it.name, it.tier, per, tok);
+    end if;
     return jsonb_build_object('code', nm);
   end if;
 

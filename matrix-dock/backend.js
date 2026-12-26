@@ -232,7 +232,7 @@
     send_request: function (db, a, token) {
       var me = session(db, token);
       if (!db.settings.shopOpen) fail('The shop is closed right now');
-      if (db.requests.filter(function (r) { return r.userId === me.id && r.status === 'pending'; }).length >= 5) fail('You already have 5 requests waiting');
+      if (a.kind === 'money' && db.requests.filter(function (r) { return r.userId === me.id && r.status === 'pending'; }).length >= 5) fail('You already have 5 requests waiting');
       var item = db.items.find(function (i) { return i.id === a.itemId && i.active; });
       if (!item) fail('That plan is no longer available');
       var message = text(a.message, 300), proof = '', method = 'Points', term = 'month', cost;
@@ -253,7 +253,10 @@
         payMethod: method, proof: proof, message: message, status: 'pending', ownerMsg: '', balanceAt: balance(db, me.id), createdAt: now() };
       if (a.kind === 'points') {
         if (r.balanceAt < cost) fail('Not enough points yet');
-        takePoints(db, me.id, cost, 'Bought with points: ' + item.name);
+        takePoints(db, me.id, cost, 'Unlocked with points: ' + item.name);
+        // Points are already proven, so the plan unlocks now. The owner can still refund it.
+        r.status = 'confirmed';
+        addPlan(db, me.id, item, term, r.id);
       }
       db.requests.push(r);
       return { code: r.code };

@@ -34,8 +34,8 @@ window.DOCK_TERMS = {
       'After a plan is confirmed, refunds are up to the Owner. A refunded purchase ends that plan and takes back the points it earned. The site does not move any money or snacks; that is done in person.']],
     ['8. Points', [
       'You earn points when the Owner confirms a cash or snack purchase. How many depends on the price and the plan.',
-      'Points can buy one month of a plan that offers it. Points are not money, cannot be cashed out and cannot be moved to another person.',
-      'The Owner may set points to expire. The Points page shows if yours do. Points returned after a cancelled, refused or refunded points purchase count as new points.',
+      'Points can unlock one month of a plan that offers it, starting right away. Points are not money, cannot be cashed out and cannot be moved to another person.',
+      'The Owner may set points to expire. The Points page shows if yours do. Points returned after a refunded points purchase count as new points.',
       'The Owner may correct points that were added by mistake or unfairly.']],
     ['9. Gift codes', [
       'A gift code adds free points. Each account can use a code once.',

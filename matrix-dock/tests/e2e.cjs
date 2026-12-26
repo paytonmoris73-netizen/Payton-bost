@@ -110,14 +110,15 @@ const shots = process.argv[2];
     await tab('points'); await shot('6-points'); await noOverflow();
     await click('[data-do="code"]'); await fill('code', 'matrix25'); await ok(); await toast('+25 points');
     await points(625);
-    await tab('shop'); await click('[data-do="buyPoints"][data-id="standard"]'); await ok(); await toast('Sent!');
+    await tab('shop'); await click('[data-do="buyPoints"][data-id="standard"]'); await ok(); await toast('Standard unlocked!');
+    await page.locator('.row', { hasText: 'Standard' }).locator('.status.active').waitFor(); // unlocked with no owner step
     await points(125);
+    await tab('shop'); await page.getByText('Unlocked until').first().waitFor();
     await signOut();
 
     await signIn('boss', 'secret1');
     await tab('owner');
     await page.getByText('had 625 pts when sent').waitFor();
-    await click('[data-do="confirm"]'); await ok(); await toast('Confirmed');
     await click('[data-do="manage"]');
     await page.selectOption('#modal select', 'paused'); await fill('note', 'Paused!'); await ok(); await toast('Plan updated');
     await sub('plans'); await page.locator('.status.paused').waitFor(); await noOverflow();
