@@ -26,9 +26,21 @@
     return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
   }
 
+  // Snacks and gift cards: one-off items, handed over in person.
+  function treats() {
+    var t = function (id, name, art, price, pointsPrice, desc) {
+      return { id: id, name: name, category: 'treat', art: art, tier: 'standard', price: price, priceYear: 0, pointsPrice: pointsPrice, desc: desc, active: true };
+    };
+    return [
+      t('smarties', 'Smarties', 'smarties', 100, 500, 'A sealed box of Smarties.'),
+      t('cookies', 'Cookies', 'cookie', 100, 500, 'A pack of cookies.'),
+      t('chips', 'Chips', 'chips', 150, 750, 'A sealed bag of chips.'),
+      t('giftcard', 'Gift card', 'giftcard', 500, 2500, 'Ask the owner which stores are available.')
+    ];
+  }
   function seed() {
     var p = function (id, name, tier, price, priceYear, pointsPrice, desc) {
-      return { id: id, name: name, tier: tier, price: price, priceYear: priceYear, pointsPrice: pointsPrice, desc: desc, active: true };
+      return { id: id, name: name, category: 'plan', art: '', tier: tier, price: price, priceYear: priceYear, pointsPrice: pointsPrice, desc: desc, active: true };
     };
     return {
       settings: {
@@ -41,13 +53,19 @@
         p('standard', 'Standard', 'standard', 100, 200, 500, 'The everyday plan.'),
         p('pro', 'Pro', 'pro', 150, 225, 1000, 'More than Standard, and 1.5× points.'),
         p('archer', 'Archer Matrix', 'archer', 250, 300, 2000, 'The top plan, with double points.')
-      ],
+      ].concat(treats()),
+      treatsAdded: true,
       users: [], sessions: {}, requests: [], plans: [], ledger: []
     };
   }
 
   // Data saved by an earlier version gets the newer settings.
   function upgrade(db) {
+    if (!db.treatsAdded) {
+      db.items.forEach(function (i) { i.category = i.category || 'plan'; i.art = i.art || ''; });
+      db.items = db.items.concat(treats());
+      db.treatsAdded = true;
+    }
     if (db.settings.siteName === 'MATRIX DOCK') db.settings.siteName = 'Matrix Dock';
     if (db.settings.giftCode === undefined) { db.settings.giftCode = 'MATRIX25'; db.settings.giftPoints = 25; }
     return db;
@@ -123,7 +141,8 @@
     return Math.floor(cents / 100 * db.settings.pointsPerUnit * db.settings.mult[tier] + 1e-9);
   }
   function priceFor(item, term) {
-    if (term === 'month') return item.price;
+    if (item.category === 'treat') { if (term === 'once') return item.price; }
+    else if (term === 'month') return item.price;
     if (term === 'year' && item.priceYear) return item.priceYear;
     fail('That plan is not sold that way');
   }
@@ -196,14 +215,14 @@
       var expiring = db.ledger.filter(function (l) { return l.userId === me.id && l.remaining > 0 && l.expiresAt && live(l); })
         .sort(function (x, y) { return x.expiresAt.localeCompare(y.expiresAt); })[0];
       return {
-        me: { id: me.id, username: me.username, isOwner: me.isOwner, points: balance(db, me.id), nextExpiry: expiring ? { amount: expiring.remaining, at: expiring.expiresAt } : null },
+        me: { id: me.id, username: me.username, isOwner: me.isOwner, signedAt: me.signedAt || null, points: balance(db, me.id), nextExpiry: expiring ? { amount: expiring.remaining, at: expiring.expiresAt } : null },
         ownerExists: db.users.some(function (u) { return u.isOwner; }),
         settings: me.isOwner ? db.settings : Object.assign({}, db.settings, { giftCode: undefined }),
         items: db.items.filter(function (i) { return me.isOwner || i.active; }),
         requests: db.requests.filter(mine).map(named).sort(newest),
         plans: db.plans.filter(mine).map(named).sort(newest),
         history: db.ledger.filter(function (l) { return l.userId === me.id; }).sort(newest).slice(0, 50),
-        players: me.isOwner ? db.users.map(function (u) { return { id: u.id, username: u.username, isOwner: u.isOwner, points: balance(db, u.id), createdAt: u.createdAt }; }) : []
+        players: me.isOwner ? db.users.map(function (u) { return { id: u.id, username: u.username, isOwner: u.isOwner, signedAt: u.signedAt || null, points: balance(db, u.id), createdAt: u.createdAt }; }) : []
       };
     },
     claim_owner: function (db, a, token) {
@@ -249,9 +268,11 @@
       if (a.kind === 'money' && db.requests.filter(function (r) { return r.userId === me.id && r.status === 'pending'; }).length >= 5) fail('You already have 5 requests waiting');
       var item = db.items.find(function (i) { return i.id === a.itemId && i.active; });
       if (!item) fail('That plan is no longer available');
+      // Nothing can be ordered until the terms are signed with the member's own username.
+      if (!me.signedAt && String(a.signature || '').trim().toLowerCase() !== me.name) fail('Sign the Terms of Service first: type your username');
       var message = text(a.message, 300), proof = '', method = 'Points', term = 'month', cost;
       if (a.kind === 'money') {
-        term = a.term;
+        term = item.category === 'treat' ? 'once' : a.term;
         cost = priceFor(item, term);
         method = text(a.payMethod, 40);
         proof = text(a.proof, 300);
@@ -259,19 +280,21 @@
         if (proof.length < 3) fail('Tell us how and when you paid');
       } else if (a.kind === 'points') {
         cost = item.pointsPrice;
-        if (!cost) fail('That plan cannot be bought with points');
+        if (!cost) fail('That item cannot be bought with points');
+        if (item.category === 'treat') term = 'once';
       } else fail('Unknown choice');
       if (a.expectedCost !== cost) fail('The price changed. Please check it again');
-      var r = { id: uid(), code: 'MD-' + uid().slice(0, 6).toUpperCase(), userId: me.id, itemId: item.id, name: item.name, tier: item.tier, term: term, kind: a.kind,
+      var r = { id: uid(), code: 'MD-' + uid().slice(0, 6).toUpperCase(), userId: me.id, itemId: item.id, name: item.name, category: item.category, tier: item.tier, term: term, kind: a.kind,
         price: a.kind === 'money' ? cost : 0, points: a.kind === 'money' ? earned(db, item.tier, cost) : cost,
         payMethod: method, proof: proof, message: message, status: 'pending', ownerMsg: '', balanceAt: balance(db, me.id), createdAt: now() };
       if (a.kind === 'points') {
         if (r.balanceAt < cost) fail('Not enough points yet');
-        takePoints(db, me.id, cost, 'Unlocked with points: ' + item.name);
+        takePoints(db, me.id, cost, 'Bought with points: ' + item.name);
         // Points are already proven, so the plan unlocks now. The owner can still refund it.
         r.status = 'confirmed';
-        addPlan(db, me.id, item, term, r.id);
+        if (item.category === 'plan') addPlan(db, me.id, item, term, r.id);
       }
+      me.signedAt = me.signedAt || now();
       db.requests.push(r);
       return { code: r.code };
     },
@@ -298,7 +321,8 @@
       if (r.status !== 'pending') fail('Only waiting requests can be changed');
       if (a.itemId !== r.itemId || a.term !== r.term) {
         if (r.kind === 'points') fail('Refuse a points request instead of changing it');
-        var item = find(db.items, a.itemId, 'Plan'), cost = priceFor(item, a.term);
+        var item = find(db.items, a.itemId, 'Item'), cost = priceFor(item, a.term);
+        if (item.category !== (r.category || 'plan')) fail('Pick the same kind of item');
         r.itemId = item.id; r.name = item.name; r.tier = item.tier; r.term = a.term; r.price = cost; r.points = earned(db, item.tier, cost);
       }
       r.ownerMsg = text(a.message, 300);
@@ -308,7 +332,7 @@
       owner(db, token);
       var r = find(db.requests, a.id, 'Request');
       if (a.decision === 'refund') {
-        if (r.status !== 'confirmed') fail('Only confirmed requests can be refunded');
+        if (r.status !== 'confirmed' && r.status !== 'done') fail('Only confirmed requests can be refunded');
         r.status = 'refunded';
         db.plans.filter(function (p) { return p.requestId === r.id; }).forEach(function (gone) {
           // Time that was stacked on top of the refunded period moves back.
@@ -329,11 +353,16 @@
         }
         return {};
       }
+      if (a.decision === 'give') {
+        if (r.category !== 'treat' || r.status !== 'confirmed') fail('There is nothing to hand over');
+        r.status = 'done';
+        return {};
+      }
       if (r.status !== 'pending') fail('This request is already ' + r.status);
       if (a.decision === 'confirm') {
         if (a.expectedItemId !== r.itemId || a.expectedTerm !== r.term) fail('This request changed. Check it again');
         r.status = 'confirmed';
-        addPlan(db, r.userId, r, r.term, r.id);
+        if (r.category !== 'treat') addPlan(db, r.userId, r, r.term, r.id);
         if (r.kind === 'money' && r.points > 0) addPoints(db, r.userId, r.points, 'Purchase ' + r.code, r.id);
       } else if (a.decision === 'reject') {
         r.status = 'rejected';
@@ -353,15 +382,18 @@
     grant_plan: function (db, a, token) {
       owner(db, token);
       if (a.term !== 'month' && a.term !== 'year') fail('Pick month or year');
-      addPlan(db, find(db.users, a.userId, 'Member').id, find(db.items, a.itemId, 'Plan'), a.term);
+      var plan = find(db.items, a.itemId, 'Plan');
+      if (plan.category === 'treat') fail('That is not a plan');
+      addPlan(db, find(db.users, a.userId, 'Member').id, plan, a.term);
       return {};
     },
     save_item: function (db, a, token) {
       owner(db, token);
       var x = a.item, name = text(x.name, 40);
       if (!name) fail('Name is required');
-      if (TIERS.indexOf(x.tier) < 0) fail('Pick a level');
-      var data = { name: name, tier: x.tier, price: int(x.price, 0, 1000000, 'Price (in cents)'), priceYear: int(x.priceYear, 0, 1000000, 'Yearly price (in cents)'), pointsPrice: int(x.pointsPrice, 0, 1000000, 'Points price'), desc: text(x.desc, 200), active: !!x.active };
+      var treat = x.category === 'treat';
+      if (!treat && TIERS.indexOf(x.tier) < 0) fail('Pick a level');
+      var data = { name: name, category: treat ? 'treat' : 'plan', art: treat ? text(x.art, 12) : '', tier: treat ? 'standard' : x.tier, price: int(x.price, 0, 1000000, 'Price (in cents)'), priceYear: treat ? 0 : int(x.priceYear, 0, 1000000, 'Yearly price (in cents)'), pointsPrice: int(x.pointsPrice, 0, 1000000, 'Points price'), desc: text(x.desc, 200), active: !!x.active };
       if (x.id) Object.assign(find(db.items, x.id, 'Plan'), data);
       else db.items.push(Object.assign({ id: uid() }, data));
       return {};

@@ -50,15 +50,18 @@ async function run(call) {
   let k = await state(kid);
   assert.equal(k.players.length, 0);
   assert.equal(k.settings.payMethods, 'Cash, Chips, Smarties, Ice cream, Other');
-  assert.deepEqual(k.items.map(i => [i.name, i.price, i.priceYear, i.pointsPrice]), [['Standard', 100, 200, 500], ['Pro', 150, 225, 1000], ['Archer Matrix', 250, 300, 2000]]);
+  assert.deepEqual(k.items.filter(i => i.category === 'plan').map(i => [i.name, i.price, i.priceYear, i.pointsPrice]), [['Standard', 100, 200, 500], ['Pro', 150, 225, 1000], ['Archer Matrix', 250, 300, 2000]]);
   const kidId = k.me.id;
 
-  const money = (itemId, expectedCost, extra) => call('send_request', { itemId, kind: 'money', term: 'month', expectedCost, payMethod: 'Smarties', proof: 'lunch on Monday', message: 'blue please', ...extra }, kid);
-  const points = (itemId, expectedCost) => call('send_request', { itemId, kind: 'points', expectedCost }, kid);
+  const money = (itemId, expectedCost, extra) => call('send_request', { itemId, kind: 'money', term: 'month', expectedCost, payMethod: 'Smarties', proof: 'lunch on Monday', message: 'blue please', signature: 'Member', ...extra }, kid);
+  const points = (itemId, expectedCost) => call('send_request', { itemId, kind: 'points', expectedCost, signature: 'member' }, kid);
   await rejects(money('nothing', 100), /no longer available/);
   await rejects(money('standard', 1), /price changed/);
   await rejects(money('standard', 100, { payMethod: 'Gold' }), /how you paid/);
   await rejects(money('standard', 100, { proof: ' ' }), /how and when/);
+  await rejects(money('standard', 100, { signature: '' }), /Sign the Terms/);
+  await rejects(money('standard', 100, { signature: 'someone' }), /Sign the Terms/);
+  assert.equal((await state(kid)).me.signedAt, null);
   await rejects(points('standard', 500), /Not enough/);
   await rejects(money('standard', 100, { term: 'week' }), /not sold/);
   await rejects(money('standard', 100, { term: 'year' }), /price changed/);
@@ -70,6 +73,7 @@ async function run(call) {
   assert.equal((await state(kid)).me.points, 0, 'no points before the owner confirms');
   assert.equal((await state(kid)).plans.length, 0);
 
+  assert.ok((await state(kid)).me.signedAt, 'signed with the first order');
   await call('edit_request', { id: r.id, itemId: 'pro', term: 'year', message: 'swapped to Pro' }, boss);
   await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'archer', expectedTerm: 'year' }, boss), /changed/);
   await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'pro', expectedTerm: 'year' }, boss);
@@ -155,7 +159,7 @@ async function run(call) {
   await rejects(points(made.id, 0), /cannot be bought with points/);
   await rejects(money(made.id, 0, { term: 'year' }), /not sold/);
   await call('delete_item', { id: made.id }, boss);
-  assert.equal((await state(boss)).items.length, 3);
+  assert.equal((await state(boss)).items.length, 7);
 
   // gift code: hidden from members, once per account
   assert.equal((await state(kid)).settings.giftCode, undefined);
@@ -171,7 +175,7 @@ async function run(call) {
   // refunding an earlier period pulls stacked time back
   const other = (await call('signup', { username: 'other', password: 'secret3', agreed: true })).token;
   const buy = async () => {
-    await call('send_request', { itemId: 'pro', kind: 'money', term: 'month', expectedCost: 150, payMethod: 'Cash', proof: 'gave cash' }, other);
+    await call('send_request', { itemId: 'pro', kind: 'money', term: 'month', expectedCost: 150, payMethod: 'Cash', proof: 'gave cash', signature: 'other' }, other);
     const q = (await state(other)).requests.find(x => x.status === 'pending');
     await call('decide_request', { id: q.id, decision: 'confirm', expectedItemId: 'pro', expectedTerm: 'month' }, boss);
     return q.id;
@@ -182,6 +186,26 @@ async function run(call) {
   assert.ok(await endOf(two) - firstEnd > 27 * 864e5);
   await call('decide_request', { id: one, decision: 'refund' }, boss);
   assert.ok(Math.abs(await endOf(two) - firstEnd) < 4 * 864e5, 'only one paid month is left');
+
+  // snacks and gift cards: pay, confirm, hand over
+  assert.deepEqual((await state(other)).items.filter(i => i.category === 'treat').map(i => i.name), ['Smarties', 'Cookies', 'Chips', 'Gift card']);
+  const plansBefore = (await state(other)).plans.length;
+  await call('send_request', { itemId: 'cookies', kind: 'money', expectedCost: 100, payMethod: 'Cash', proof: 'gave a coin' }, other);
+  let t = (await state(other)).requests.find(x => x.status === 'pending');
+  assert.deepEqual([t.category, t.term, t.points], ['treat', 'once', 100]);
+  await rejects(call('decide_request', { id: t.id, decision: 'give' }, boss), /nothing to hand over/);
+  await rejects(call('edit_request', { id: t.id, itemId: 'pro', term: 'month' }, boss), /same kind/);
+  await call('edit_request', { id: t.id, itemId: 'chips', term: 'once' }, boss);
+  await call('decide_request', { id: t.id, decision: 'confirm', expectedItemId: 'chips', expectedTerm: 'once' }, boss);
+  assert.equal((await state(other)).plans.length, plansBefore, 'a snack is not a plan');
+  await call('decide_request', { id: t.id, decision: 'give' }, boss);
+  assert.equal((await state(other)).requests.find(x => x.id === t.id).status, 'done');
+  await call('decide_request', { id: t.id, decision: 'refund' }, boss);
+  await call('adjust_points', { userId: (await state(other)).me.id, delta: 1000 }, boss);
+  await call('send_request', { itemId: 'smarties', kind: 'points', expectedCost: 500 }, other);
+  t = (await state(other)).requests.find(x => x.itemId === 'smarties');
+  assert.deepEqual([t.status, t.category], ['confirmed', 'treat']);
+  await rejects(call('grant_plan', { userId: (await state(other)).me.id, itemId: 'smarties', term: 'month' }, boss), /not a plan/);
 
   // deleting an account removes its data, but never the owner
   const otherId = (await state(other)).me.id;

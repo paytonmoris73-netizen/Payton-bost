@@ -28,31 +28,35 @@ window.DOCK_TERMS = {
       'Write honestly what you gave and when. A false confirmation will be refused and can get your account removed.',
       'Snacks should be sealed and unopened. Tell the Owner about allergies, and never pressure anyone to eat or swap anything.',
       'For snack payments, agree with the Owner how many snacks a price is worth before you hand them over.']],
-    ['7. Cancelling and refunds', [
+    ['7. Snacks and gift cards', [
+      'Before your first order you sign these terms by typing your username. The site records the date.',
+      'Snacks and gift cards are handed to you in person after your payment is confirmed or your points are used.',
+      'Check the package for allergens and do not accept anything that has been opened. Check a gift card with the Owner when you receive it.']],
+    ['8. Cancelling and refunds', [
       'You can cancel a request while it is still waiting.',
       'If the Owner refuses or you cancel after already giving cash or a snack, ask for it back. The Owner should return it.',
       'After a plan is confirmed, refunds are up to the Owner. A refunded purchase ends that plan and takes back the points it earned. The site does not move any money or snacks; that is done in person.']],
-    ['8. Points', [
+    ['9. Points', [
       'You earn points when the Owner confirms a cash or snack purchase. How many depends on the price and the plan.',
       'Points can unlock one month of a plan that offers it, starting right away. Points are not money, cannot be cashed out and cannot be moved to another person.',
       'The Owner may set points to expire. The Points page shows if yours do. Points returned after a refunded points purchase count as new points.',
       'The Owner may correct points that were added by mistake or unfairly.']],
-    ['9. Gift codes', [
+    ['10. Gift codes', [
       'A gift code adds free points. Each account can use a code once.',
       'The Owner may change or switch off a code at any time.']],
-    ['10. Behave well', [
+    ['11. Behave well', [
       'Be kind in your messages. No bullying, threats, insults or anything inappropriate.',
       'Do not try to get into other accounts or the owner dashboard, break the site, or get free plans or points by tricking it.']],
-    ['11. Links to other sites', [
+    ['12. Links to other sites', [
       'The Sponsors tab links to websites that other people run. The Owner does not control them.',
       'Follow your school and home internet rules, and do not type your Matrix Dock password into another site.']],
-    ['12. Ending or removing access', [
+    ['13. Ending or removing access', [
       'You can stop using the site at any time. The Owner may refuse requests, pause or end plans, or remove accounts that break these terms.',
       'If an account is removed for no fault of yours while you have paid time left, talk to the Owner about getting something back.']],
-    ['13. No promises about the website', [
+    ['14. No promises about the website', [
       'The site is offered as it is. It may be offline, have mistakes or lose information. Keep your own note of important purchases, including your request code.',
       'The site does not send texts or emails. To be sure the Owner has seen something, tell them.']],
-    ['14. Changes and questions', [
+    ['15. Changes and questions', [
       'These terms may change. The date at the top shows the latest version. If you keep using the site after a change, you accept it.',
       'Questions or problems? Talk to the Owner in person. If something feels wrong or unfair, tell a parent or trusted adult.']]
   ]

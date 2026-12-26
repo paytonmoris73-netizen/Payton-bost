@@ -35,6 +35,8 @@ Free Supabase projects pause after about a week with no visits; press **Restore*
 - **Points:** earned when you confirm. With enough points a plan unlocks right away; you see it on your dashboard
   with how many points they had, and can refund it.
 - **Plans:** members see theirs in **My Plans** and can ask for changes. You can pause, end or give plans.
+- **Snacks and gift cards:** one-off items on the Shop page. Confirm the payment, then **Mark given**.
+  Members sign the terms (by typing their username) before their first order.
 - **Sponsors tab:** the links are listed in `sites.js`.
 - **Gift code:** `MATRIX25` gives 25 points, once per account. Change it in Owner → Settings.
 - **Terms of Service:** the text is in `terms.js`. Read it and edit anything that isn't how you do things.

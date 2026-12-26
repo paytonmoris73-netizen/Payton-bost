@@ -56,6 +56,13 @@ alter table dock.users add column if not exists used_codes text[] not null defau
 alter table dock.users add column if not exists gift_fails int not null default 0;
 alter table dock.users add column if not exists gift_locked_until timestamptz;
 
+-- Snacks and gift cards, and the signature needed before ordering.
+alter table dock.items add column if not exists category text not null default 'plan';
+alter table dock.items add column if not exists art text not null default '';
+alter table dock.requests add column if not exists category text not null default 'plan';
+alter table dock.users add column if not exists signed_at timestamptz;
+alter table dock.config add column if not exists treats_added boolean not null default false;
+
 -- Your owner code. Change it here BEFORE running if other people can see this file.
 insert into dock.config (settings, owner_code) values (
   '{"siteName":"Matrix Dock","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
@@ -74,6 +81,19 @@ do $$ begin
       ('standard','Standard','standard',100,200,500,'The everyday plan.'),
       ('pro','Pro','pro',150,225,1000,'More than Standard, and 1.5× points.'),
       ('archer','Archer Matrix','archer',250,300,2000,'The top plan, with double points.');
+  end if;
+end $$;
+
+-- Added once; deleting them in Edit shop keeps them deleted.
+do $$ begin
+  if not (select treats_added from dock.config) then
+    insert into dock.items (id,name,category,art,tier,price,price_year,points_price,descr) values
+      ('smarties','Smarties','treat','smarties','standard',100,0,500,'A sealed box of Smarties.'),
+      ('cookies','Cookies','treat','cookie','standard',100,0,500,'A pack of cookies.'),
+      ('chips','Chips','treat','chips','standard',150,0,750,'A sealed bag of chips.'),
+      ('giftcard','Gift card','treat','giftcard','standard',500,0,2500,'Ask the owner which stores are available.')
+    on conflict (id) do nothing;
+    update dock.config set treats_added = true;
   end if;
 end $$;
 
@@ -129,8 +149,11 @@ as $$ select floor(price::numeric / 100 * (settings->>'pointsPerUnit')::numeric 
 create or replace function dock.price_for(i dock.items, term text) returns int language plpgsql stable
 as $$
 begin
-  if term = 'month' then return i.price; end if;
-  if term = 'year' and i.price_year > 0 then return i.price_year; end if;
+  if i.category = 'treat' then
+    if term = 'once' then return i.price; end if;
+  elsif term = 'month' then return i.price;
+  elsif term = 'year' and i.price_year > 0 then return i.price_year;
+  end if;
   raise exception 'That plan is not sold that way';
 end $$;
 
@@ -194,14 +217,14 @@ begin
   if action = 'state' then
     select * into cfg from config;
     return jsonb_build_object(
-      'me', jsonb_build_object('id',me.id,'username',me.username,'isOwner',me.is_owner,'points',balance(me.id),
+      'me', jsonb_build_object('id',me.id,'username',me.username,'isOwner',me.is_owner,'signedAt',me.signed_at,'points',balance(me.id),
         'nextExpiry', (select jsonb_build_object('amount',remaining,'at',expires_at) from ledger
           where user_id = me.id and remaining > 0 and expires_at > now() order by expires_at limit 1)),
       'ownerExists', exists(select 1 from users where is_owner),
       'settings', case when me.is_owner then cfg.settings else cfg.settings - 'giftCode' end,
-      'items', (select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name,'tier',tier,'price',price,'priceYear',price_year,'pointsPrice',points_price,'desc',descr,'active',active) order by pos),'[]')
+      'items', (select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name,'tier',tier,'category',category,'art',art,'price',price,'priceYear',price_year,'pointsPrice',points_price,'desc',descr,'active',active) order by pos),'[]')
         from items where me.is_owner or active),
-      'requests', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'code',q.code,'userId',q.user_id,'username',q.username,'itemId',q.item_id,'name',q.name,'tier',q.tier,'term',q.term,
+      'requests', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'code',q.code,'userId',q.user_id,'username',q.username,'itemId',q.item_id,'name',q.name,'category',q.category,'tier',q.tier,'term',q.term,
           'kind',q.kind,'price',q.price,'points',q.points,'payMethod',q.pay_method,'proof',q.proof,'message',q.message,'status',q.status,'ownerMsg',q.owner_msg,'balanceAt',q.balance_at,'createdAt',q.created_at) order by q.created_at desc),'[]')
         from (select rr.*, usr.username from requests rr join users usr on usr.id = rr.user_id
           where me.is_owner or rr.user_id = me.id order by (rr.status = 'pending') desc, rr.created_at desc limit 300) q),
@@ -211,7 +234,7 @@ begin
           where me.is_owner or p.user_id = me.id order by (p.user_msg <> '') desc, (p.status <> 'ended') desc, p.created_at desc limit 500) q),
       'history', (select coalesce(jsonb_agg(jsonb_build_object('delta',q.delta,'remaining',q.remaining,'reason',q.reason,'createdAt',q.created_at,'expiresAt',q.expires_at) order by q.created_at desc, q.id desc),'[]')
         from (select * from ledger where user_id = me.id order by created_at desc, id desc limit 50) q),
-      'players', case when me.is_owner then (select coalesce(jsonb_agg(jsonb_build_object('id',id,'username',username,'isOwner',is_owner,'points',balance(id),'createdAt',created_at) order by created_at),'[]') from users)
+      'players', case when me.is_owner then (select coalesce(jsonb_agg(jsonb_build_object('id',id,'username',username,'isOwner',is_owner,'signedAt',signed_at,'points',balance(id),'createdAt',created_at) order by created_at),'[]') from users)
         else '[]'::jsonb end);
   end if;
 
@@ -246,11 +269,15 @@ begin
     if args->>'kind' = 'money' and (select count(*) from requests where user_id = me.id and status = 'pending') >= 5 then raise exception 'You already have 5 requests waiting'; end if;
     select * into it from items where id = args->>'itemId' and active;
     if it.id is null then raise exception 'That plan is no longer available'; end if;
+    -- Nothing can be ordered until the terms are signed with the member's own username.
+    if (select signed_at from users where id = me.id) is null and lower(clip(args->>'signature',20)) <> me.name then
+      raise exception 'Sign the Terms of Service first: type your username';
+    end if;
     msg := clip(args->>'message', 300);
     k := args->>'kind';
     why := ''; method := 'Points'; per := 'month';
     if k = 'money' then
-      per := coalesce(args->>'term','');
+      per := case when it.category = 'treat' then 'once' else coalesce(args->>'term','') end;
       cost := price_for(it, per);
       method := clip(args->>'payMethod', 40);
       why := clip(args->>'proof', 300);
@@ -258,24 +285,26 @@ begin
       if length(why) < 3 then raise exception 'Tell us how and when you paid'; end if;
     elsif k = 'points' then
       cost := it.points_price;
-      if cost = 0 then raise exception 'That plan cannot be bought with points'; end if;
+      if cost = 0 then raise exception 'That item cannot be bought with points'; end if;
+      if it.category = 'treat' then per := 'once'; end if;
     else raise exception 'Unknown choice';
     end if;
     if (args->>'expectedCost')::int is distinct from cost then raise exception 'The price changed. Please check it again'; end if;
     bal := balance(me.id);
     if k = 'points' then
       if bal < cost then raise exception 'Not enough points yet'; end if;
-      perform take_points(me.id, cost, 'Unlocked with points: ' || it.name);
+      perform take_points(me.id, cost, 'Bought with points: ' || it.name);
     end if;
     nm := 'MD-' || upper(substr(new_id(),1,6));
     tok := new_id();
-    insert into requests (id,code,user_id,item_id,name,tier,term,kind,price,points,pay_method,proof,message,balance_at)
+    insert into requests (id,code,user_id,item_id,name,tier,term,kind,price,points,pay_method,proof,message,balance_at,category)
     values (tok, nm, me.id, it.id, it.name, it.tier, per, k,
-      case when k = 'money' then cost else 0 end, case when k = 'money' then earned(cost, it.tier) else cost end, method, why, msg, bal);
+      case when k = 'money' then cost else 0 end, case when k = 'money' then earned(cost, it.tier) else cost end, method, why, msg, bal, it.category);
+    update users set signed_at = coalesce(signed_at, now()) where id = me.id;
     -- Points are already proven, so the plan unlocks now. The owner can still refund it.
     if k = 'points' then
       update requests set status = 'confirmed' where id = tok;
-      perform add_plan(me.id, it.name, it.tier, per, tok);
+      if it.category = 'plan' then perform add_plan(me.id, it.name, it.tier, per, tok); end if;
     end if;
     return jsonb_build_object('code', nm);
   end if;
@@ -329,7 +358,8 @@ begin
     if args->>'itemId' is distinct from rq.item_id or args->>'term' is distinct from rq.term then
       if rq.kind = 'points' then raise exception 'Refuse a points request instead of changing it'; end if;
       select * into it from items where id = args->>'itemId';
-      if it.id is null then raise exception 'Plan not found'; end if;
+      if it.id is null then raise exception 'Item not found'; end if;
+      if it.category <> rq.category then raise exception 'Pick the same kind of item'; end if;
       per := coalesce(args->>'term','');
       cost := price_for(it, per);
       update requests set item_id = it.id, name = it.name, tier = it.tier, term = per, price = cost, points = earned(cost, it.tier) where id = rq.id;
@@ -341,7 +371,7 @@ begin
   if action = 'decide_request' then
     k := args->>'decision';
     if k = 'refund' then
-      if rq.status <> 'confirmed' then raise exception 'Only confirmed requests can be refunded'; end if;
+      if rq.status not in ('confirmed','done') then raise exception 'Only confirmed requests can be refunded'; end if;
       update requests set status = 'refunded' where id = rq.id;
       -- Time that was stacked on top of the refunded period moves back.
       for r in select * from plans where request_id = rq.id loop
@@ -364,11 +394,16 @@ begin
       end if;
       return '{}';
     end if;
+    if k = 'give' then
+      if rq.category <> 'treat' or rq.status <> 'confirmed' then raise exception 'There is nothing to hand over'; end if;
+      update requests set status = 'done' where id = rq.id;
+      return '{}';
+    end if;
     if rq.status <> 'pending' then raise exception 'This request is already %', rq.status; end if;
     if k = 'confirm' then
       if args->>'expectedItemId' is distinct from rq.item_id or args->>'expectedTerm' is distinct from rq.term then raise exception 'This request changed. Check it again'; end if;
       update requests set status = 'confirmed' where id = rq.id;
-      perform add_plan(rq.user_id, rq.name, rq.tier, rq.term, rq.id);
+      if rq.category = 'plan' then perform add_plan(rq.user_id, rq.name, rq.tier, rq.term, rq.id); end if;
       if rq.kind = 'money' and rq.points > 0 then perform add_points(rq.user_id, rq.points, 'Purchase ' || rq.code, rq.id); end if;
     elsif k = 'reject' then
       update requests set status = 'rejected' where id = rq.id;
@@ -392,15 +427,17 @@ begin
     x := args->'item';
     nm := clip(x->>'name', 40);
     if nm = '' then raise exception 'Name is required'; end if;
-    if coalesce(x->>'tier','') not in ('standard','pro','archer') then raise exception 'Pick a level'; end if;
+    k := case when x->>'category' = 'treat' then 'treat' else 'plan' end;
+    if k = 'plan' and coalesce(x->>'tier','') not in ('standard','pro','archer') then raise exception 'Pick a level'; end if;
     n := whole(x->>'price',0,1000000,'Price (in cents)');
     d := whole(x->>'pointsPrice',0,1000000,'Points price');
-    y := whole(x->>'priceYear',0,1000000,'Yearly price (in cents)');
+    y := case when k = 'treat' then 0 else whole(x->>'priceYear',0,1000000,'Yearly price (in cents)') end;
     if coalesce(x->>'id','') = '' then
-      insert into items (id,name,tier,price,price_year,points_price,descr,active)
-      values (new_id(), nm, x->>'tier', n, y, d, clip(x->>'desc',200), coalesce((x->>'active')::boolean,false));
+      insert into items (id,name,category,art,tier,price,price_year,points_price,descr,active)
+      values (new_id(), nm, k, case when k = 'treat' then clip(x->>'art',12) else '' end, case when k = 'treat' then 'standard' else x->>'tier' end, n, y, d, clip(x->>'desc',200), coalesce((x->>'active')::boolean,false));
     else
-      update items set name = nm, tier = x->>'tier', price = n, price_year = y, points_price = d,
+      update items set name = nm, category = k, art = case when k = 'treat' then clip(x->>'art',12) else '' end,
+        tier = case when k = 'treat' then 'standard' else x->>'tier' end, price = n, price_year = y, points_price = d,
         descr = clip(x->>'desc',200), active = coalesce((x->>'active')::boolean,false) where id = x->>'id';
       if not found then raise exception 'Plan not found'; end if;
     end if;
@@ -451,6 +488,7 @@ begin
     select * into it from items where id = args->>'itemId';
     if it.id is null then raise exception 'Plan not found'; end if;
     if coalesce(args->>'term','') not in ('month','year') then raise exception 'Pick month or year'; end if;
+    if it.category = 'treat' then raise exception 'That is not a plan'; end if;
     perform add_plan(u.id, it.name, it.tier, args->>'term', null);
     return '{}';
   end if;

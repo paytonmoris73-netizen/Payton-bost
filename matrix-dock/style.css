@@ -108,6 +108,14 @@ main>h2:first-child{font-size:24px;margin:0 0 18px}
 .status{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
 .row .status{padding:1px 7px;border:1px solid currentColor;border-radius:99px;margin-left:4px;white-space:nowrap}
 .status.pending,.status.paused{color:var(--warn)}.status.confirmed,.status.active,.status.done{color:var(--accent)}.status.rejected,.status.refunded,.status.ended{color:var(--bad)}
+h2.section{margin-top:34px}
+.treats{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.art{height:120px;border-radius:9px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center}
+.art svg{width:120px;height:96px}
+.small{font-size:13px}
+.sign{display:grid;gap:10px;padding:12px;border:1px solid var(--line2);border-radius:10px}
+.sign summary{cursor:pointer;color:var(--accent);font-size:14px}
+.sign .terms{max-height:200px;overflow:auto;margin-top:8px}
 .stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
 .stat{padding:16px 18px;font-size:13px;color:var(--mut)}
 .big{font:600 28px/1.3 var(--mono);letter-spacing:-.03em;color:var(--ink);overflow-wrap:anywhere}
@@ -143,6 +151,10 @@ dialog form{display:grid;gap:13px}
   nav button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:5px 1px;font-size:11px;text-align:center}
   .badge{position:absolute;top:0;right:calc(50% - 22px)}
   .hero .term{width:100%}
+  .treats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .card.treat{padding:12px}
+  .card.treat .art{height:96px}
+  .card.treat .btn{padding:8px 6px;font-size:13px}
   #toasts{left:14px;right:14px;width:auto;bottom:calc(76px + env(safe-area-inset-bottom))}
   .row .grow:has(~ .btn){min-width:100%}
 }
