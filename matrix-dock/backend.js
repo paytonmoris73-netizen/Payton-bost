@@ -52,12 +52,25 @@
     if (db.settings.giftCode === undefined) { db.settings.giftCode = 'MATRIX25'; db.settings.giftPoints = 25; }
     return db;
   }
+  // Optional DOCK_CONFIG.ownerSeed {username, salt, hash}: that account always
+  // exists as the owner, even if the browser's storage was cleared.
+  function withOwner(db) {
+    var own = (window.DOCK_CONFIG || {}).ownerSeed;
+    if (!own) return db;
+    var u = db.users.find(function (x) { return x.name === own.username.toLowerCase(); });
+    if (!u) {
+      u = { id: 'seeded-owner', username: own.username, name: own.username.toLowerCase(), salt: own.salt, hash: own.hash, isOwner: true, fails: 0, lockedUntil: 0, createdAt: '2026-01-01T00:00:00.000Z' };
+      db.users.push(u);
+    }
+    db.users.forEach(function (x) { x.isOwner = x === u; });
+    return db;
+  }
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) return upgrade(JSON.parse(raw));
+      if (raw) return withOwner(upgrade(JSON.parse(raw)));
     } catch (e) { storageOk = false; }
-    return mem ? JSON.parse(mem) : seed();
+    return withOwner(mem ? JSON.parse(mem) : seed());
   }
   function save(db) {
     mem = JSON.stringify(db);
@@ -407,6 +420,8 @@
   };
 
   function checked(res) { if (res && res.error) throw new Error(res.error); return res; }
+
+  try { localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test'); } catch (e) { storageOk = false; }
 
   var preview = {
     online: false,

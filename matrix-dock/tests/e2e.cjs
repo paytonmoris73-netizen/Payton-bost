@@ -104,7 +104,7 @@ const shots = process.argv[2];
     // member: sees the plan, asks for a change, spends points
     await signIn('member_1', 'secret2');
     await points(600);
-    await tab('sites'); await noOverflow(); await shot('7-sites');
+    await tab('sites'); await page.getByRole('heading', { name: 'Sponsors' }).waitFor(); await noOverflow(); await shot('7-sites');
     assert.equal(await page.locator('main a[target="_blank"][rel*="noopener"]').count(), 2);
     await tab('mine'); await click('[data-do="ask"]'); await fill('message', 'pause it please'); await ok(); await toast('Sent to the owner');
     await shot('5-myplans'); await noOverflow();

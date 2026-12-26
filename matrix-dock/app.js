@@ -120,7 +120,8 @@
       '<div class="err" role="alert"></div><button class="btn primary">' + (up ? 'Create my account' : 'Sign in') + '</button>' +
       (up ? '<p class="mut">Username: letters, numbers and _. Password: 6 or more characters.</p>' : '<p class="mut">Forgot your password? Ask the owner to reset it.</p>') + '</form>' +
       '<button class="link" data-do="terms">Read the Terms of Service</button>' +
-      (api.online ? '' : '<p class="mut">Preview mode: everything is saved on this device only.</p>') + '</div></div>';
+      (api.online ? '' : '<p class="mut">Preview mode: everything is saved on this device only.</p>') +
+      (api.storageOk() ? '' : '<p class="err">This browser is blocking storage, so new accounts will be lost when you close the page.</p>') + '</div></div>';
   }
   function submitAuth(form) {
     if (busy) return;
@@ -157,7 +158,7 @@
   }
   function renderNav() {
     var nav = app.querySelector('nav');
-    var tabs = [['shop', 'Shop'], ['mine', 'Plans'], ['points', 'Points'], ['history', 'Orders'], ['sites', 'Sites']];
+    var tabs = [['shop', 'Shop'], ['mine', 'Plans'], ['points', 'Points'], ['history', 'Orders'], ['sites', 'Sponsors']];
     if (S.me.isOwner) tabs.push(['owner', 'Dashboard', waitingCount()]);
     if (nav.querySelectorAll('button').length !== tabs.length) {
       nav.innerHTML = tabs.map(function (t) { return '<button data-do="tab" data-v="' + t[0] + '"></button>'; }).join('');
@@ -263,7 +264,7 @@
         }).join('') : empty('Points show up here after your first confirmed purchase.'));
     },
     sites: function () {
-      return '<h2>Sites</h2><div class="grid">' + SITES.map(function (s) {
+      return '<h2>Sponsors</h2><div class="grid">' + SITES.map(function (s) {
         return '<article class="panel card"><h3>' + esc(s.name) + '</h3><p class="mut">' + esc(s.note) + '</p>' +
           '<div class="stack"><a class="btn primary" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Open</a></div></article>';
       }).join('') + '</div><p class="mut note">These open other people\'s websites in a new tab.</p>';
@@ -483,6 +484,15 @@
       api.call('logout', {}, t).catch(function () {});
     }
   };
+
+  // Submit forms from script: some embedded viewers silently block native form
+  // submission. Pressing Enter also arrives here, as a click on the form's button.
+  document.addEventListener('click', function (e) {
+    var send = e.target.closest('form button:not([type="button"])');
+    if (!send || send.disabled) return;
+    e.preventDefault();
+    send.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
 
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-do]');
