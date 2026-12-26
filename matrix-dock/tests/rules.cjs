@@ -229,22 +229,22 @@ async function run(call) {
   call.age(oid, 6);
   assert.equal(await pts(), 0, 'not a full week yet');
   call.age(oid, 2);
-  assert.equal(await pts(), 75);
-  assert.equal(await pts(), 75, 'paid once');
+  assert.equal(await pts(), 175);
+  assert.equal(await pts(), 175, 'paid once');
   const plan = (await state(other)).plans.find(p => p.status === 'active');
   await call('update_plan', { id: plan.id, status: 'paused' }, boss);
   call.age(oid, 7);
-  assert.equal(await pts(), 75, 'paused weeks earn nothing');
+  assert.equal(await pts(), 175, 'paused weeks earn nothing');
   await call('update_plan', { id: plan.id, status: 'active' }, boss);
-  assert.equal(await pts(), 75, 'no back pay on resume');
+  assert.equal(await pts(), 175, 'no back pay on resume');
   call.age(oid, 60);
   const total = await pts(); // the month is over: at most four weeks in all
-  assert.ok(total === 150 || total === 225, 'stops when the plan ends, got ' + total);
+  assert.ok(total === 350 || total === 525, 'stops when the plan ends, got ' + total);
   call.age(oid, 60);
   assert.equal(await pts(), total);
   await call('grant_plan', { userId: oid, itemId: 'archer', term: 'year' }, boss);
   call.age(oid, 15);
-  assert.equal(await pts(), total + 300);
+  assert.equal(await pts(), total + 500);
 
   // deleting an account removes its data, but never the owner
   const otherId = (await state(other)).me.id;
