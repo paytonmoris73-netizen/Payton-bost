@@ -5,7 +5,7 @@
   var TOKEN = 'matrixdock.token', TIERS = { standard: 'Standard', pro: 'Pro', archer: 'Archer Matrix' };
   var STATUS = { pending: 'waiting', confirmed: 'confirmed', rejected: 'refused', cancelled: 'cancelled', refunded: 'refunded', active: 'active', paused: 'paused', ended: 'ended' };
   var S = null, token = read(), tab = 'shop', ownerView = 'requests';
-  var mode = 'login', busy = false, snapshot = '', seenWaiting = null, shownPoints = 0, latest = 0, drawn = '';
+  var mode = 'login', term = 'month', busy = false, snapshot = '', seenWaiting = null, shownPoints = 0, latest = 0, drawn = '';
 
   function read() {
     try { return sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; }
@@ -28,6 +28,11 @@
   }
   function money(c) { return esc(priceText(c)); }
   function when(d) { return new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  var PER = { month: '/mo', year: '/yr' }, LENGTH = { month: '1 month', year: '1 year' };
+  function isCash(m) { return /cash|money/i.test(m); }
+  function expired(p) { return p.status === 'active' && Date.parse(p.endsAt) < Date.now(); }
+  function day(d) { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function earns(tier, cents) { return Math.floor(cents / 100 * S.settings.pointsPerUnit * S.settings.mult[tier] + 1e-9); }
   function byId(list, id) { return list.find(function (x) { return x.id === id; }); }
   function isPending(r) { return r.status === 'pending'; }
   function hasMessage(p) { return !!p.userMsg; }
@@ -180,7 +185,7 @@
     if (admin && r.status === 'pending') buttons = '<button class="btn primary small" data-do="confirm" data-id="' + id + '">Confirm</button><button class="btn small" data-do="modify" data-id="' + id + '">Modify</button><button class="btn danger small" data-do="reject" data-id="' + id + '">Refuse</button>';
     else if (admin && r.status === 'confirmed') buttons = '<button class="btn danger small" data-do="refund" data-id="' + id + '">Refund</button>';
     else if (!admin && r.status === 'pending') buttons = '<button class="btn danger small" data-do="cancel" data-id="' + id + '">Cancel</button>';
-    var paid = r.kind === 'points' ? r.points + ' points' : money(r.price) + ' · ' + esc(r.payMethod);
+    var paid = r.kind === 'points' ? r.points + ' points · 1 month' : money(r.price) + PER[r.term] + ' · ' + (isCash(r.payMethod) ? '' : 'snack: ') + esc(r.payMethod);
     return '<div class="glass row"><div class="grow"><b>' + esc(r.name) + '</b>' + (admin ? ' · ' + esc(r.username) : '') + ' <span class="status ' + esc(r.status) + '">' + STATUS[r.status] + '</span><br>' +
       paid + (r.kind === 'money' ? ' · earns ' + r.points + ' pts' : '') +
       '<br><span class="mut">' + esc(r.code) + ' · ' + when(r.createdAt) + (admin ? ' · had ' + r.balanceAt + ' pts when sent' : '') + '</span>' +
@@ -192,8 +197,9 @@
     var id = esc(p.id);
     var button = admin ? '<button class="btn small" data-do="manage" data-id="' + id + '">Manage</button>'
       : p.status === 'ended' ? '' : '<button class="btn small" data-do="ask" data-id="' + id + '">' + (p.userMsg ? 'Edit message' : 'Ask for a change') + '</button>';
-    return '<div class="glass row"><div class="grow"><b>' + esc(p.name) + '</b>' + (admin ? ' · ' + esc(p.username) : '') + ' <span class="status ' + esc(p.status) + '">' + STATUS[p.status] + '</span><br>' +
-      '<span class="mut">' + TIERS[p.tier] + ' · since ' + when(p.createdAt) + '</span>' +
+    var state = expired(p) ? 'ended' : p.status;
+    return '<div class="glass row ' + (p.tier === 'archer' && state === 'active' ? 'aura' : '') + '"><div class="grow"><b>' + esc(p.name) + '</b>' + (admin ? ' · ' + esc(p.username) : '') + ' <span class="status ' + esc(state) + '">' + (expired(p) ? 'expired' : STATUS[p.status]) + '</span><br>' +
+      '<span class="mut">' + TIERS[p.tier] + ' · ' + (p.term === 'year' ? 'yearly' : 'monthly') + ' · until ' + day(p.endsAt) + '</span>' +
       (p.userMsg ? '<span class="quote"><b>' + (admin ? 'They ask:' : 'You asked:') + '</b> ' + esc(p.userMsg) + '</span>' : '') +
       (p.ownerNote ? '<span class="quote"><b>Owner:</b> ' + esc(p.ownerNote) + '</span>' : '') + '</div>' + button + '</div>';
   }
@@ -201,16 +207,21 @@
   var VIEWS = {
     shop: function () {
       var items = S.items.filter(function (i) { return i.active; }), open = S.settings.shopOpen;
-      return '<section class="glass hero"><h1>Choose your plan</h1><p>Pay and send your confirmation, or use your points.</p>' +
-        (open ? '' : '<p class="status pending">The shop is closed right now</p>') + '</section>' +
+      return '<section class="glass hero"><h1>Choose your plan</h1><p>Pay cash or a snack and send your confirmation, or use your points.</p>' +
+        (open ? '' : '<p class="status pending">The shop is closed right now</p>') +
+        '<div class="seg term">' + [['month', 'Monthly'], ['year', 'Yearly']].map(function (t) {
+          return '<button type="button" data-do="term" data-v="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>';
+        }).join('') + '</div></section>' +
         (items.length ? '<div class="grid">' + items.map(function (i) {
-          var earn = Math.floor(i.price / 100 * S.settings.pointsPerUnit * S.settings.mult[i.tier] + 1e-9);
-          var short = i.pointsPrice - S.me.points;
-          return '<article class="glass card"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span><h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
-            '<div class="stack"><div class="price">' + money(i.price) + '</div><span class="mut">Earns ' + earn + ' points</span>' +
-            '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open ? '' : ' disabled') + '>Get this plan</button>' +
+          var price = term === 'year' ? i.priceYear : i.price, sold = term === 'month' || i.priceYear > 0;
+          var short = i.pointsPrice - S.me.points, arch = i.tier === 'archer';
+          var card = '<article class="glass card"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span><h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
+            '<div class="stack"><div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div><span class="mut">' + (sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Monthly only') + '</span>' +
+            '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
             (i.pointsPrice ? '<button class="btn" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
-              (short > 0 ? short + ' more points to unlock' : 'Use ' + i.pointsPrice + ' points') + '</button>' : '') + '</div></article>';
+              (short > 0 ? short + ' more points to unlock' : 'Use ' + i.pointsPrice + ' points · 1 month') + '</button>' : '') + '</div></article>';
+          return arch ? '<div class="arch"><i class="halo"></i><i class="chain left"></i><i class="chain right"></i>' + card +
+            '<i class="chain across"></i><i class="wind"></i><i class="wind two"></i><i class="wind three"></i></div>' : card;
         }).join('') + '</div>' : '<h2>Plans</h2>' + empty('No plans here yet.'));
     },
     mine: function () {
@@ -249,11 +260,13 @@
     requests: function () {
       var waiting = S.requests.filter(isPending).reverse(), asks = S.plans.filter(hasMessage);
       var done = S.requests.filter(function (r) { return !isPending(r); }).slice(0, 40);
-      var sales = S.requests.reduce(function (n, r) { return n + (r.status === 'confirmed' ? r.price : 0); }, 0);
-      var got = {};
-      S.requests.forEach(function (r) { if (r.status === 'confirmed' && r.kind === 'money') got[r.payMethod] = (got[r.payMethod] || 0) + r.price; });
-      var breakdown = Object.keys(got).map(function (m) { return esc(m) + ': ' + got[m] / 100; }).join(' · ');
-      return '<div class="stats"><div class="glass stat"><div class="big">' + waitingCount() + '</div>waiting for you</div><div class="glass stat"><div class="big">' + money(sales) + '</div>confirmed sales' + (breakdown ? '<br><span class="mut">' + breakdown + '</span>' : '') + '</div></div>' +
+      var cash = 0, snacks = {};
+      S.requests.forEach(function (r) {
+        if (r.status !== 'confirmed' || r.kind !== 'money') return;
+        if (isCash(r.payMethod)) cash += r.price; else snacks[r.payMethod] = (snacks[r.payMethod] || 0) + 1;
+      });
+      var breakdown = Object.keys(snacks).map(function (m) { return esc(m) + ' ×' + snacks[m]; }).join(' · ');
+      return '<div class="stats"><div class="glass stat"><div class="big">' + waitingCount() + '</div>waiting for you</div><div class="glass stat"><div class="big">' + money(cash) + '</div>cash collected' + (breakdown ? '<br><span class="mut">Snacks accepted: ' + breakdown + '</span>' : '') + '</div></div>' +
         '<h2>Waiting requests</h2>' + (waiting.length ? waiting.map(function (r) { return requestRow(r, true); }).join('') : empty('All caught up.')) +
         (asks.length ? '<h2>Plan messages</h2>' + asks.map(function (p) { return planRow(p, true); }).join('') : '') +
         (done.length ? '<h2>Recent</h2>' + done.map(function (r) { return requestRow(r, true); }).join('') : '');
@@ -263,7 +276,7 @@
     },
     shop: function () {
       return '<h2>Plans in the shop</h2>' + S.items.map(function (i) {
-        return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + TIERS[i.tier] + ' · ' + money(i.price) +
+        return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + TIERS[i.tier] + ' · ' + money(i.price) + '/mo' + (i.priceYear ? ' · ' + money(i.priceYear) + '/yr' : '') +
           (i.pointsPrice ? ' or ' + i.pointsPrice + ' pts' : '') + '</span></div><button class="btn small" data-do="item" data-id="' + esc(i.id) + '">Edit</button></div>';
       }).join('') + '<button class="btn primary" data-do="item">Add a plan</button>';
     },
@@ -307,23 +320,44 @@
   function num(v) { return String(v).trim() === '' ? '' : Number(v); }
   function sent(res) { tab = 'history'; toast('Sent! Your code is ' + res.code); FX.burst(); }
 
+  // ---------- Archer Matrix bursts ----------
+  function archBurst(el, strength) {
+    var box = (el.closest('.arch') || el).getBoundingClientRect();
+    FX.arch(box.left + box.width / 2, box.top + box.height / 2, strength || .7);
+  }
+  var lastBurst = 0;
+  app.addEventListener('pointerover', function (e) {
+    var a = e.target.closest('.arch');
+    if (!a || a.contains(e.relatedTarget) || Date.now() - lastBurst < 1500) return;
+    lastBurst = Date.now();
+    archBurst(a);
+  });
+  setInterval(function () {
+    var a = app.querySelector('.arch');
+    if (!a || document.hidden || modal.open) return;
+    var box = a.getBoundingClientRect();
+    if (box.top < innerHeight * .75 && box.bottom > innerHeight * .25) archBurst(a, .35);
+  }, 4500);
+
   // ---------- clicks ----------
   var ACTIONS = {
     retry: function () { refresh(); },
     mode: function (el) { if (mode !== el.dataset.v) { mode = el.dataset.v; showAuth(); } },
+    term: function (el) { term = el.dataset.v; render(false); },
     tab: function (el) { tab = el.dataset.v; render(true); },
     sub: function (el) { ownerView = el.dataset.v; render(true); },
     close: function () { modal.close(); },
     buy: function (el, id) {
-      var i = byId(S.items, id);
+      var i = byId(S.items, id), per = term, price = per === 'year' ? i.priceYear : i.price;
+      if (i.tier === 'archer') archBurst(el);
       var ways = S.settings.payMethods.split(',').map(function (m) { return m.trim(); }).filter(Boolean);
-      open('Confirm: ' + esc(i.name) + ' · ' + money(i.price),
+      open('Confirm: ' + esc(i.name) + ' · ' + money(price) + PER[per],
         '<p class="mut">' + esc(S.settings.payNote) + '</p>' +
-        select('What did you pay with?', 'payMethod', ways.map(function (m) { return [m, m]; })) +
+        select('Cash or snack?', 'payMethod', ways.map(function (m) { return [m, m]; })) +
         area('Your payment confirmation', 'proof', '', 'e.g. Gave you Smarties at lunch on Monday') +
         area('What do you want? (optional)', 'message', ''),
         'Send to owner', function (f) {
-          act('send_request', { itemId: id, kind: 'money', expectedCost: i.price, payMethod: f.payMethod.value, proof: f.proof.value, message: f.message.value }, sent);
+          act('send_request', { itemId: id, kind: 'money', term: per, expectedCost: price, payMethod: f.payMethod.value, proof: f.proof.value, message: f.message.value }, sent);
         });
     },
     buyPoints: function (el, id) {
@@ -342,8 +376,10 @@
     },
     confirm: function (el, id) {
       var r = byId(S.requests, id);
-      sure('Confirm ' + esc(r.name) + ' for ' + esc(r.username) + '?', r.kind === 'points' ? 'They paid with ' + r.points + ' points.' : 'Confirm only after you really have the ' + money(r.price) + ' (' + esc(r.payMethod) + '). They get ' + r.points + ' points.', 'Confirm purchase', function () {
-        act('decide_request', { id: id, decision: 'confirm', expectedItemId: r.itemId }, function () { toast('Confirmed'); FX.burst(); });
+      var check = r.kind === 'points' ? 'They paid with ' + r.points + ' points.' :
+        'Accept only if they really gave you ' + (isCash(r.payMethod) ? money(r.price) + ' in person.' : 'the snack (' + esc(r.payMethod) + ') in person.') + ' They get ' + r.points + ' points.';
+      sure('Confirm ' + esc(r.name) + ' for ' + esc(r.username) + '?', check, 'Accept purchase', function () {
+        act('decide_request', { id: id, decision: 'confirm', expectedItemId: r.itemId, expectedTerm: r.term }, function () { toast('Confirmed'); if (r.tier === 'archer') FX.arch(innerWidth / 2, innerHeight / 3, 1); else FX.burst(); });
       });
     },
     reject: function (el, id) { sure('Refuse request?', 'They will see it as refused. Used points go back to them.', 'Refuse', function () { act('decide_request', { id: id, decision: 'reject' }, function () { toast('Refused'); }); }); },
@@ -351,10 +387,10 @@
     modify: function (el, id) {
       var r = byId(S.requests, id);
       var plan = r.kind === 'money' && byId(S.items, r.itemId)
-        ? select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name + ' · ' + priceText(i.price)]; }), r.itemId)
+        ? select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name]; }), r.itemId) + select('Length', 'term', Object.keys(LENGTH).map(function (k) { return [k, LENGTH[k]]; }), r.term)
         : '<p class="mut">Plan: ' + esc(r.name) + '</p>';
       open('Modify ' + esc(r.code), plan + area('Message to ' + esc(r.username), 'message', r.ownerMsg), 'Save changes', function (f) {
-        act('edit_request', { id: id, itemId: f.itemId ? f.itemId.value : r.itemId, message: f.message.value }, function () { toast('Updated'); });
+        act('edit_request', { id: id, itemId: f.itemId ? f.itemId.value : r.itemId, term: f.term ? f.term.value : r.term, message: f.message.value }, function () { toast('Updated'); });
       });
     },
     manage: function (el, id) {
@@ -369,22 +405,23 @@
     grant: function (el, id) {
       var p = byId(S.players, id);
       if (!S.items.length) return toast('Add a plan to the shop first', true);
-      open('Give a plan to ' + esc(p.username), select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name]; })), 'Give plan', function (f) {
-        act('grant_plan', { userId: id, itemId: f.itemId.value }, function () { toast('Plan added'); });
+      open('Give a plan to ' + esc(p.username), select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name]; })) + select('Length', 'term', Object.keys(LENGTH).map(function (k) { return [k, LENGTH[k]]; })), 'Give plan', function (f) {
+        act('grant_plan', { userId: id, itemId: f.itemId.value, term: f.term.value }, function () { toast('Plan added'); });
       });
     },
     item: function (el, id) {
-      var i = byId(S.items, id) || { id: '', name: '', tier: 'standard', price: 500, pointsPrice: 0, desc: '', active: true };
+      var i = byId(S.items, id) || { id: '', name: '', tier: 'standard', price: 100, priceYear: 200, pointsPrice: 0, desc: '', active: true };
       open(i.id ? 'Edit plan' : 'New plan',
         field('Name', 'name', i.name, 'maxlength="40"') +
         select('Level', 'tier', Object.keys(TIERS).map(function (k) { return [k, TIERS[k]]; }), i.tier) +
-        field('Price', 'price', (i.price / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
+        field('Price per month', 'price', (i.price / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
+        field('Price per year (0 = monthly only)', 'priceYear', (i.priceYear / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
         field('Price in points (0 = not for points)', 'pointsPrice', i.pointsPrice, 'type="number" min="0"') +
         field('Description', 'desc', i.desc, 'maxlength="200"') +
         '<label class="check"><input type="checkbox" name="active"' + (i.active ? ' checked' : '') + '> Visible in the shop</label>',
         'Save', function (f) {
-          var price = num(f.price.value);
-          act('save_item', { item: { id: i.id, name: f.name.value, tier: f.tier.value, price: price === '' ? '' : Math.round(price * 100), pointsPrice: num(f.pointsPrice.value), desc: f.desc.value, active: f.active.checked } }, function () { toast('Saved'); });
+          var cents = function (v) { return num(v) === '' ? '' : Math.round(Number(v) * 100); };
+          act('save_item', { item: { id: i.id, name: f.name.value, tier: f.tier.value, price: cents(f.price.value), priceYear: cents(f.priceYear.value), pointsPrice: num(f.pointsPrice.value), desc: f.desc.value, active: f.active.checked } }, function () { toast('Saved'); });
         }, i.id ? '<button type="button" class="btn danger" data-do="remove" data-id="' + esc(i.id) + '">Delete</button>' : '');
     },
     remove: function (el, id) {

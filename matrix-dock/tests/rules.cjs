@@ -48,32 +48,35 @@ async function run(call) {
 
   let k = await state(kid);
   assert.equal(k.players.length, 0);
-  assert.equal(k.settings.payMethods, 'Chips, Smarties, Ice cream, Other');
-  assert.deepEqual(k.items.map(i => [i.name, i.price, i.pointsPrice]), [['Standard', 100, 500], ['Pro', 200, 1000], ['Archer Matrix', 400, 2000]]);
+  assert.equal(k.settings.payMethods, 'Cash, Chips, Smarties, Ice cream, Other');
+  assert.deepEqual(k.items.map(i => [i.name, i.price, i.priceYear, i.pointsPrice]), [['Standard', 100, 200, 500], ['Pro', 150, 225, 1000], ['Archer Matrix', 250, 300, 2000]]);
   const kidId = k.me.id;
 
-  const money = (itemId, expectedCost, extra) => call('send_request', { itemId, kind: 'money', expectedCost, payMethod: 'Smarties', proof: 'lunch on Monday', message: 'blue please', ...extra }, kid);
+  const money = (itemId, expectedCost, extra) => call('send_request', { itemId, kind: 'money', term: 'month', expectedCost, payMethod: 'Smarties', proof: 'lunch on Monday', message: 'blue please', ...extra }, kid);
   const points = (itemId, expectedCost) => call('send_request', { itemId, kind: 'points', expectedCost }, kid);
   await rejects(money('nothing', 100), /no longer available/);
   await rejects(money('standard', 1), /price changed/);
   await rejects(money('standard', 100, { payMethod: 'Gold' }), /how you paid/);
   await rejects(money('standard', 100, { proof: ' ' }), /how and when/);
   await rejects(points('standard', 500), /Not enough/);
+  await rejects(money('standard', 100, { term: 'week' }), /not sold/);
+  await rejects(money('standard', 100, { term: 'year' }), /price changed/);
 
-  // archer: 4 snacks x 100 points x 2 = 800
-  await money('archer', 400);
+  // archer yearly: $3 x 100 points x 2 = 600
+  await money('archer', 300, { term: 'year' });
   let r = (await state(boss)).requests[0];
-  assert.deepEqual([r.username, r.payMethod, r.proof, r.message, r.points, r.balanceAt, r.status], ['member', 'Smarties', 'lunch on Monday', 'blue please', 800, 0, 'pending']);
+  assert.deepEqual([r.username, r.payMethod, r.proof, r.message, r.points, r.balanceAt, r.status], ['member', 'Smarties', 'lunch on Monday', 'blue please', 600, 0, 'pending']);
   assert.equal((await state(kid)).me.points, 0, 'no points before the owner confirms');
   assert.equal((await state(kid)).plans.length, 0);
 
-  await call('edit_request', { id: r.id, itemId: 'pro', message: 'swapped to Pro' }, boss);
-  await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'archer' }, boss), /changed/);
-  await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'pro' }, boss);
-  await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'pro' }, boss), /already/);
+  await call('edit_request', { id: r.id, itemId: 'pro', term: 'year', message: 'swapped to Pro' }, boss);
+  await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'archer', expectedTerm: 'year' }, boss), /changed/);
+  await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'pro', expectedTerm: 'year' }, boss);
+  await rejects(call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'pro', expectedTerm: 'year' }, boss), /already/);
   await rejects(call('cancel_request', { id: r.id }, kid), /no longer/);
   k = await state(kid);
-  assert.equal(k.me.points, 300);
+  assert.equal(k.me.points, 337); // $2.25 x 100 x 1.5
+  assert.ok(Date.parse(k.plans[0].endsAt) - Date.now() > 360 * 864e5, 'a year long');
   assert.deepEqual([k.plans[0].name, k.plans[0].status], ['Pro', 'active']);
 
   // managing a plan
@@ -87,14 +90,14 @@ async function run(call) {
   assert.deepEqual([k.plans[0].status, k.plans[0].ownerNote, k.plans[0].userMsg], ['paused', 'paused for you', '']);
 
   // buying with points
-  await call('adjust_points', { userId: kidId, delta: 300, reason: 'bonus' }, boss);
+  await call('adjust_points', { userId: kidId, delta: 263, reason: 'bonus' }, boss);
   await rejects(points('pro', 1000), /Not enough/);
   await points('standard', 500);
   k = await state(kid);
   assert.equal(k.me.points, 100);
   r = k.requests.find(x => x.status === 'pending');
   assert.deepEqual([r.kind, r.points, r.price, r.balanceAt], ['points', 500, 0, 600]);
-  await rejects(call('edit_request', { id: r.id, itemId: 'pro' }, boss), /swapping/);
+  await rejects(call('edit_request', { id: r.id, itemId: 'pro', term: 'month' }, boss), /changing/);
   await call('decide_request', { id: r.id, decision: 'reject' }, boss);
   assert.equal((await state(kid)).me.points, 600, 'refused points come back');
   await points('standard', 500);
@@ -103,7 +106,7 @@ async function run(call) {
   assert.equal((await state(kid)).me.points, 600, 'cancelled points come back');
   await points('standard', 500);
   r = (await state(kid)).requests.find(x => x.status === 'pending');
-  await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'standard' }, boss);
+  await call('decide_request', { id: r.id, decision: 'confirm', expectedItemId: 'standard', expectedTerm: 'month' }, boss);
   assert.equal((await state(kid)).me.points, 100, 'no points earned on a points purchase');
   await call('decide_request', { id: r.id, decision: 'refund' }, boss);
   k = await state(kid);
@@ -114,7 +117,7 @@ async function run(call) {
   // refunding a snack purchase takes its points back
   const first = k.requests.find(x => x.kind === 'money' && x.status === 'confirmed');
   await call('decide_request', { id: first.id, decision: 'refund' }, boss);
-  assert.equal((await state(kid)).me.points, 300);
+  assert.equal((await state(kid)).me.points, 263);
   await rejects(call('decide_request', { id: first.id, decision: 'refund' }, boss), /Only confirmed/);
 
   for (let i = 0; i < 5; i++) await money('standard', 100);
@@ -124,7 +127,11 @@ async function run(call) {
   await call('adjust_points', { userId: kidId, delta: -5000 }, boss);
   assert.equal((await state(kid)).me.points, 0, 'never goes below zero');
 
-  await call('grant_plan', { userId: kidId, itemId: 'archer' }, boss);
+  await rejects(call('grant_plan', { userId: kidId, itemId: 'archer' }, boss), /month or year/);
+  await call('grant_plan', { userId: kidId, itemId: 'archer', term: 'month' }, boss);
+  await call('grant_plan', { userId: kidId, itemId: 'archer', term: 'month' }, boss);
+  const ends = (await state(kid)).plans.filter(p => p.name === 'Archer Matrix').map(p => Date.parse(p.endsAt)).sort();
+  assert.ok(ends.at(-1) - ends.at(-2) > 27 * 864e5, 'buying again adds time on top');
   assert.ok((await state(kid)).plans.some(p => p.name === 'Archer Matrix' && p.status === 'active'));
 
   const settings = (await state(boss)).settings;
@@ -139,7 +146,7 @@ async function run(call) {
   await rejects(money('standard', 100, { payMethod: 'Chips' }), /closed/);
   await call('save_settings', { settings }, boss);
 
-  const item = { name: 'Hidden <Plan>', tier: 'pro', price: 250, pointsPrice: 0, desc: 'x', active: false };
+  const item = { name: 'Hidden <Plan>', tier: 'pro', price: 250, priceYear: 0, pointsPrice: 0, desc: 'x', active: false };
   await rejects(call('save_item', { item: { ...item, price: '' } }, boss), /Price/);
   await call('save_item', { item }, boss);
   const made = (await state(boss)).items.find(i => i.name === 'Hidden <Plan>');
@@ -150,6 +157,7 @@ async function run(call) {
   const freed = (await state(kid)).requests.find(x => x.status === 'pending');
   await call('cancel_request', { id: freed.id }, kid);
   await rejects(points(made.id, 0), /cannot be bought with points/);
+  await rejects(money(made.id, 0, { term: 'year' }), /not sold/);
   await call('delete_item', { id: made.id }, boss);
   assert.equal((await state(boss)).items.length, 3);
 

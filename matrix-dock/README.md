@@ -1,7 +1,13 @@
 # Matrix Dock
 
-A glass-and-Matrix website where members get **Standard**, **Pro** or **Archer Matrix** plans, pay with
-Chips, Smarties, Ice cream or Other, stack points, and manage their plans. You confirm everything in the Owner panel.
+A glass-and-Matrix website where members get plans by the month or year, pay with cash or a snack
+(Chips, Smarties, Ice cream, Other), stack points, and manage their plans. You accept everything in the Owner panel.
+
+| Plan | Month | Year |
+|---|---|---|
+| Standard | $1.00 | $2.00 |
+| Pro | $1.50 | $2.25 |
+| Archer Matrix | $2.50 | $3.00 |
 
 ## Right now: preview mode
 
