@@ -121,6 +121,8 @@ dialog form{display:grid;gap:13px}
 .row.aura{border-color:rgba(57,255,143,.6);box-shadow:0 0 14px rgba(20,255,125,.22)}
 .lite .glass.glass{backdrop-filter:none;-webkit-backdrop-filter:none;background-color:rgba(4,40,23,.86)}
 .lite .blobs{display:none}
+a.btn{display:block;text-align:center;text-decoration:none}
+.note{margin-top:14px;text-align:center}
 footer{text-align:center;margin-top:22px}
 .link{background:none;border:0;cursor:pointer;color:var(--mut);text-decoration:underline;padding:8px;font-weight:600}
 .code{margin-top:14px;text-align:center}
@@ -128,7 +130,8 @@ footer{text-align:center;margin-top:22px}
 .terms p{margin-bottom:8px}
 @media(max-width:600px){
   nav.glass{width:calc(100% - 16px);justify-content:space-between}
-  nav button{padding:10px 8px;font-size:15px}
+  nav button{padding:10px 6px;font-size:14px}
   header.glass{gap:7px;padding:9px 12px}.logo{font-size:15px}.pill{padding:5px 9px;font-size:15px}.hero,.card{padding:20px}
 }
+@media(max-width:350px){nav button{padding:10px 3px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}

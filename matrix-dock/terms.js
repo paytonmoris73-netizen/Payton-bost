@@ -43,13 +43,16 @@ window.DOCK_TERMS = {
     ['10. Behave well', [
       'Be kind in your messages. No bullying, threats, insults or anything inappropriate.',
       'Do not try to get into other accounts or the owner dashboard, break the site, or get free plans or points by tricking it.']],
-    ['11. Ending or removing access', [
+    ['11. Links to other sites', [
+      'The Sites tab links to websites that other people run. The Owner does not control them.',
+      'Follow your school and home internet rules, and do not type your Matrix Dock password into another site.']],
+    ['12. Ending or removing access', [
       'You can stop using the site at any time. The Owner may refuse requests, pause or end plans, or remove accounts that break these terms.',
       'If an account is removed for no fault of yours while you have paid time left, talk to the Owner about getting something back.']],
-    ['12. No promises about the website', [
+    ['13. No promises about the website', [
       'The site is offered as it is. It may be offline, have mistakes or lose information. Keep your own note of important purchases, including your request code.',
       'The site does not send texts or emails. To be sure the Owner has seen something, tell them.']],
-    ['13. Changes and questions', [
+    ['14. Changes and questions', [
       'These terms may change. The date at the top shows the latest version. If you keep using the site after a change, you accept it.',
       'Questions or problems? Talk to the Owner in person. If something feels wrong or unfair, tell a parent or trusted adult.']]
   ]

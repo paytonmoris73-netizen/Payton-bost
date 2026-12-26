@@ -57,7 +57,7 @@ const shots = process.argv[2];
     await click('#authForm .primary'); await page.getByText('Username must be').waitFor();
     await page.fill('[name="username"]', 'Member_1'); await page.fill('[name="password"]', 'secret2');
     await click('#authForm .primary'); await page.getByText('Please agree').waitFor();
-    await click('#app [data-do="terms"]'); await page.getByText('13. Changes and questions').waitFor();
+    await click('#app [data-do="terms"]'); await page.getByText('14. Changes and questions').waitFor();
     await shot('terms');
     await click('#modal [data-do="close"]');
     await signIn('Member_1', 'secret2');
@@ -105,6 +105,8 @@ const shots = process.argv[2];
     // member: sees the plan, asks for a change, spends points
     await signIn('member_1', 'secret2');
     await points(600);
+    await tab('sites'); await noOverflow(); await shot('7-sites');
+    assert.equal(await page.locator('main a[target="_blank"][rel*="noopener"]').count(), 2);
     await tab('mine'); await click('[data-do="ask"]'); await fill('message', 'pause it please'); await ok(); await toast('Sent to the owner');
     await shot('5-myplans'); await noOverflow();
     await tab('points'); await shot('6-points'); await noOverflow();
@@ -118,6 +120,8 @@ const shots = process.argv[2];
 
     await signIn('boss', 'secret1');
     await tab('owner');
+    await page.setViewportSize({ width: 320, height: viewport.height }); await page.waitForTimeout(700); await noOverflow(); // six tabs on the smallest phone
+    await page.setViewportSize(viewport); await page.waitForTimeout(700);
     await page.getByText('had 625 pts when sent').waitFor();
     await click('[data-do="manage"]');
     await page.selectOption('#modal select', 'paused'); await fill('note', 'Paused!'); await ok(); await toast('Plan updated');

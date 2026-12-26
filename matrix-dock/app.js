@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var api = window.DockBackend, FX = window.DockFX, TERMS = window.DOCK_TERMS;
+  var api = window.DockBackend, FX = window.DockFX, TERMS = window.DOCK_TERMS, SITES = window.DOCK_SITES;
   var app = document.getElementById('app'), modal = document.getElementById('modal'), toasts = document.getElementById('toasts');
   var TOKEN = 'matrixdock.token', TIERS = { standard: 'Standard', pro: 'Pro', archer: 'Archer Matrix' };
   var STATUS = { pending: 'waiting', confirmed: 'confirmed', rejected: 'refused', cancelled: 'cancelled', refunded: 'refunded', active: 'active', paused: 'paused', ended: 'ended' };
@@ -147,7 +147,7 @@
   }
   function renderNav() {
     var nav = app.querySelector('nav');
-    var tabs = [['shop', 'Shop'], ['mine', 'Plans'], ['points', 'Points'], ['history', 'Orders']];
+    var tabs = [['shop', 'Shop'], ['mine', 'Plans'], ['points', 'Points'], ['history', 'Orders'], ['sites', 'Sites']];
     if (S.me.isOwner) tabs.push(['owner', 'Dashboard', waitingCount()]);
     if (nav.querySelectorAll('button').length !== tabs.length) {
       nav.innerHTML = '<i class="blob"></i>' + tabs.map(function (t) { return '<button data-do="tab" data-v="' + t[0] + '"></button>'; }).join('');
@@ -253,6 +253,12 @@
           return '<div class="glass row"><div class="grow">' + esc(h.reason) + '<br><span class="mut">' + when(h.createdAt) +
             (h.expiresAt && h.remaining > 0 ? (Date.parse(h.expiresAt) > Date.now() ? ' · expires ' : ' · expired ') + when(h.expiresAt) : '') + '</span></div><b>' + (h.delta > 0 ? '+' : '') + h.delta + '</b></div>';
         }).join('') : empty('Points show up here after your first confirmed purchase.'));
+    },
+    sites: function () {
+      return '<h2>Sites</h2><div class="grid">' + SITES.map(function (s) {
+        return '<article class="glass card"><h3>' + esc(s.name) + '</h3><p class="mut">' + esc(s.note) + '</p>' +
+          '<div class="stack"><a class="btn primary" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Open</a></div></article>';
+      }).join('') + '</div><p class="mut note">These open other people\'s websites in a new tab.</p>';
     },
     history: function () {
       var mine = S.requests.filter(function (r) { return r.userId === S.me.id; });
