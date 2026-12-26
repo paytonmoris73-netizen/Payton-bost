@@ -1,0 +1,454 @@
+(function () {
+  'use strict';
+  var api = window.DockBackend, FX = window.DockFX;
+  var app = document.getElementById('app'), modal = document.getElementById('modal'), toasts = document.getElementById('toasts');
+  var TOKEN = 'matrixdock.token', TIERS = { standard: 'Standard', pro: 'Pro', archer: 'Archer Matrix' };
+  var STATUS = { pending: 'waiting', confirmed: 'confirmed', rejected: 'refused', cancelled: 'cancelled', refunded: 'refunded', active: 'active', paused: 'paused', ended: 'ended' };
+  var S = null, token = read(), tab = 'shop', ownerView = 'requests';
+  var mode = 'login', busy = false, snapshot = '', seenWaiting = null, shownPoints = 0, latest = 0, drawn = '';
+
+  function read() {
+    try { return sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; }
+  }
+  function keep(t, remember) {
+    token = t;
+    try {
+      sessionStorage.removeItem(TOKEN); localStorage.removeItem(TOKEN);
+      if (t) (remember ? localStorage : sessionStorage).setItem(TOKEN, t);
+    } catch (e) { /* still signed in until the page closes */ }
+  }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  // A symbol goes in front ($5); a word goes after (2 snacks, 1 snack).
+  function priceText(c) {
+    var unit = S.settings.currency, n = (c / 100).toFixed(c % 100 ? 2 : 0);
+    if (!/[a-z]/i.test(unit)) return unit + n;
+    return n + ' ' + (c === 100 ? unit.replace(/s$/i, '') : unit);
+  }
+  function money(c) { return esc(priceText(c)); }
+  function when(d) { return new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function byId(list, id) { return list.find(function (x) { return x.id === id; }); }
+  function isPending(r) { return r.status === 'pending'; }
+  function hasMessage(p) { return !!p.userMsg; }
+  function waitingCount() { return S.requests.filter(isPending).length + S.plans.filter(hasMessage).length; }
+  function empty(t) { return '<div class="glass empty">' + t + '</div>'; }
+  function toast(msg, bad) {
+    var t = document.createElement('div');
+    t.className = 'toast' + (bad ? ' bad' : '');
+    t.textContent = msg;
+    // an open <dialog> sits above everything, so show the message inside it
+    (modal.open ? modal : toasts).appendChild(t);
+    setTimeout(function () { t.style.opacity = 0; setTimeout(function () { t.remove(); }, 400); }, 2600);
+    while (toasts.children.length > 2) toasts.firstChild.remove();
+  }
+
+  // ---------- server calls ----------
+  function refresh(quiet) {
+    if (!token) return Promise.resolve(showAuth());
+    var asked = token, turn = ++latest;
+    return api.call('state', {}, token).then(function (s) {
+      if (asked !== token || turn !== latest) return;
+      var first = !S, next = JSON.stringify(s);
+      S = s;
+      if (s.me.isOwner) {
+        var n = waitingCount();
+        if (seenWaiting !== null && n > seenWaiting) { toast('New request just came in!'); FX.burst(); }
+        seenWaiting = n;
+      }
+      if (quiet && next === snapshot) return;
+      // don't yank the page out from under someone who is typing
+      if (quiet && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && app.contains(document.activeElement)) return;
+      snapshot = next;
+      render(first || !quiet);
+    }).catch(function (e) {
+      if (asked !== token) return;
+      if (/sign in again/i.test(e.message)) { signOutLocal(); toast(e.message, true); }
+      else if (!quiet) { toast(e.message, true); if (!S) showRetry(); }
+    });
+  }
+
+  // Runs one change, blocks double clicks, then reloads.
+  function act(action, args, done) {
+    if (busy) return Promise.resolve();
+    busy = true;
+    var ok = modal.querySelector('.btn.primary');
+    if (ok) ok.disabled = true;
+    return api.call(action, args, token).then(function (res) {
+      if (modal.open) modal.close();
+      if (done) done(res);
+      return refresh(true);
+    }).catch(function (e) {
+      if (ok) ok.disabled = false;
+      toast(e.message, true);
+      return refresh(true);
+    }).finally(function () { busy = false; });
+  }
+
+  // ---------- sign in ----------
+  function showRetry() {
+    app.innerHTML = '<div class="auth"><h1>OFFLINE</h1><p class="mut">Could not load the dock.</p><button class="btn primary" data-do="retry">Try again</button></div>';
+  }
+  function showAuth() {
+    S = null;
+    var up = mode === 'signup';
+    app.innerHTML = '<div class="auth"><h1 id="title">' + esc(siteName()) + '</h1><p class="mut">Get your plan. Stack points. Manage it all.</p>' +
+      '<form class="glass" id="authForm" novalidate>' +
+      '<div class="seg"><button type="button" data-do="mode" data-v="login" aria-pressed="' + !up + '">Sign in</button><button type="button" data-do="mode" data-v="signup" aria-pressed="' + up + '">Create account</button></div>' +
+      '<label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>' +
+      '<label>Password<input name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" maxlength="72" required></label>' +
+      '<label class="check"><input type="checkbox" name="remember" checked> Keep me signed in</label>' +
+      '<div class="err" role="alert"></div><button class="btn primary">' + (up ? 'Create my account' : 'Sign in') + '</button>' +
+      (up ? '<p class="mut">Letters, numbers and _ only. Password: 6 or more.</p>' : '<p class="mut">Forgot your password? Ask the owner to reset it.</p>') + '</form>' +
+      (api.online ? '' : '<p class="mut">Preview mode: everything is saved on this device only.</p>') + '</div>';
+    FX.decode(document.getElementById('title'));
+  }
+  function submitAuth(form) {
+    if (busy) return;
+    busy = true;
+    var f = form.elements, btn = form.querySelector('.btn.primary'), err = form.querySelector('.err');
+    var remember = f.remember.checked;
+    btn.disabled = true; err.textContent = '';
+    api.call(mode, { username: f.username.value, password: f.password.value }).then(function (res) {
+      keep(res.token, remember);
+      tab = 'shop'; ownerView = 'requests'; snapshot = ''; seenWaiting = null;
+      return refresh().then(function () { if (S) { FX.burst(); toast('Welcome, ' + S.me.username); } });
+    }).catch(function (e) {
+      err.textContent = e.message;
+      form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
+      btn.disabled = false;
+    }).finally(function () { busy = false; });
+  }
+  function siteName() {
+    try { return localStorage.getItem('matrixdock.name') || 'MATRIX DOCK'; } catch (e) { return 'MATRIX DOCK'; }
+  }
+  function signOutLocal() {
+    keep('', false); S = null; snapshot = ''; mode = 'login'; shownPoints = 0; drawn = '';
+    app.innerHTML = '';
+    if (modal.open) modal.close();
+    showAuth();
+  }
+
+  // ---------- page shell (stays put so the menu can slide) ----------
+  function shell() {
+    if (app.querySelector('nav')) return;
+    app.innerHTML = '<div id="banner"></div><header class="glass"><span class="logo"></span><span class="pill"><b>0</b> pts</span><button class="btn small" data-do="account"></button></header><main></main><nav class="glass"></nav>';
+  }
+  function renderNav() {
+    var nav = app.querySelector('nav');
+    var tabs = [['shop', 'Shop'], ['mine', 'My Plans'], ['points', 'Points'], ['history', 'Requests']];
+    if (S.me.isOwner) tabs.push(['owner', 'Owner', waitingCount()]);
+    if (nav.querySelectorAll('button').length !== tabs.length) {
+      nav.innerHTML = '<i class="blob"></i>' + tabs.map(function (t) { return '<button data-do="tab" data-v="' + t[0] + '"></button>'; }).join('');
+    }
+    tabs.forEach(function (t) {
+      var b = nav.querySelector('[data-v="' + t[0] + '"]');
+      b.innerHTML = t[1] + (t[2] ? '<span class="badge">' + t[2] + '</span>' : '');
+      if (tab === t[0]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    moveBlob();
+  }
+  function moveBlob() {
+    var on = app.querySelector('nav [aria-current]'), blob = app.querySelector('nav .blob');
+    if (on && blob) { blob.style.width = on.offsetWidth + 'px'; blob.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
+  }
+  function render(animate) {
+    if (!S) return;
+    if (tab === 'owner' && !S.me.isOwner) tab = 'shop';
+    shell();
+    var moved = drawn !== tab;
+    drawn = tab;
+    animate = animate || moved;
+    var y = moved ? 0 : scrollY, main = app.querySelector('main'), pts = app.querySelector('.pill b');
+    app.querySelector('#banner').innerHTML = api.storageOk() ? '' : '<div class="glass banner">This browser is blocking storage, so nothing will be saved after you close the page.</div>';
+    app.querySelector('.logo').textContent = document.title = S.settings.siteName;
+    app.querySelector('header .btn').textContent = S.me.username;
+    pts.textContent = S.me.points;
+    if (shownPoints !== S.me.points) FX.count(pts, shownPoints, S.me.points);
+    shownPoints = S.me.points;
+    try { localStorage.setItem('matrixdock.name', S.settings.siteName); } catch (e) {}
+    main.className = '';
+    main.innerHTML = VIEWS[tab]();
+    if (animate) { void main.offsetWidth; main.className = 'enter'; }
+    renderNav();
+    scrollTo(0, y);
+  }
+
+  // ---------- views ----------
+  function requestRow(r, admin) {
+    var id = esc(r.id), buttons = '';
+    if (admin && r.status === 'pending') buttons = '<button class="btn primary small" data-do="confirm" data-id="' + id + '">Confirm</button><button class="btn small" data-do="modify" data-id="' + id + '">Modify</button><button class="btn danger small" data-do="reject" data-id="' + id + '">Refuse</button>';
+    else if (admin && r.status === 'confirmed') buttons = '<button class="btn danger small" data-do="refund" data-id="' + id + '">Refund</button>';
+    else if (!admin && r.status === 'pending') buttons = '<button class="btn danger small" data-do="cancel" data-id="' + id + '">Cancel</button>';
+    var paid = r.kind === 'points' ? r.points + ' points' : money(r.price) + ' · ' + esc(r.payMethod);
+    return '<div class="glass row"><div class="grow"><b>' + esc(r.name) + '</b>' + (admin ? ' · ' + esc(r.username) : '') + ' <span class="status ' + esc(r.status) + '">' + STATUS[r.status] + '</span><br>' +
+      paid + (r.kind === 'money' ? ' · earns ' + r.points + ' pts' : '') +
+      '<br><span class="mut">' + esc(r.code) + ' · ' + when(r.createdAt) + (admin ? ' · had ' + r.balanceAt + ' pts when sent' : '') + '</span>' +
+      (r.proof ? '<span class="quote"><b>How they paid:</b> ' + esc(r.proof) + '</span>' : '') +
+      (r.message ? '<span class="quote"><b>Wants:</b> ' + esc(r.message) + '</span>' : '') +
+      (r.ownerMsg ? '<span class="quote"><b>Owner:</b> ' + esc(r.ownerMsg) + '</span>' : '') + '</div>' + buttons + '</div>';
+  }
+  function planRow(p, admin) {
+    var id = esc(p.id);
+    var button = admin ? '<button class="btn small" data-do="manage" data-id="' + id + '">Manage</button>'
+      : p.status === 'ended' ? '' : '<button class="btn small" data-do="ask" data-id="' + id + '">' + (p.userMsg ? 'Edit message' : 'Ask for a change') + '</button>';
+    return '<div class="glass row"><div class="grow"><b>' + esc(p.name) + '</b>' + (admin ? ' · ' + esc(p.username) : '') + ' <span class="status ' + esc(p.status) + '">' + STATUS[p.status] + '</span><br>' +
+      '<span class="mut">' + TIERS[p.tier] + ' · since ' + when(p.createdAt) + '</span>' +
+      (p.userMsg ? '<span class="quote"><b>' + (admin ? 'They ask:' : 'You asked:') + '</b> ' + esc(p.userMsg) + '</span>' : '') +
+      (p.ownerNote ? '<span class="quote"><b>Owner:</b> ' + esc(p.ownerNote) + '</span>' : '') + '</div>' + button + '</div>';
+  }
+
+  var VIEWS = {
+    shop: function () {
+      var items = S.items.filter(function (i) { return i.active; }), open = S.settings.shopOpen;
+      return '<section class="glass hero"><h1>Choose your plan</h1><p>Pay and send your confirmation, or use your points.</p>' +
+        (open ? '' : '<p class="status pending">The shop is closed right now</p>') + '</section>' +
+        (items.length ? '<div class="grid">' + items.map(function (i) {
+          var earn = Math.floor(i.price / 100 * S.settings.pointsPerUnit * S.settings.mult[i.tier] + 1e-9);
+          var short = i.pointsPrice - S.me.points;
+          return '<article class="glass card"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span><h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
+            '<div class="stack"><div class="price">' + money(i.price) + '</div><span class="mut">Earns ' + earn + ' points</span>' +
+            '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open ? '' : ' disabled') + '>Get this plan</button>' +
+            (i.pointsPrice ? '<button class="btn" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
+              (short > 0 ? short + ' more points to unlock' : 'Use ' + i.pointsPrice + ' points') + '</button>' : '') + '</div></article>';
+        }).join('') + '</div>' : '<h2>Plans</h2>' + empty('No plans here yet.'));
+    },
+    mine: function () {
+      var plans = S.plans.filter(function (p) { return p.userId === S.me.id; });
+      return '<h2>My plans</h2>' + (plans.length ? plans.map(function (p) { return planRow(p, false); }).join('')
+        : empty('You have no plans yet. Once the owner confirms your request, it shows up here.<br><br><button class="btn primary" data-do="tab" data-v="shop">See plans</button>'));
+    },
+    points: function () {
+      var me = S.me, days = S.settings.expiryDays;
+      var goals = S.items.filter(function (i) { return i.active && i.pointsPrice; });
+      return '<div class="stats"><div class="glass stat"><div class="big">' + me.points + '</div>points stacked</div>' +
+        '<div class="glass stat"><div class="big">' + (days ? days + 'd' : '∞') + '</div>' + (days ? 'how long new points last' : 'points never expire') +
+        (me.nextExpiry ? '<br><span class="status pending">' + me.nextExpiry.amount + ' expire ' + when(me.nextExpiry.at) + '</span>' : '') + '</div></div>' +
+        (goals.length ? '<h2>Your progress</h2>' + goals.map(function (i) {
+          var pct = Math.min(100, Math.floor(me.points / i.pointsPrice * 100));
+          return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b> · ' + i.pointsPrice + ' pts<div class="bar"><i style="width:' + pct + '%"></i></div></div><b>' + pct + '%</b></div>';
+        }).join('') : '') +
+        '<h2>Point history</h2>' + (S.history.length ? S.history.map(function (h) {
+          return '<div class="glass row"><div class="grow">' + esc(h.reason) + '<br><span class="mut">' + when(h.createdAt) +
+            (h.expiresAt && h.remaining > 0 ? (Date.parse(h.expiresAt) > Date.now() ? ' · expires ' : ' · expired ') + when(h.expiresAt) : '') + '</span></div><b>' + (h.delta > 0 ? '+' : '') + h.delta + '</b></div>';
+        }).join('') : empty('Points show up here after your first confirmed purchase.'));
+    },
+    history: function () {
+      var mine = S.requests.filter(function (r) { return r.userId === S.me.id; });
+      return '<h2>My requests</h2>' + (mine.length ? mine.map(function (r) { return requestRow(r, false); }).join('') : empty('Nothing sent yet.'));
+    },
+    owner: function () {
+      var sub = [['requests', 'Requests'], ['plans', 'Member plans'], ['shop', 'Edit shop'], ['members', 'Members'], ['settings', 'Settings']];
+      return '<h2>Owner panel</h2><div class="filters">' + sub.map(function (s) {
+        return '<button class="btn small" data-do="sub" data-v="' + s[0] + '" aria-pressed="' + (ownerView === s[0]) + '">' + s[1] + '</button>';
+      }).join('') + '</div>' + OWNER[ownerView]();
+    }
+  };
+
+  var OWNER = {
+    requests: function () {
+      var waiting = S.requests.filter(isPending).reverse(), asks = S.plans.filter(hasMessage);
+      var done = S.requests.filter(function (r) { return !isPending(r); }).slice(0, 40);
+      var sales = S.requests.reduce(function (n, r) { return n + (r.status === 'confirmed' ? r.price : 0); }, 0);
+      var got = {};
+      S.requests.forEach(function (r) { if (r.status === 'confirmed' && r.kind === 'money') got[r.payMethod] = (got[r.payMethod] || 0) + r.price; });
+      var breakdown = Object.keys(got).map(function (m) { return esc(m) + ': ' + got[m] / 100; }).join(' · ');
+      return '<div class="stats"><div class="glass stat"><div class="big">' + waitingCount() + '</div>waiting for you</div><div class="glass stat"><div class="big">' + money(sales) + '</div>confirmed sales' + (breakdown ? '<br><span class="mut">' + breakdown + '</span>' : '') + '</div></div>' +
+        '<h2>Waiting requests</h2>' + (waiting.length ? waiting.map(function (r) { return requestRow(r, true); }).join('') : empty('All caught up.')) +
+        (asks.length ? '<h2>Plan messages</h2>' + asks.map(function (p) { return planRow(p, true); }).join('') : '') +
+        (done.length ? '<h2>Recent</h2>' + done.map(function (r) { return requestRow(r, true); }).join('') : '');
+    },
+    plans: function () {
+      return '<h2>Member plans</h2>' + (S.plans.length ? S.plans.map(function (p) { return planRow(p, true); }).join('') : empty('No plans yet.'));
+    },
+    shop: function () {
+      return '<h2>Plans in the shop</h2>' + S.items.map(function (i) {
+        return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + TIERS[i.tier] + ' · ' + money(i.price) +
+          (i.pointsPrice ? ' or ' + i.pointsPrice + ' pts' : '') + '</span></div><button class="btn small" data-do="item" data-id="' + esc(i.id) + '">Edit</button></div>';
+      }).join('') + '<button class="btn primary" data-do="item">Add a plan</button>';
+    },
+    members: function () {
+      return '<h2>Members</h2>' + S.players.map(function (p) {
+        var id = esc(p.id);
+        return '<div class="glass row"><div class="grow"><b>' + esc(p.username) + '</b>' + (p.isOwner ? ' <span class="status confirmed">owner</span>' : '') + '<br><span class="mut">' + p.points + ' pts · joined ' + when(p.createdAt) + '</span></div>' +
+          '<button class="btn small" data-do="adjust" data-id="' + id + '">Points</button><button class="btn small" data-do="grant" data-id="' + id + '">Give plan</button>' +
+          (p.id === S.me.id ? '' : '<button class="btn small" data-do="reset" data-id="' + id + '">New password</button>') + '</div>';
+      }).join('');
+    },
+    settings: function () {
+      var s = S.settings;
+      var n = function (label, name, v, step) { return field(label, name, v, 'type="number" min="0" step="' + (step || 1) + '"'); };
+      return '<h2>Settings</h2><form class="glass hero stack" id="settingsForm" novalidate><label class="check"><input type="checkbox" name="shopOpen"' + (s.shopOpen ? ' checked' : '') + '> Shop is open</label>' +
+        field('Site name', 'siteName', s.siteName, 'maxlength="24"') + field('Price unit (snacks, $ …)', 'currency', s.currency, 'maxlength="6"') +
+        field('Payment options (separate with commas)', 'payMethods', s.payMethods, 'maxlength="200"') +
+        '<label>Payment instructions<textarea name="payNote" maxlength="300" rows="3">' + esc(s.payNote) + '</textarea></label>' +
+        n('Points per 1 ' + esc(s.currency.replace(/s$/i, '')) + ' paid', 'pointsPerUnit', s.pointsPerUnit) + n('Days points last (0 = forever)', 'expiryDays', s.expiryDays) +
+        n('Standard points multiplier', 'standard', s.mult.standard, .1) + n('Pro points multiplier', 'pro', s.mult.pro, .1) + n('Archer Matrix points multiplier', 'archer', s.mult.archer, .1) +
+        '<button class="btn primary">Save settings</button></form>';
+    }
+  };
+
+  // ---------- pop-up forms ----------
+  function field(label, name, value, attrs) { return '<label>' + label + '<input name="' + name + '" value="' + esc(value) + '" ' + (attrs || '') + '></label>'; }
+  function area(label, name, value, hint) { return '<label>' + label + '<textarea name="' + name + '" rows="3" maxlength="300" placeholder="' + (hint || '') + '">' + esc(value) + '</textarea></label>'; }
+  function select(label, name, options, chosen) {
+    return '<label>' + label + '<select name="' + name + '">' + options.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(chosen) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  function open(title, body, okLabel, onOk, extra) {
+    modal.innerHTML = '<h3>' + title + '</h3><form novalidate>' + body + '<div class="actions">' + (extra || '') +
+      '<button type="button" class="btn" data-do="close">Close</button>' + (okLabel ? '<button class="btn primary">' + okLabel + '</button>' : '') + '</div></form>';
+    modal.querySelector('form').onsubmit = function (e) { e.preventDefault(); if (onOk) onOk(this.elements); };
+    if (!modal.open) modal.showModal();
+  }
+  function sure(title, message, label, yes) { open(title, '<p>' + message + '</p>', label, yes); }
+  // Number('') is 0, so send empty boxes as-is and let the check reject them
+  function num(v) { return String(v).trim() === '' ? '' : Number(v); }
+  function sent(res) { tab = 'history'; toast('Sent! Your code is ' + res.code); FX.burst(); }
+
+  // ---------- clicks ----------
+  var ACTIONS = {
+    retry: function () { refresh(); },
+    mode: function (el) { if (mode !== el.dataset.v) { mode = el.dataset.v; showAuth(); } },
+    tab: function (el) { tab = el.dataset.v; render(true); },
+    sub: function (el) { ownerView = el.dataset.v; render(true); },
+    close: function () { modal.close(); },
+    buy: function (el, id) {
+      var i = byId(S.items, id);
+      var ways = S.settings.payMethods.split(',').map(function (m) { return m.trim(); }).filter(Boolean);
+      open('Confirm: ' + esc(i.name) + ' · ' + money(i.price),
+        '<p class="mut">' + esc(S.settings.payNote) + '</p>' +
+        select('What did you pay with?', 'payMethod', ways.map(function (m) { return [m, m]; })) +
+        area('Your payment confirmation', 'proof', '', 'e.g. Gave you Smarties at lunch on Monday') +
+        area('What do you want? (optional)', 'message', ''),
+        'Send to owner', function (f) {
+          act('send_request', { itemId: id, kind: 'money', expectedCost: i.price, payMethod: f.payMethod.value, proof: f.proof.value, message: f.message.value }, sent);
+        });
+    },
+    buyPoints: function (el, id) {
+      var i = byId(S.items, id);
+      open('Use points: ' + esc(i.name), '<p>You have <b>' + S.me.points + '</b> points. This uses <b>' + i.pointsPrice + '</b>.</p>' + area('What do you want? (optional)', 'message', ''),
+        'Send to owner', function (f) {
+          act('send_request', { itemId: id, kind: 'points', expectedCost: i.pointsPrice, message: f.message.value }, sent);
+        });
+    },
+    cancel: function (el, id) { sure('Cancel request?', 'Any points you used come straight back.', 'Yes, cancel it', function () { act('cancel_request', { id: id }, function () { toast('Cancelled'); }); }); },
+    ask: function (el, id) {
+      var p = byId(S.plans, id);
+      open('Manage ' + esc(p.name), area('Tell the owner what you want changed', 'message', p.userMsg, 'e.g. Please pause it, or upgrade me'), 'Send', function (f) {
+        act('message_plan', { id: id, message: f.message.value }, function () { toast('Sent to the owner'); });
+      });
+    },
+    confirm: function (el, id) {
+      var r = byId(S.requests, id);
+      sure('Confirm ' + esc(r.name) + ' for ' + esc(r.username) + '?', r.kind === 'points' ? 'They paid with ' + r.points + ' points.' : 'Confirm only after you really have the ' + money(r.price) + ' (' + esc(r.payMethod) + '). They get ' + r.points + ' points.', 'Confirm purchase', function () {
+        act('decide_request', { id: id, decision: 'confirm', expectedItemId: r.itemId }, function () { toast('Confirmed'); FX.burst(); });
+      });
+    },
+    reject: function (el, id) { sure('Refuse request?', 'They will see it as refused. Used points go back to them.', 'Refuse', function () { act('decide_request', { id: id, decision: 'reject' }, function () { toast('Refused'); }); }); },
+    refund: function (el, id) { sure('Refund purchase?', 'This ends the plan and undoes the points. Give any money back yourself.', 'Refund', function () { act('decide_request', { id: id, decision: 'refund' }, function () { toast('Refunded'); }); }); },
+    modify: function (el, id) {
+      var r = byId(S.requests, id);
+      var plan = r.kind === 'money' && byId(S.items, r.itemId)
+        ? select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name + ' · ' + priceText(i.price)]; }), r.itemId)
+        : '<p class="mut">Plan: ' + esc(r.name) + '</p>';
+      open('Modify ' + esc(r.code), plan + area('Message to ' + esc(r.username), 'message', r.ownerMsg), 'Save changes', function (f) {
+        act('edit_request', { id: id, itemId: f.itemId ? f.itemId.value : r.itemId, message: f.message.value }, function () { toast('Updated'); });
+      });
+    },
+    manage: function (el, id) {
+      var p = byId(S.plans, id);
+      open(esc(p.name) + ' · ' + esc(p.username),
+        (p.userMsg ? '<p class="quote">' + esc(p.userMsg) + '</p><label class="check"><input type="checkbox" name="handled" checked> Mark their message as handled</label>' : '') +
+        select('Status', 'status', [['active', 'Active'], ['paused', 'Paused'], ['ended', 'Ended']], p.status) + area('Note they can see', 'note', p.ownerNote),
+        'Save', function (f) {
+          act('update_plan', { id: id, status: f.status.value, note: f.note.value, handled: !!(f.handled && f.handled.checked) }, function () { toast('Plan updated'); });
+        });
+    },
+    grant: function (el, id) {
+      var p = byId(S.players, id);
+      if (!S.items.length) return toast('Add a plan to the shop first', true);
+      open('Give a plan to ' + esc(p.username), select('Plan', 'itemId', S.items.map(function (i) { return [i.id, i.name]; })), 'Give plan', function (f) {
+        act('grant_plan', { userId: id, itemId: f.itemId.value }, function () { toast('Plan added'); });
+      });
+    },
+    item: function (el, id) {
+      var i = byId(S.items, id) || { id: '', name: '', tier: 'standard', price: 500, pointsPrice: 0, desc: '', active: true };
+      open(i.id ? 'Edit plan' : 'New plan',
+        field('Name', 'name', i.name, 'maxlength="40"') +
+        select('Level', 'tier', Object.keys(TIERS).map(function (k) { return [k, TIERS[k]]; }), i.tier) +
+        field('Price', 'price', (i.price / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
+        field('Price in points (0 = not for points)', 'pointsPrice', i.pointsPrice, 'type="number" min="0"') +
+        field('Description', 'desc', i.desc, 'maxlength="200"') +
+        '<label class="check"><input type="checkbox" name="active"' + (i.active ? ' checked' : '') + '> Visible in the shop</label>',
+        'Save', function (f) {
+          var price = num(f.price.value);
+          act('save_item', { item: { id: i.id, name: f.name.value, tier: f.tier.value, price: price === '' ? '' : Math.round(price * 100), pointsPrice: num(f.pointsPrice.value), desc: f.desc.value, active: f.active.checked } }, function () { toast('Saved'); });
+        }, i.id ? '<button type="button" class="btn danger" data-do="remove" data-id="' + esc(i.id) + '">Delete</button>' : '');
+    },
+    remove: function (el, id) {
+      sure('Delete this plan from the shop?', 'Members who already have it keep it. To just hide it, untick "Visible" instead.', 'Delete', function () { act('delete_item', { id: id }, function () { toast('Deleted'); }); });
+    },
+    adjust: function (el, id) {
+      var p = byId(S.players, id);
+      open('Points for ' + esc(p.username), field('Add (use a minus to remove)', 'delta', '', 'type="number"') + field('Reason', 'reason', '', 'maxlength="80"'), 'Apply', function (f) {
+        act('adjust_points', { userId: id, delta: num(f.delta.value), reason: f.reason.value }, function () { toast('Points updated'); });
+      });
+    },
+    reset: function (el, id) {
+      var p = byId(S.players, id);
+      open('New password for ' + esc(p.username), field('Temporary password (6+ characters)', 'password', '', 'maxlength="72" autocomplete="off"'), 'Set password', function (f) {
+        act('reset_password', { userId: id, password: f.password.value }, function () { toast('Password changed'); });
+      });
+    },
+    account: function () {
+      open('Account: ' + esc(S.me.username), '<button type="button" class="btn" data-do="password">Change password</button>' +
+        (S.ownerExists ? '' : '<button type="button" class="btn" data-do="claim">Owner code</button>') +
+        '<button type="button" class="btn danger" data-do="signout">Sign out</button>', '');
+    },
+    claim: function () {
+      open('Owner code', field('Enter the code', 'code', '', 'type="password" inputmode="numeric" autocomplete="off"'), 'Unlock', function (f) {
+        act('claim_owner', { code: f.code.value }, function () { tab = 'owner'; toast('Owner panel unlocked'); FX.burst(); });
+      });
+    },
+    password: function () {
+      open('Change password', field('Current password', 'current', '', 'type="password" autocomplete="current-password"') + field('New password', 'password', '', 'type="password" autocomplete="new-password" maxlength="72"'), 'Save', function (f) {
+        act('change_password', { current: f.current.value, password: f.password.value }, function () { toast('Password changed'); });
+      });
+    },
+    signout: function () {
+      var t = token;
+      signOutLocal();
+      api.call('logout', {}, t).catch(function () {});
+    }
+  };
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-do]');
+    if (el && !el.disabled) ACTIONS[el.dataset.do](el, el.dataset.id);
+  });
+  app.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target.elements;
+    if (e.target.id === 'authForm') submitAuth(e.target);
+    if (e.target.id === 'settingsForm') {
+      if (document.activeElement) document.activeElement.blur();
+      act('save_settings', { settings: {
+        shopOpen: f.shopOpen.checked, siteName: f.siteName.value, currency: f.currency.value, payMethods: f.payMethods.value, payNote: f.payNote.value,
+        pointsPerUnit: num(f.pointsPerUnit.value), expiryDays: num(f.expiryDays.value),
+        mult: { standard: num(f.standard.value), pro: num(f.pro.value), archer: num(f.archer.value) }
+      } }, function () { toast('Settings saved'); });
+    }
+  });
+
+  // New requests and confirmations show up on their own.
+  function poll() { if (token && S && !busy && !modal.open && !document.hidden) refresh(true); }
+  setInterval(poll, api.online ? 12000 : 4000);
+  addEventListener('storage', poll);
+  document.addEventListener('visibilitychange', poll);
+  addEventListener('resize', moveBlob);
+  if (document.fonts) document.fonts.ready.then(moveBlob);
+
+  refresh();
+})();

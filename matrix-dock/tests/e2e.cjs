@@ -1,0 +1,121 @@
+// Clicks through the whole site in preview mode:  node tests/e2e.cjs [screenshot-dir]
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path'), { pathToFileURL } = require('node:url');
+const shots = process.argv[2];
+
+(async () => {
+  const browser = await chromium.launch();
+  for (const [name, viewport] of [['desktop', { width: 1200, height: 850 }], ['phone', { width: 360, height: 740 }]]) {
+    const page = await browser.newPage({ viewport, deviceScaleFactor: shots ? 2 : 1 });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => m.type() === 'error' && !/fonts\.g|ERR_|Failed to load resource/.test(m.text()) && errors.push(m.text()));
+    const click = s => page.click(s);
+    const shot = async n => { if (shots) { await page.waitForTimeout(2600); await page.screenshot({ path: path.join(shots, `${name}-${n}.png`) }); } };
+    const noOverflow = async () => {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: sideways scroll`);
+      const bad = await page.evaluate(() => {
+        const n = document.querySelector('nav');
+        if (!n) return '';
+        const r = n.getBoundingClientRect(), last = n.lastElementChild.getBoundingClientRect();
+        if (r.left < 0 || r.right > innerWidth || last.right > r.right) return 'menu does not fit';
+        return innerHeight - r.bottom >= 0 && innerHeight - r.bottom < 30 ? '' : 'menu not pinned to the bottom';
+      });
+      assert.equal(bad, '', `${name}: ${bad}`);
+    };
+    const toast = t => page.locator('.toast', { hasText: t }).first().waitFor();
+    const fill = (n, v) => page.fill(`#modal [name="${n}"]`, v);
+    const ok = () => click('#modal .btn.primary');
+    const tab = v => click(`nav [data-v="${v}"]`);
+    const sub = v => click(`[data-do="sub"][data-v="${v}"]`);
+    const points = v => page.waitForFunction(n => document.querySelector('.pill b').textContent === n, String(v));
+    const signIn = async (user, pass) => {
+      await page.fill('[name="username"]', user); await page.fill('[name="password"]', pass);
+      await click('#authForm .primary'); await page.waitForSelector('.hero');
+    };
+    const signOut = async () => { await click('header [data-do="account"]'); await click('[data-do="signout"]'); await page.waitForSelector('#authForm'); };
+
+    await page.goto(pathToFileURL(path.join(__dirname, '..', 'index.html')).href);
+    await page.waitForSelector('#authForm');
+    await shot('1-signin'); await noOverflow();
+
+    // the owner sets up first
+    await click('[data-v="signup"]');
+    await signIn('Boss', 'secret1');
+    await click('header [data-do="account"]'); await click('[data-do="claim"]');
+    await fill('code', '111111'); await ok(); await toast('Wrong code');
+    await fill('code', '320195'); await ok();
+    await page.getByRole('heading', { name: 'Owner panel' }).waitFor();
+    await signOut();
+
+    // a member joins and buys
+    await click('[data-v="signup"]');
+    await page.fill('[name="username"]', 'x'); await page.fill('[name="password"]', 'secret2');
+    await click('#authForm .primary'); await page.getByText('Username must be').waitFor();
+    await signIn('Member_1', 'secret2');
+    await shot('2-shop'); await noOverflow();
+    assert.equal(await page.locator('.card').count(), 3);
+    assert.equal(await page.locator('[data-do="buyPoints"]:not([disabled])').count(), 0);
+    await click('[data-do="buy"][data-id="pro"]');
+    assert.deepEqual(await page.locator('#modal option').allTextContents(), ['Chips', 'Smarties', 'Ice cream', 'Other']);
+    await ok(); await toast('Tell us how');
+    await page.selectOption('#modal select', 'Ice cream');
+    await fill('proof', 'Gave you a cone at lunch'); await fill('message', '<img src=x onerror=alert(1)>');
+    await shot('3-confirm');
+    await ok(); await toast('Sent!');
+    await page.getByText('<img src=x onerror=alert(1)>').waitFor(); // shown as text, not run
+    await noOverflow();
+    await page.reload(); await page.waitForSelector('.hero'); // stays signed in
+    await signOut();
+
+    // owner checks it, modifies, confirms
+    await signIn('boss', 'secret1');
+    await tab('owner');
+    await page.getByText('Gave you a cone at lunch').waitFor();
+    await shot('4-owner'); await noOverflow();
+    await click('[data-do="modify"]'); await fill('message', 'see you at break'); await ok(); await toast('Updated');
+    await click('[data-do="confirm"]'); await ok(); await toast('Confirmed');
+    await page.getByText('All caught up.').waitFor();
+    await page.getByText('Ice cream: 2').waitFor();
+    await sub('members');
+    await page.locator('.row', { hasText: 'Member_1' }).locator('[data-do="adjust"]').click();
+    await fill('delta', '300'); await ok(); await toast('Points updated');
+    await noOverflow();
+    await signOut();
+
+    // member: sees the plan, asks for a change, spends points
+    await signIn('member_1', 'secret2');
+    await points(600);
+    await tab('mine'); await click('[data-do="ask"]'); await fill('message', 'pause it please'); await ok(); await toast('Sent to the owner');
+    await shot('5-myplans'); await noOverflow();
+    await tab('points'); await shot('6-points'); await noOverflow();
+    await tab('shop'); await click('[data-do="buyPoints"][data-id="standard"]'); await ok(); await toast('Sent!');
+    await points(100);
+    await signOut();
+
+    await signIn('boss', 'secret1');
+    await tab('owner');
+    await page.getByText('had 600 pts when sent').waitFor();
+    await click('[data-do="confirm"]'); await ok(); await toast('Confirmed');
+    await click('[data-do="manage"]');
+    await page.selectOption('#modal select', 'paused'); await fill('note', 'Paused!'); await ok(); await toast('Plan updated');
+    await sub('plans'); await page.locator('.status.paused').waitFor(); await noOverflow();
+    await sub('shop');
+    await click('[data-do="item"][data-id="standard"]');
+    await fill('price', ''); await ok(); await toast('Price (in cents)');
+    await fill('price', '3'); await ok(); await toast('Saved');
+    await page.getByText('3 snacks or 500 pts').waitFor();
+    await sub('settings');
+    await page.fill('[name="siteName"]', 'PAY DOCK'); await click('#settingsForm .primary'); await toast('Settings saved');
+    await noOverflow();
+    await signOut();
+    await page.getByRole('heading', { name: 'PAY DOCK' }).waitFor();
+    await page.fill('[name="username"]', 'boss'); await page.fill('[name="password"]', 'wrong99');
+    await click('#authForm .primary'); await page.getByText('Wrong username or password').waitFor();
+    assert.deepEqual(errors, [], `${name} console errors`);
+    console.log(name + ': all passed');
+    await page.close();
+  }
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

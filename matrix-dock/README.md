@@ -1,0 +1,44 @@
+# Matrix Dock
+
+A glass-and-Matrix website where members get **Standard**, **Pro** or **Archer Matrix** plans, pay with
+Chips, Smarties, Ice cream or Other, stack points, and manage their plans. You confirm everything in the Owner panel.
+
+## Right now: preview mode
+
+Open `index.html`. It works, but everything is saved **only on that one device**.
+Other people's requests will **not** reach you until you do the steps below.
+
+## Make it live (free)
+
+1. Make a free project at <https://supabase.com>.
+2. Open **SQL Editor**, paste all of [`supabase.sql`](supabase.sql), press **Run**.
+   To use a different owner code, change `'320195'` in that file before you run it.
+3. In **Project Settings → API**, copy the **Project URL** and the **anon** (or "publishable") key into `config.js`.
+   Never use the `service_role` / secret key.
+4. Put this folder online: drag it onto <https://app.netlify.com/drop>, or import the repo in Vercel
+   with **Root Directory** = `matrix-dock`.
+5. Open your site, **create your account**, tap your name, tap **Owner code**, type the code.
+   Do this **before** you share the link. Only one owner can ever claim it.
+
+Free Supabase projects pause after about a week with no visits; press **Restore** in Supabase if that happens.
+
+## How it works
+
+- **Buying:** a member picks a plan, says what they paid with, and how and when. It lands in **Owner → Requests**.
+  Give it a **Confirm**, **Modify** or **Refuse**. Confirm only once you really have the snack.
+- **Points:** earned when you confirm. Members can spend them on a plan; you see how many they had.
+- **Plans:** members see theirs in **My Plans** and can ask for changes. You can pause, end or give plans.
+- **Forgot password:** Owner → Members → **New password**.
+- **Settings:** site name, payment options, price unit, points rate, how long points last, shop open/closed.
+
+New requests show on the Owner tab while the site is open. It does not send texts or emails.
+
+## Tests
+
+```bash
+node tests/rules.cjs                                     # preview rules
+PSQL="psql -d docktest" node tests/rules.cjs --sql       # same rules on a fresh Postgres loaded with supabase.sql
+node tests/e2e.cjs                                       # browser click-through, desktop and phone
+```
+
+The database test expects the `anon` and `authenticated` roles and an `extensions` schema, as Supabase has.
