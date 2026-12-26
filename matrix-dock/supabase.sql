@@ -51,6 +51,11 @@ alter table dock.requests add column if not exists term text not null default 'm
 alter table dock.plans add column if not exists term text not null default 'month';
 alter table dock.plans add column if not exists ends_at timestamptz not null default now() + interval '1 month';
 
+alter table dock.users add column if not exists terms_at timestamptz;
+alter table dock.users add column if not exists used_codes text[] not null default '{}';
+alter table dock.users add column if not exists gift_fails int not null default 0;
+alter table dock.users add column if not exists gift_locked_until timestamptz;
+
 -- Your owner code. Change it here BEFORE running if other people can see this file.
 insert into dock.config (settings, owner_code) values (
   '{"siteName":"MATRIX DOCK","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
@@ -59,6 +64,9 @@ insert into dock.config (settings, owner_code) values (
     "mult":{"standard":1,"pro":1.5,"archer":2}}',
   '320195'
 ) on conflict (one) do nothing;
+
+-- Gift code: members type it once for free points. Change it in Owner > Settings.
+update dock.config set settings = '{"giftCode":"MATRIX25","giftPoints":25}'::jsonb || settings;
 
 do $$ begin
   if not exists (select 1 from dock.items) then
@@ -153,7 +161,8 @@ begin
     if action = 'signup' then
       if nm !~ '^[A-Za-z0-9_]{3,20}$' then raise exception 'Username must be 3-20 letters, numbers or _'; end if;
       if length(pw) < 6 or length(pw) > 72 then raise exception 'Password must be 6-72 characters'; end if;
-      insert into users (id,username,name,hash) values (new_id(), nm, lower(nm), crypt(pw, gen_salt('bf')))
+      if args->'agreed' is distinct from 'true'::jsonb then raise exception 'Please agree to the Terms of Service'; end if;
+      insert into users (id,username,name,hash,terms_at) values (new_id(), nm, lower(nm), crypt(pw, gen_salt('bf')), now())
         on conflict (name) do nothing returning * into me;
       if me.id is null then raise exception 'That username is taken'; end if;
     else
@@ -189,7 +198,7 @@ begin
         'nextExpiry', (select jsonb_build_object('amount',remaining,'at',expires_at) from ledger
           where user_id = me.id and remaining > 0 and expires_at > now() order by expires_at limit 1)),
       'ownerExists', exists(select 1 from users where is_owner),
-      'settings', cfg.settings,
+      'settings', case when me.is_owner then cfg.settings else cfg.settings - 'giftCode' end,
       'items', (select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name,'tier',tier,'price',price,'priceYear',price_year,'pointsPrice',points_price,'desc',descr,'active',active) order by pos),'[]')
         from items where me.is_owner or active),
       'requests', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'code',q.code,'userId',q.user_id,'username',q.username,'itemId',q.item_id,'name',q.name,'tier',q.tier,'term',q.term,
@@ -283,6 +292,24 @@ begin
     return '{}';
   end if;
 
+  if action = 'use_code' then
+    select * into me from users where id = me.id for update;
+    select * into cfg from config;
+    if me.gift_locked_until > now() then return jsonb_build_object('error','Too many tries. Wait 10 minutes.'); end if;
+    k := upper(clip(args->>'code',20));
+    n := (cfg.settings->>'giftPoints')::int;
+    if coalesce(cfg.settings->>'giftCode','') = '' or n = 0 or k <> upper(cfg.settings->>'giftCode') then
+      update users set gift_fails = case when gift_fails >= 4 then 0 else gift_fails + 1 end,
+        gift_locked_until = case when gift_fails >= 4 then now() + interval '10 minutes' else gift_locked_until end
+        where id = me.id;
+      return jsonb_build_object('error','That code does not work');
+    end if;
+    if k = any(me.used_codes) then return jsonb_build_object('error','You already used that code'); end if;
+    update users set used_codes = used_codes || k, gift_fails = 0 where id = me.id;
+    perform add_points(me.id, n, 'Gift code', null);
+    return jsonb_build_object('points', n);
+  end if;
+
   if not me.is_owner then raise exception 'Owner only'; end if;
 
   if action in ('edit_request','decide_request') then
@@ -310,7 +337,12 @@ begin
     if k = 'refund' then
       if rq.status <> 'confirmed' then raise exception 'Only confirmed requests can be refunded'; end if;
       update requests set status = 'refunded' where id = rq.id;
-      update plans set status = 'ended', user_msg = '' where request_id = rq.id;
+      -- Time that was stacked on top of the refunded period moves back.
+      for r in select * from plans where request_id = rq.id loop
+        update plans set ends_at = (ends_at at time zone 'UTC' - case when r.term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC'
+          where user_id = r.user_id and name = r.name and status <> 'ended' and ends_at > r.ends_at;
+        update plans set status = 'ended', user_msg = '' where id = r.id;
+      end loop;
       if rq.kind = 'points' then
         perform add_points(rq.user_id, rq.points, 'Refund ' || rq.code, null);
       else
@@ -391,12 +423,23 @@ begin
       'shopOpen', coalesce((x->>'shopOpen')::boolean,false),
       'payNote', clip(x->>'payNote',300),
       'payMethods', method,
+      'giftCode', clip(x->>'giftCode',20),
+      'giftPoints', whole(x->>'giftPoints',0,1000,'Gift points'),
       'mult', jsonb_build_object('standard',(x->'mult'->>'standard')::numeric,'pro',(x->'mult'->>'pro')::numeric,'archer',(x->'mult'->>'archer')::numeric));
     return '{}';
   end if;
 
   select * into u from users where id = args->>'userId' for update;
   if u.id is null then raise exception 'Member not found'; end if;
+
+  if action = 'delete_member' then
+    if u.is_owner then raise exception 'The owner account cannot be deleted'; end if;
+    delete from requests where user_id = u.id;
+    delete from plans where user_id = u.id;
+    delete from ledger where user_id = u.id;
+    delete from users where id = u.id;
+    return '{}';
+  end if;
 
   if action = 'grant_plan' then
     select * into it from items where id = args->>'itemId';

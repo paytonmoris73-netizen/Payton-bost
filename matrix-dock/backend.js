@@ -32,7 +32,7 @@
     };
     return {
       settings: {
-        siteName: 'MATRIX DOCK', currency: '$', pointsPerUnit: 100, expiryDays: 0, shopOpen: true,
+        siteName: 'MATRIX DOCK', currency: '$', pointsPerUnit: 100, expiryDays: 0, shopOpen: true, giftCode: 'MATRIX25', giftPoints: 25,
         payNote: 'Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.',
         payMethods: 'Cash, Chips, Smarties, Ice cream, Other',
         mult: { standard: 1, pro: 1.5, archer: 2 }
@@ -46,10 +46,15 @@
     };
   }
 
+  // Data saved by an earlier version gets the newer settings.
+  function upgrade(db) {
+    if (db.settings.giftCode === undefined) { db.settings.giftCode = 'MATRIX25'; db.settings.giftPoints = 25; }
+    return db;
+  }
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return upgrade(JSON.parse(raw));
     } catch (e) { storageOk = false; }
     return mem ? JSON.parse(mem) : seed();
   }
@@ -109,10 +114,10 @@
     fail('That plan is not sold that way');
   }
   // Same day next month/year, or the month's last day (matches Postgres intervals).
-  function later(from, term) {
+  function later(from, term, back) {
     var d = new Date(from), day = d.getUTCDate();
     d.setUTCDate(1);
-    d.setUTCMonth(d.getUTCMonth() + (term === 'year' ? 12 : 1));
+    d.setUTCMonth(d.getUTCMonth() + (term === 'year' ? 12 : 1) * (back ? -1 : 1));
     d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
     return d.toISOString();
   }
@@ -148,6 +153,7 @@
   var actions = {
     signup: function (db, a) {
       var name = cleanName(a.username), pass = cleanPass(a.password);
+      if (a.agreed !== true) fail('Please agree to the Terms of Service');
       if (db.users.some(function (u) { return u.name === name.toLowerCase(); })) fail('That username is taken');
       var salt = uid();
       var u = { id: uid(), username: name, name: name.toLowerCase(), salt: salt, hash: hash(salt + pass), isOwner: false, fails: 0, lockedUntil: 0, createdAt: now() };
@@ -178,7 +184,7 @@
       return {
         me: { id: me.id, username: me.username, isOwner: me.isOwner, points: balance(db, me.id), nextExpiry: expiring ? { amount: expiring.remaining, at: expiring.expiresAt } : null },
         ownerExists: db.users.some(function (u) { return u.isOwner; }),
-        settings: db.settings,
+        settings: me.isOwner ? db.settings : Object.assign({}, db.settings, { giftCode: undefined }),
         items: db.items.filter(function (i) { return me.isOwner || i.active; }),
         requests: db.requests.filter(mine).map(named).sort(newest),
         plans: db.plans.filter(mine).map(named).sort(newest),
@@ -207,6 +213,22 @@
     },
 
     // ---- members ----
+    use_code: function (db, a, token) {
+      var me = session(db, token), s = db.settings;
+      if ((me.codeLockedUntil || 0) > Date.now()) return { error: 'Too many tries. Wait 10 minutes.' };
+      var code = String(a.code || '').trim().toUpperCase();
+      if (!s.giftCode || !s.giftPoints || code !== s.giftCode.toUpperCase()) {
+        me.codeFails = (me.codeFails || 0) + 1;
+        if (me.codeFails >= 5) { me.codeFails = 0; me.codeLockedUntil = Date.now() + 6e5; }
+        return { error: 'That code does not work' };
+      }
+      me.usedCodes = me.usedCodes || [];
+      if (me.usedCodes.indexOf(code) >= 0) return { error: 'You already used that code' };
+      me.usedCodes.push(code);
+      me.codeFails = 0;
+      addPoints(db, me.id, s.giftPoints, 'Gift code');
+      return { points: s.giftPoints };
+    },
     send_request: function (db, a, token) {
       var me = session(db, token);
       if (!db.settings.shopOpen) fail('The shop is closed right now');
@@ -271,7 +293,13 @@
       if (a.decision === 'refund') {
         if (r.status !== 'confirmed') fail('Only confirmed requests can be refunded');
         r.status = 'refunded';
-        db.plans.forEach(function (p) { if (p.requestId === r.id) { p.status = 'ended'; p.userMsg = ''; } });
+        db.plans.filter(function (p) { return p.requestId === r.id; }).forEach(function (gone) {
+          // Time that was stacked on top of the refunded period moves back.
+          db.plans.forEach(function (p) {
+            if (p.userId === gone.userId && p.name === gone.name && p.status !== 'ended' && p.endsAt > gone.endsAt) p.endsAt = later(p.endsAt, gone.term, true);
+          });
+          gone.status = 'ended'; gone.userMsg = '';
+        });
         if (r.kind === 'points') addPoints(db, r.userId, r.points, 'Refund ' + r.code);
         else {
           // Take from this purchase's own points first, then from the rest of the balance.
@@ -340,8 +368,21 @@
         siteName: text(s.siteName, 24) || 'MATRIX DOCK', currency: text(s.currency, 6) || '$',
         pointsPerUnit: int(s.pointsPerUnit, 0, 1000, 'Points rate'), expiryDays: int(s.expiryDays, 0, 3650, 'Expiry days'),
         shopOpen: !!s.shopOpen, payNote: text(s.payNote, 300),
+        giftCode: text(s.giftCode, 20), giftPoints: int(s.giftPoints, 0, 1000, 'Gift points'),
         payMethods: pay.map(function (m) { return m.slice(0, 40); }).join(', '), mult: mult
       };
+      return {};
+    },
+    delete_member: function (db, a, token) {
+      owner(db, token);
+      var u = find(db.users, a.userId, 'Member');
+      if (u.isOwner) fail('The owner account cannot be deleted');
+      var keepOthers = function (x) { return x.userId !== u.id; };
+      db.requests = db.requests.filter(keepOthers);
+      db.plans = db.plans.filter(keepOthers);
+      db.ledger = db.ledger.filter(keepOthers);
+      db.users = db.users.filter(function (x) { return x.id !== u.id; });
+      dropSessions(db, u.id);
       return {};
     },
     adjust_points: function (db, a, token) {

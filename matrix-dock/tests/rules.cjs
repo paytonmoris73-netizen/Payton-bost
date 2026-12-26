@@ -30,12 +30,13 @@ function sqlCall() {
 
 async function run(call) {
   const rejects = (p, re) => assert.rejects(p, re);
-  const boss = (await call('signup', { username: 'boss', password: 'secret1' })).token;
-  const kid = (await call('signup', { username: 'member', password: 'secret2' })).token;
+  const boss = (await call('signup', { username: 'boss', password: 'secret1', agreed: true })).token;
+  const kid = (await call('signup', { username: 'member', password: 'secret2', agreed: true })).token;
   const state = t => call('state', {}, t);
-  await rejects(call('signup', { username: 'MEMBER', password: 'secret2' }), /taken/);
-  await rejects(call('signup', { username: '<b>', password: 'secret2' }), /Username/);
-  await rejects(call('signup', { username: 'shorty', password: '1' }), /6-72/);
+  await rejects(call('signup', { username: 'MEMBER', password: 'secret2', agreed: true }), /taken/);
+  await rejects(call('signup', { username: '<b>', password: 'secret2', agreed: true }), /Username/);
+  await rejects(call('signup', { username: 'shorty', password: '1', agreed: true }), /6-72/);
+  await rejects(call('signup', { username: 'nobody', password: 'secret9' }), /Terms/);
   await rejects(call('login', { username: 'member', password: 'nope99' }), /Wrong/);
   assert.ok((await call('login', { username: 'Member', password: 'secret2' })).token);
   await rejects(state('bogus'), /sign in again/);
@@ -43,7 +44,7 @@ async function run(call) {
   await rejects(call('claim_owner', { code: '000000' }, boss), /Wrong code/);
   await call('claim_owner', { code: '320195' }, boss);
   await rejects(call('claim_owner', { code: '320195' }, kid), /already has an owner/);
-  for (const a of ['edit_request', 'decide_request', 'update_plan', 'grant_plan', 'save_item', 'delete_item', 'save_settings', 'adjust_points', 'reset_password'])
+  for (const a of ['edit_request', 'decide_request', 'update_plan', 'grant_plan', 'save_item', 'delete_item', 'save_settings', 'adjust_points', 'reset_password', 'delete_member'])
     await rejects(call(a, {}, kid), /Owner only/);
 
   let k = await state(kid);
@@ -160,6 +161,40 @@ async function run(call) {
   await rejects(money(made.id, 0, { term: 'year' }), /not sold/);
   await call('delete_item', { id: made.id }, boss);
   assert.equal((await state(boss)).items.length, 3);
+
+  // gift code: hidden from members, once per account
+  assert.equal((await state(kid)).settings.giftCode, undefined);
+  assert.equal((await state(boss)).settings.giftCode, 'MATRIX25');
+  const before = (await state(kid)).me.points;
+  await rejects(call('use_code', { code: 'nope' }, kid), /does not work/);
+  await call('use_code', { code: ' matrix25 ' }, kid);
+  assert.equal((await state(kid)).me.points, before + 25);
+  await rejects(call('use_code', { code: 'MATRIX25' }, kid), /already used/);
+  for (let i = 0; i < 5; i++) await rejects(call('use_code', { code: 'x' }, kid), /does not work/);
+  await rejects(call('use_code', { code: 'MATRIX25' }, kid), /Too many/);
+
+  // refunding an earlier period pulls stacked time back
+  const other = (await call('signup', { username: 'other', password: 'secret3', agreed: true })).token;
+  const buy = async () => {
+    await call('send_request', { itemId: 'pro', kind: 'money', term: 'month', expectedCost: 150, payMethod: 'Cash', proof: 'gave cash' }, other);
+    const q = (await state(other)).requests.find(x => x.status === 'pending');
+    await call('decide_request', { id: q.id, decision: 'confirm', expectedItemId: 'pro', expectedTerm: 'month' }, boss);
+    return q.id;
+  };
+  const one = await buy(), two = await buy();
+  const endOf = async rid => Date.parse((await state(other)).plans.find(p => p.requestId === rid).endsAt);
+  const firstEnd = await endOf(one);
+  assert.ok(await endOf(two) - firstEnd > 27 * 864e5);
+  await call('decide_request', { id: one, decision: 'refund' }, boss);
+  assert.ok(Math.abs(await endOf(two) - firstEnd) < 4 * 864e5, 'only one paid month is left');
+
+  // deleting an account removes its data, but never the owner
+  const otherId = (await state(other)).me.id;
+  await rejects(call('delete_member', { userId: (await state(boss)).me.id }, boss), /owner account/);
+  await call('delete_member', { userId: otherId }, boss);
+  await rejects(state(other), /sign in again/);
+  const after = await state(boss);
+  assert.ok(![...after.plans, ...after.requests].some(x => x.userId === otherId) && !after.players.some(x => x.id === otherId));
 
   await rejects(call('change_password', { current: 'wrong1', password: 'newpass1' }, kid), /Current/);
   await call('change_password', { current: 'secret2', password: 'newpass1' }, kid);

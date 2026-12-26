@@ -32,7 +32,9 @@ const shots = process.argv[2];
     const points = v => page.waitForFunction(n => document.querySelector('.pill b').textContent === n, String(v));
     const signIn = async (user, pass) => {
       await page.fill('[name="username"]', user); await page.fill('[name="password"]', pass);
-      await click('#authForm .primary'); await page.waitForSelector('.hero');
+      const box = page.locator('[name="agreed"]');
+      if (await box.count()) await box.check();
+      await click('#authForm .primary'); await page.waitForSelector('nav [aria-current]');
     };
     const signOut = async () => { await click('header [data-do="account"]'); await click('[data-do="signout"]'); await page.waitForSelector('#authForm'); };
 
@@ -46,13 +48,18 @@ const shots = process.argv[2];
     await click('header [data-do="account"]'); await click('[data-do="claim"]');
     await fill('code', '111111'); await ok(); await toast('Wrong code');
     await fill('code', '320195'); await ok();
-    await page.getByRole('heading', { name: 'Owner panel' }).waitFor();
+    await page.getByRole('heading', { name: 'Owner dashboard' }).waitFor();
     await signOut();
 
     // a member joins and buys
     await click('[data-v="signup"]');
     await page.fill('[name="username"]', 'x'); await page.fill('[name="password"]', 'secret2');
     await click('#authForm .primary'); await page.getByText('Username must be').waitFor();
+    await page.fill('[name="username"]', 'Member_1'); await page.fill('[name="password"]', 'secret2');
+    await click('#authForm .primary'); await page.getByText('Please agree').waitFor();
+    await click('#app [data-do="terms"]'); await page.getByText('13. Changes and questions').waitFor();
+    await shot('terms');
+    await click('#modal [data-do="close"]');
     await signIn('Member_1', 'secret2');
     await shot('2-shop'); await noOverflow();
     assert.equal(await page.locator('.card').count(), 3);
@@ -62,7 +69,7 @@ const shots = process.argv[2];
     await click('[data-do="term"][data-v="year"]');
     assert.deepEqual(await prices(), ['$2/yr', '$2.25/yr', '$3/yr']);
     await click('[data-do="term"][data-v="month"]');
-    assert.equal(await page.locator('.arch .chain').count(), 3);
+    assert.equal(await page.locator('.arch .chain').count(), 2);
     await page.locator('.arch').hover();
     await page.waitForTimeout(250);
     if (shots) { await page.locator('.arch').scrollIntoViewIfNeeded(); await page.locator('.arch').dispatchEvent('pointerover'); await page.waitForTimeout(1600); await page.locator('.arch').dispatchEvent('pointerover'); await page.waitForTimeout(200); await page.screenshot({ path: path.join(shots, `${name}-arch.png`) }); }
@@ -70,10 +77,12 @@ const shots = process.argv[2];
     assert.deepEqual(await page.locator('#modal option').allTextContents(), ['Cash', 'Chips', 'Smarties', 'Ice cream', 'Other']);
     await ok(); await toast('Tell us how');
     await page.selectOption('#modal select', 'Ice cream');
-    await fill('proof', 'Gave you a cone at lunch'); await fill('message', '<img src=x onerror=alert(1)>');
+    await fill('proof', '<img src=x onerror=alert(1)>');
+    assert.equal(await page.locator('#modal textarea').count(), 1, 'no optional box');
     await shot('3-confirm');
     await ok(); await toast('Sent!');
     await page.getByText('<img src=x onerror=alert(1)>').waitFor(); // shown as text, not run
+    assert.equal(await page.locator('nav [data-v="owner"]').count(), 0, 'members get no dashboard');
     await noOverflow();
     await page.reload(); await page.waitForSelector('.hero'); // stays signed in
     await signOut();
@@ -81,7 +90,7 @@ const shots = process.argv[2];
     // owner checks it, modifies, confirms
     await signIn('boss', 'secret1');
     await tab('owner');
-    await page.getByText('Gave you a cone at lunch').waitFor();
+    await page.getByText('<img src=x onerror=alert(1)>').waitFor();
     await shot('4-owner'); await noOverflow();
     await click('[data-do="modify"]'); await fill('message', 'see you at break'); await ok(); await toast('Updated');
     await click('[data-do="confirm"]'); await ok(); await toast('Confirmed');
@@ -99,17 +108,22 @@ const shots = process.argv[2];
     await tab('mine'); await click('[data-do="ask"]'); await fill('message', 'pause it please'); await ok(); await toast('Sent to the owner');
     await shot('5-myplans'); await noOverflow();
     await tab('points'); await shot('6-points'); await noOverflow();
+    await click('[data-do="code"]'); await fill('code', 'matrix25'); await ok(); await toast('+25 points');
+    await points(625);
     await tab('shop'); await click('[data-do="buyPoints"][data-id="standard"]'); await ok(); await toast('Sent!');
-    await points(100);
+    await points(125);
     await signOut();
 
     await signIn('boss', 'secret1');
     await tab('owner');
-    await page.getByText('had 600 pts when sent').waitFor();
+    await page.getByText('had 625 pts when sent').waitFor();
     await click('[data-do="confirm"]'); await ok(); await toast('Confirmed');
     await click('[data-do="manage"]');
     await page.selectOption('#modal select', 'paused'); await fill('note', 'Paused!'); await ok(); await toast('Plan updated');
     await sub('plans'); await page.locator('.status.paused').waitFor(); await noOverflow();
+    await sub('members');
+    await page.locator('.row', { hasText: 'Member_1' }).locator('[data-do="drop"]').click(); await ok(); await toast('Account deleted');
+    await page.locator('.row', { hasText: 'Member_1' }).waitFor({ state: 'detached' });
     await sub('shop');
     await click('[data-do="item"][data-id="standard"]');
     await fill('price', ''); await ok(); await toast('Price (in cents)');

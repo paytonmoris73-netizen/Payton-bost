@@ -34,6 +34,8 @@ Free Supabase projects pause after about a week with no visits; press **Restore*
   Give it a **Confirm**, **Modify** or **Refuse**. Confirm only once you really have the snack.
 - **Points:** earned when you confirm. Members can spend them on a plan; you see how many they had.
 - **Plans:** members see theirs in **My Plans** and can ask for changes. You can pause, end or give plans.
+- **Gift code:** `MATRIX25` gives 25 points, once per account. Change it in Owner → Settings.
+- **Terms of Service:** the text is in `terms.js`. Read it and edit anything that isn't how you do things.
 - **Forgot password:** Owner → Members → **New password**.
 - **Settings:** site name, payment options, price unit, points rate, how long points last, shop open/closed.
 

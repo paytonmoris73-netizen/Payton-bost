@@ -1,4 +1,4 @@
-// Visual effects: falling-number rain, burst of digits, title decode, glass sheen and tilt.
+// Visual effects: falling-number rain, small bursts, title decode and glass highlight.
 (function () {
   'use strict';
   var calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,7 +19,7 @@
     W = innerWidth; H = innerHeight;
     fit(rain, rc, 1); fit(fxc, fc, 1.5);
     drops = Array.from({ length: Math.ceil(W / SIZE) }, function () {
-      return { y: Math.random() * H / SIZE, speed: .45 + Math.random() * .65 };
+      return { y: Math.random() * H / SIZE, speed: .25 + Math.random() * .35 };
     });
     for (var i = 0; i < 90; i++) paint(); // start with a full screen, not an empty one
   }
@@ -104,7 +104,7 @@
   window.DockFX = {
     burst: function () {
       if (calm.matches) return;
-      spray(innerWidth / 2, innerHeight / 3, 70, 11, ['#39ff8f', '#d4ffe6', '#eeff7d', '#86f4ff', '#fff']);
+      spray(innerWidth / 2, innerHeight / 3, 28, 7, ['#39ff8f', '#d4ffe6', '#eeff7d', '#86f4ff', '#fff']);
       go();
     },
     // Archer Matrix: shockwaves, green digits and broken chain links
@@ -112,8 +112,7 @@
       if (calm.matches || document.hidden) return;
       var k = strength || 1;
       rings.push({ x: x, y: y, size: 20, grow: 11 * k + 3, life: 1, color: '#39ff8f' });
-      rings.push({ x: x, y: y, size: 4, grow: 7 * k + 2, life: .85, color: '#0fbf5c' });
-      spray(x, y, Math.round(90 * k), 8 + 8 * k, ['#39ff8f', '#12c964', '#b9ffd6', '#eeff7d'], true);
+      spray(x, y, Math.round(36 * k), 5 + 4 * k, ['#39ff8f', '#12c964', '#b9ffd6', '#eeff7d'], true);
       go();
     },
     decode: function (el) {
@@ -137,18 +136,13 @@
     }
   };
 
-  var tilted = null;
+  // the soft highlight on the glass follows the mouse
   document.addEventListener('pointermove', function (e) {
-    if (e.pointerType !== 'mouse' || !e.target.closest) return;
-    var g = e.target.closest('.glass');
-    var card = g && g.classList.contains('card') && !calm.matches ? g : null;
-    if (tilted && tilted !== card) tilted.style.transform = '';
-    tilted = card;
+    var g = e.pointerType === 'mouse' && e.target.closest && e.target.closest('.glass');
     if (!g) return;
-    var r = g.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    g.style.setProperty('--mx', x + 'px');
-    g.style.setProperty('--my', y + 'px');
-    if (card) card.style.transform = 'perspective(900px) translateY(-6px) rotateX(' + ((.5 - y / r.height) * 5) + 'deg) rotateY(' + ((x / r.width - .5) * 5) + 'deg)';
+    var r = g.getBoundingClientRect();
+    g.style.setProperty('--mx', e.clientX - r.left + 'px');
+    g.style.setProperty('--my', e.clientY - r.top + 'px');
   });
   addEventListener('resize', resize);
   resize();
