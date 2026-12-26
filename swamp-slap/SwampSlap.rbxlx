@@ -1,0 +1,1896 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="1">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="2">
+        <Properties>
+          <string name="Name">Config</string>
+          <string name="Source"><![CDATA[-- All tuning lives here. Speeds are studs per second.
+return {
+	MAX_SPEED = 70,
+	MAX_FALL = 110,
+
+	-- VR arms
+	ARM_LENGTH = 1.7,
+	HAND_RADIUS = 0.45,
+	LAUNCH_BOOST = 1.1,
+	LIFT_SPEED = 1.5, -- hand speed away from a surface that counts as letting go
+	SNAP_TURN_DEGREES = 45,
+
+	-- flat-screen arms (PC, phone, tablet, console)
+	REACH = 9,
+	PUSH_POWER = 17,
+	PUSH_HOP = 24,
+	PUSH_COOLDOWN = 0.22, -- per hand, so alternating hands is fastest
+	WALL_KICK = 46,
+	CLIMB_STIFFNESS = 9,
+	HANG_DISTANCE = 2.5,
+
+	-- damping rates (bigger = stops sooner)
+	GROUND_DRAG = 4,
+	SLIDE_DRAG = 0.35,
+	ICE_DRAG = 0.15,
+	AIR_DRAG = 0.05,
+	AIR_STEER = 14,
+
+	BOUNCE_POWER = 75, -- a part's "Power" attribute overrides this
+
+	TAG_REACH = 2.5,
+	TOUCH_REACH = 4.5,
+	ROUND_SECONDS = 120,
+	INTERMISSION_SECONDS = 10,
+	MIN_PLAYERS = 2,
+	FROG_COLOR = Color3.fromRGB(88, 190, 80),
+	IT_COLOR = Color3.fromRGB(240, 90, 40),
+}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">Moods</string>
+          <string name="Source"><![CDATA[local rgb = Color3.fromRGB
+-- Sound: paste an audio asset id ("rbxassetid://123") that your account may use.
+return {
+	Lobby = { Title = "Lilypad Plaza", ClockTime = 14, Ambient = rgb(130, 140, 130), Brightness = 2, Fog = rgb(190, 215, 200), Density = 0.25, Sound = "" },
+	Wildwood = { Title = "The Wildwood", ClockTime = 10, Ambient = rgb(90, 120, 90), Brightness = 2, Fog = rgb(150, 190, 150), Density = 0.32, Sound = "" },
+	Frostfall = { Title = "Frostfall", ClockTime = 8, Ambient = rgb(140, 160, 190), Brightness = 2.2, Fog = rgb(205, 225, 245), Density = 0.35, Sound = "" },
+	Canyon = { Title = "Sunscar Canyon", ClockTime = 16.5, Ambient = rgb(150, 110, 80), Brightness = 2.5, Fog = rgb(235, 180, 130), Density = 0.25, Sound = "" },
+	SkyIslands = { Title = "Sky Islands", ClockTime = 12, Ambient = rgb(150, 160, 200), Brightness = 2.5, Fog = rgb(215, 230, 255), Density = 0.2, Sound = "" },
+	Facility = { Title = "The Sunken Lab", ClockTime = 0, Ambient = rgb(70, 75, 95), Brightness = 1, Fog = rgb(40, 50, 60), Density = 0.3, Sound = "" },
+}
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">MovementMath</string>
+          <string name="Source"><![CDATA[-- Pure functions only, so they can be tested outside Roblox.
+local Math = {}
+
+function Math.flat(v)
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+function Math.unit(v)
+	return if v.Magnitude > 1e-4 then v.Unit else Vector3.zero
+end
+
+function Math.clampSpeed(v, maxSpeed, maxFall)
+	local horizontal = Math.flat(v)
+	if horizontal.Magnitude > maxSpeed then
+		horizontal = horizontal.Unit * maxSpeed
+	end
+	return horizontal + Vector3.new(0, math.clamp(v.Y, -maxFall, maxSpeed), 0)
+end
+
+-- Frame-rate independent drag on horizontal speed.
+function Math.drag(v, rate, dt)
+	local keep = math.exp(-rate * dt)
+	return Vector3.new(v.X * keep, v.Y, v.Z * keep)
+end
+
+-- Flat-screen push off the floor.
+function Math.groundPush(velocity, direction, power, hop)
+	local horizontal = Math.flat(velocity) + Math.unit(Math.flat(direction)) * power
+	return horizontal + Vector3.new(0, math.max(velocity.Y, hop), 0)
+end
+
+-- Kick off a wall toward where you look, mirrored if you look into it.
+function Math.wallKick(look, normal, power)
+	local direction = Math.unit(look)
+	local into = direction:Dot(normal)
+	if into < 0 then
+		direction -= normal * (2 * into)
+	end
+	return Math.unit(direction + normal * 0.4 + Vector3.new(0, 0.3, 0)) * power
+end
+
+-- Rope: free inside the length, cannot stretch past it.
+function Math.swing(position, velocity, anchor, length)
+	local offset = position - anchor
+	if offset.Magnitude <= length then
+		return velocity
+	end
+	local outward = offset.Unit
+	local away = velocity:Dot(outward)
+	if away > 0 then
+		velocity -= outward * away
+	end
+	return velocity - outward * ((offset.Magnitude - length) * 6)
+end
+
+function Math.bounce(velocity, normal, power)
+	return velocity - normal * velocity:Dot(normal) + normal * power
+end
+
+-- Server check: could a player really have moved this far in this time?
+function Math.plausibleMove(from, to, elapsed, maxSpeed, maxFall)
+	local delta = to - from
+	local slack = 8
+	return Math.flat(delta).Magnitude <= maxSpeed * elapsed * 1.4 + slack
+		and delta.Y <= maxSpeed * elapsed * 1.4 + slack
+		and -delta.Y <= maxFall * elapsed * 1.4 + slack
+end
+
+return Math
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local function get(className, name)
+	if RunService:IsServer() then
+		local remote = ReplicatedStorage:FindFirstChild(name)
+		if not remote then
+			remote = Instance.new(className)
+			remote.Name = name
+			remote.Parent = ReplicatedStorage
+		end
+		return remote
+	end
+	return ReplicatedStorage:WaitForChild(name)
+end
+
+return {
+	Hands = get("UnreliableRemoteEvent", "Hands"), -- client: left, right / server: userId, left, right
+	Notice = get("RemoteEvent", "Notice"), -- server to client text
+}
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="6">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="7">
+      <Properties>
+        <string name="Name">Server</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[local MapManager = require(script:WaitForChild("MapManager"))
+local PlayerManager = require(script:WaitForChild("PlayerManager"))
+local MovementValidation = require(script:WaitForChild("MovementValidation"))
+local TagRounds = require(script:WaitForChild("TagRounds"))
+
+PlayerManager.start()
+MapManager.start(MovementValidation)
+MovementValidation.start()
+TagRounds.start()
+]]></string>
+      </Properties>
+      <Item class="ModuleScript" referent="8">
+        <Properties>
+          <string name="Name">MapManager</string>
+          <string name="Source"><![CDATA[-- Builds every map, and runs portals, orbs, time trials and moving platforms.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Moods = require(ReplicatedStorage.Shared.Moods)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Kit = require(script.Parent.Maps.Kit)
+
+local MapManager = {}
+
+MapManager.ORDER = { "Lobby", "Wildwood", "Frostfall", "Canyon", "SkyIslands", "Facility" }
+local SPACING = 1500
+
+function MapManager.build(root)
+	local maps = {}
+	for index, name in MapManager.ORDER do
+		local folder = Instance.new("Folder")
+		folder.Name = name
+		folder.Parent = root
+		local origin = Vector3.new((index - 1) * SPACING, 0, 0)
+		local map = Kit.new(folder, origin, index)
+		require(script.Parent.Maps[name])(map)
+		maps[name] = map
+	end
+	return maps
+end
+
+function MapManager.start(validation)
+	local root = Instance.new("Folder")
+	root.Name = "Maps"
+	root.Parent = workspace
+	local maps = MapManager.build(root)
+
+	local busy, found, trial = {}, {}, {}
+
+	local function playerFrom(hit)
+		local player = Players:GetPlayerFromCharacter(hit.Parent)
+		return if player and hit.Name == "HumanoidRootPart" then player else nil
+	end
+
+	local function onTouch(part, action)
+		part.Touched:Connect(function(hit)
+			local player = playerFrom(hit)
+			if player then
+				action(player)
+			end
+		end)
+	end
+
+	local function travel(player, target)
+		if busy[player] then
+			return
+		end
+		busy[player] = true
+		local position = maps[target].spawnPoint
+		pcall(function()
+			player:RequestStreamAroundAsync(position, 5)
+		end)
+		if player.Character then
+			validation.forget(player)
+			player.Character:PivotTo(CFrame.new(position))
+			player.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+			validation.forget(player)
+			player:SetAttribute("Zone", target)
+			trial[player] = nil
+		end
+		task.delay(1.5, function()
+			busy[player] = nil
+		end)
+	end
+
+	for name, map in maps do
+		for _, portal in map.portals do
+			onTouch(portal.part, function(player)
+				travel(player, portal.target)
+			end)
+		end
+		for i, orb in map.orbs do
+			onTouch(orb, function(player)
+				local key = name .. i
+				found[player] = found[player] or {}
+				if not found[player][key] then
+					found[player][key] = true
+					local count = 0
+					for other in found[player] do
+						if string.sub(other, 1, #name) == name then
+							count += 1
+						end
+					end
+					Remotes.Notice:FireClient(player, `Secret firefly {count}/{#map.orbs} in {Moods[name].Title}!`)
+				end
+			end)
+		end
+		if map.start and map.finish then
+			onTouch(map.start, function(player)
+				if not trial[player] or os.clock() - trial[player] > 3 then
+					Remotes.Notice:FireClient(player, "Time trial started - reach the gold ring!")
+				end
+				trial[player] = os.clock()
+			end)
+			onTouch(map.finish, function(player)
+				if trial[player] then
+					Remotes.Notice:FireClient(player, `Finished in {string.format("%.1f", os.clock() - trial[player])}s!`)
+					trial[player] = nil
+				end
+			end)
+		end
+	end
+
+	-- moving platforms: the server slides them back and forth
+	local clock = 0
+	RunService.Heartbeat:Connect(function(dt)
+		clock += dt
+		for _, map in maps do
+			for _, mover in map.movers do
+				mover.part.CFrame = mover.base + mover.travel * (0.5 - 0.5 * math.cos(clock * mover.speed))
+			end
+		end
+	end)
+
+	-- fell out of the world: back to this map's spawn
+	task.spawn(function()
+		while task.wait(0.5) do
+			for _, player in Players:GetPlayers() do
+				local body = validation.rootOf(player)
+				if body and body.Position.Y < -120 then
+					busy[player] = nil
+					travel(player, player:GetAttribute("Zone") or "Lobby")
+				end
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		busy[player], found[player], trial[player] = nil, nil, nil
+	end)
+end
+
+return MapManager
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="Folder" referent="9">
+        <Properties>
+          <string name="Name">Maps</string>
+        </Properties>
+        <Item class="ModuleScript" referent="10">
+          <Properties>
+            <string name="Name">Canyon</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	local random = map.random
+	local red, orange, sand, wood = rgb(170, 90, 60), rgb(205, 125, 70), rgb(230, 190, 130), rgb(125, 85, 55)
+	map:ground(v(360, 16, 360), v(0, -8, 0), M.Sand)
+	map:arrive(v(0, 0.5, 140))
+
+	-- two banded cliff walls make the ravine
+	for _, side in { -1, 1 } do
+		for i = 0, 9 do
+			local z = -140 + i * 30
+			local height = random:NextNumber(55, 85)
+			for band = 0, 3 do
+				local jut = random:NextNumber(-4, 4)
+				map:part(v(40, height / 4, 30), v(side * (55 + jut), height / 8 + band * height / 4, z), if band % 2 == 0 then red else orange, M.Sandstone)
+			end
+		end
+	end
+
+	-- wall-bounce alley: alternating pads
+	for i = 0, 5 do
+		local side = if i % 2 == 0 then -1 else 1
+		local pad = map:part(v(2, 12, 12), v(side * 30, 10 + i * 8, 90 - i * 22), rgb(240, 90, 80), M.Neon)
+		pad:SetAttribute("Surface", "Bounce")
+		pad:SetAttribute("Power", 55)
+		map:part(v(10, 1.5, 10), v(side * 30, 2 + i * 8, 80 - i * 22), sand, M.Sandstone)
+	end
+
+	-- hanging bridges and rope swings across the ravine
+	map:bridge(v(-35, 45, 40), v(35, 48, 40), 8, wood)
+	map:bridge(v(-35, 58, -60), v(35, 52, -60), 8, wood)
+	for i = 0, 4 do
+		local z = 10 - i * 22
+		map:beam(v(-38, 62, z), v(38, 62, z), 2.5, wood, M.Wood)
+		map:swingRope(v(if i % 2 == 0 then -8 else 8, 61, z), 22)
+	end
+
+	-- the great arch is the landmark
+	for _, x in { -30, 30 } do
+		map:pillar(v(x, 0, -125), 90, 16, orange, M.Sandstone)
+	end
+	for i = 0, 10 do
+		local a = i / 10 * math.pi
+		map:ball(v(-math.cos(a) * 30, 88 + math.sin(a) * 22, -125), 18, red, M.Sandstone)
+	end
+	map:orb(v(0, 122, -125))
+
+	-- ruins
+	for _, x in { -20, -8, 8, 20 } do
+		map:pillar(v(x, 0, -95), random:NextNumber(10, 24), 4, sand, M.Limestone)
+	end
+	map:part(v(46, 2, 8), v(0, 1, -95), sand, M.Limestone)
+
+	-- hidden underground passage behind the west cliff foot
+	map:part(v(10, 1, 70), v(-30, 0.5, -20), sand, M.Sandstone)
+	map:part(v(1, 9, 70), v(-25, 5, -20), red, M.Sandstone)
+	map:part(v(12, 2, 70), v(-30, 10, -20), red, M.Sandstone)
+	map:orb(v(-31, 4, -50))
+	map:orb(v(0, 66, -60))
+	map:trial(v(0, 5, 105), v(0, 64, -60))
+	map:border(176, 170)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="11">
+          <Properties>
+            <string name="Name">Facility</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	local steel, dark, teal, warn = rgb(115, 122, 130), rgb(52, 56, 64), rgb(60, 240, 220), rgb(240, 180, 40)
+	map:ground(v(300, 16, 300), v(0, -8, 0), M.Slate)
+	map:arrive(v(0, 0.5, 110))
+
+	local function strip(at, size, color)
+		local s = map:part(size, at, color, M.Neon, { CanCollide = false })
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = color, 30, 1.5
+		light.Parent = s
+	end
+
+	-- shell of the main hall
+	for _, x in { -80, 80 } do
+		map:part(v(4, 80, 180), v(x, 40, -20), dark, M.DiamondPlate)
+		for z = -90, 50, 35 do
+			strip(v(x - math.sign(x) * 2.3, 30, z), v(0.4, 24, 1.5), teal)
+		end
+	end
+	map:part(v(164, 80, 4), v(0, 40, -112), dark, M.DiamondPlate)
+
+	-- three floors of catwalks, leaving gaps to jump
+	for level = 1, 3 do
+		local y = level * 18
+		for _, x in { -66, 66 } do
+			map:part(v(20, 1.5, 70), v(x, y, 20), steel, M.Metal)
+			map:part(v(20, 1.5, 60), v(x, y, -65), steel, M.Metal)
+		end
+		map:part(v(112, 1.5, 12), v(0, y, -95 + level * 22), steel, M.Metal)
+		strip(v(0, y - 1, -95 + level * 22), v(100, 0.4, 0.6), if level == 2 then warn else teal)
+	end
+
+	-- giant pipes to run along and a wall-bounce shaft
+	for i, y in { 10, 28, 46 } do
+		local pipe = map:part(v(150, 6, 6), v(0, y, 50 - i * 30), rgb(150, 90, 60), M.CorrodedMetal)
+		pipe.Shape = Enum.PartType.Cylinder
+	end
+	map:part(v(2, 70, 18), v(-18, 35, -100), steel, M.Metal)
+	map:part(v(2, 70, 18), v(8, 35, -100), steel, M.Metal)
+	map:orb(v(-5, 72, -100))
+
+	-- vent tunnel (hidden shortcut)
+	for _, info in { { v(8, 1, 90), v(95, 18, -10) }, { v(1, 8, 90), v(99, 22, -10) }, { v(8, 1, 90), v(95, 26.5, -10) } } do
+		map:part(info[1], info[2], steel, M.Metal)
+	end
+	map:part(v(1, 8, 70), v(91, 22, -20), steel, M.Metal, { Transparency = 0.5 })
+	strip(v(95, 26, -10), v(1, 0.3, 80), warn)
+	map:orb(v(95, 22, -52))
+
+	-- moving machinery: sweepers and a lift
+	map:mover(v(14, 2, 14), v(0, 2, 40), v(0, 34, 0), 0.6, warn, M.DiamondPlate)
+	map:mover(v(4, 12, 12), v(-50, 42, -30), v(100, 0, 0), 0.7, warn, M.DiamondPlate)
+	map:mover(v(10, 1.5, 10), v(-40, 58, 10), v(80, 0, 0), 0.5, steel, M.Metal)
+
+	-- secret laboratory behind the back wall, entered from above
+	map:part(v(50, 1.5, 30), v(40, 42, -128), steel, M.Metal)
+	for i = -1, 1 do
+		map:pillar(v(40 + i * 12, 43, -132), 9, 5, rgb(120, 255, 120), M.ForceField)
+	end
+	map:orb(v(40, 47, -120))
+	map:bouncer(v(40, 0.8, -90), 12, 100, teal)
+	map:trial(v(0, 5, 80), v(0, 60, -29))
+	map:border(150, 140)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="12">
+          <Properties>
+            <string name="Name">Frostfall</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	local random = map.random
+	local snow, ice, rock, wood = rgb(235, 242, 250), rgb(160, 215, 250), rgb(105, 115, 130), rgb(120, 82, 55)
+	map:ground(v(360, 16, 360), v(0, -8, 0), M.Snow)
+	map:ground(v(120, 4, 100), v(0, -2, 0), M.Ice) -- frozen lake
+	map:arrive(v(0, 0.5, 130))
+
+	-- the mountain: stacked terraces, climbable on every face
+	local base = v(0, 0, -115)
+	for i = 0, 4 do
+		local width = 110 - i * 20
+		map:part(v(width, 18, width * 0.7), base + v(0, 9 + i * 18, -i * 4), rock, M.Rock)
+		map:part(v(width + 2, 1.2, width * 0.7 + 2), base + v(0, 18.6 + i * 18, -i * 4), snow, M.Snow)
+	end
+	map:pillar(base + v(0, 91, -16), 14, 3, wood, M.Wood)
+	map:part(v(9, 5, 0.6), base + v(5, 102, -16), rgb(220, 70, 70), M.Fabric)
+	map:orb(base + v(0, 109, -16))
+
+	-- ice tunnel under the lake's far shore
+	map:part(v(12, 1, 60), v(-95, 1, -20), ice, M.Ice)
+	map:part(v(2, 12, 60), v(-102, 7, -20), ice, M.Glacier)
+	map:part(v(2, 12, 60), v(-88, 7, -20), ice, M.Glacier)
+	map:part(v(16, 2, 60), v(-95, 14, -20), ice, M.Glacier, { Transparency = 0.35 })
+	map:orb(v(-95, 5, -45))
+
+	-- glacier shards and a long-jump line
+	for i = 0, 6 do
+		local top = v(80 + (i % 2) * 14, 8 + i * 7, 70 - i * 30)
+		map:part(v(12, 2, 12), top, ice, M.Ice)
+		map:part(v(5, top.Y, 5), v(top.X, top.Y / 2, top.Z), ice, M.Glacier)
+	end
+
+	-- cabins
+	for _, at in { v(-60, 0, 80), v(55, 0, 85) } do
+		map:part(v(18, 10, 14), at + v(0, 5, 0), wood, M.WoodPlanks)
+		for _, s in { -1, 1 } do
+			map:part(v(20, 1.2, 10), CFrame.new(at + v(0, 12.5, s * 3.8)) * CFrame.Angles(s * math.rad(32), 0, 0), snow, M.Snow)
+		end
+		map:part(v(4, 6, 0.4), at + v(0, 3, 7.2), rgb(255, 190, 100), M.Neon)
+	end
+
+	-- snowy pines
+	for _ = 1, 26 do
+		local x = random:NextNumber(70, 165) * (if random:NextNumber() > 0.5 then 1 else -1)
+		local at = v(x, 0, random:NextNumber(-60, 165))
+		local h = random:NextNumber(14, 24)
+		map:pillar(at, h, 2.5, wood, M.Wood)
+		for k = 0, 2 do
+			map:part(v(11 - k * 3, 2.5, 11 - k * 3), at + v(0, h * 0.55 + k * 4.5, 0), rgb(50, 95, 80), M.Grass)
+		end
+	end
+
+	-- frozen waterfall and a bridge across the gap
+	map:part(v(16, 70, 6), v(-80, 35, -110), ice, M.Ice, { Transparency = 0.2 })
+	map:bridge(v(-72, 70, -110), v(-24, 73, -125), 7, wood)
+	map:part(v(18, 2, 18), v(-80, 71, -110), snow, M.Snow)
+	map:orb(v(-80, 76, -110))
+	map:trial(v(80, 5, 90), base + v(20, 96, -16))
+	map:border(176, 180)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="13">
+          <Properties>
+            <string name="Name">Kit</string>
+            <string name="Source"><![CDATA[-- Building blocks shared by the maps. All positions are relative to the map's origin.
+local Kit = {}
+Kit.__index = Kit
+
+local M = Enum.Material
+local rgb = Color3.fromRGB
+
+function Kit.new(folder, origin, seed)
+	return setmetatable({
+		folder = folder, origin = origin, random = Random.new(seed * 97),
+		portals = {}, orbs = {}, movers = {}, spawnPoint = origin + Vector3.new(0, 6, 0),
+	}, Kit)
+end
+
+function Kit:part(size, cf, color, material, props)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Size = size
+	p.CFrame = (if typeof(cf) == "Vector3" then CFrame.new(cf) else cf) + self.origin
+	p.Color = color
+	p.Material = material or M.SmoothPlastic
+	for key, value in props or {} do
+		(p :: any)[key] = value
+	end
+	p.Parent = self.folder
+	return p
+end
+
+function Kit:ball(position, diameter, color, material, props)
+	local p = self:part(Vector3.one * diameter, position, color, material, props)
+	p.Shape = Enum.PartType.Ball
+	return p
+end
+
+-- upright cylinder standing on `base`
+function Kit:pillar(base, height, width, color, material)
+	local p = self:part(Vector3.new(height, width, width), CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, material)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- square beam from a to b
+function Kit:beam(a, b, width, color, material)
+	return self:part(Vector3.new(width, width, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, material)
+end
+
+function Kit:bridge(a, b, width, color)
+	local count = math.ceil((b - a).Magnitude / 3)
+	for i = 0, count do
+		local t = i / count
+		local sag = math.sin(t * math.pi) * -2
+		local at = a:Lerp(b, t) + Vector3.new(0, sag, 0)
+		local flatAhead = Vector3.new(b.X, at.Y, b.Z)
+		self:part(Vector3.new(width, 0.6, 2.4), CFrame.lookAt(at, flatAhead), color, M.WoodPlanks)
+	end
+	local side = (b - a):Cross(Vector3.yAxis).Unit * (width / 2)
+	for _, s in { side, -side } do
+		self:beam(a + s + Vector3.new(0, 3, 0), b + s + Vector3.new(0, 3, 0), 0.4, rgb(150, 120, 80), M.Fabric)
+	end
+end
+
+-- terrain helpers
+function Kit:ground(size, position, material)
+	workspace.Terrain:FillBlock(CFrame.new(position + self.origin), size, material)
+end
+
+function Kit:mound(position, radius, material)
+	workspace.Terrain:FillBall(position + self.origin, radius, material)
+end
+
+-- a rope you can grab: hangs from `top`
+function Kit:swingRope(top, length)
+	self:beam(top, top - Vector3.new(0, length, 0), 0.4, rgb(130, 100, 60), M.Fabric)
+	local grip = self:ball(top - Vector3.new(0, length, 0), 2.4, rgb(255, 210, 80), M.Neon)
+	grip:SetAttribute("Surface", "Swing")
+	return grip
+end
+
+function Kit:bouncer(position, width, power, color)
+	local pad = self:part(Vector3.new(1.5, width, width), CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), color or rgb(230, 70, 90), M.Neon)
+	pad.Shape = Enum.PartType.Cylinder
+	pad:SetAttribute("Surface", "Bounce")
+	pad:SetAttribute("Power", power)
+	return pad
+end
+
+function Kit:mover(size, position, travel, speed, color, material)
+	local p = self:part(size, position, color, material)
+	p:SetAttribute("Moving", true)
+	table.insert(self.movers, { part = p, base = p.CFrame, travel = travel, speed = speed })
+	return p
+end
+
+function Kit:orb(position)
+	local orb = self:ball(position, 2, rgb(255, 245, 140), M.Neon, { CanCollide = false })
+	local light = Instance.new("PointLight")
+	light.Color, light.Range = orb.Color, 14
+	light.Parent = orb
+	table.insert(self.orbs, orb)
+end
+
+function Kit:sign(position, text, color)
+	local anchor = self:part(Vector3.one, position, color, M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local board = Instance.new("BillboardGui")
+	board.Size, board.MaxDistance = UDim2.fromScale(18, 4), 220
+	local label = Instance.new("TextLabel")
+	label.Size, label.BackgroundTransparency = UDim2.fromScale(1, 1), 1
+	label.Font, label.TextScaled, label.Text = Enum.Font.FredokaOne, true, text
+	label.TextColor3, label.TextStrokeTransparency = color, 0
+	label.Parent = board
+	board.Parent = anchor
+end
+
+function Kit:portal(position, target, title, color)
+	for _, x in { -5, 5 } do
+		self:pillar(position + Vector3.new(x, 0, 0), 11, 2, rgb(90, 90, 100), M.Slate)
+	end
+	self:part(Vector3.new(12, 2, 2), position + Vector3.new(0, 12, 0), rgb(90, 90, 100), M.Slate)
+	local field = self:part(Vector3.new(8, 10, 1), position + Vector3.new(0, 5.5, 0), color, M.ForceField, { CanCollide = false })
+	self:sign(position + Vector3.new(0, 16, 0), title, color)
+	table.insert(self.portals, { part = field, target = target })
+end
+
+-- return portal + spawn pad every map gets
+function Kit:arrive(position)
+	self.spawnPoint = self.origin + position + Vector3.new(0, 5, 0)
+	self:part(Vector3.new(14, 1, 14), position, rgb(90, 170, 90), M.Grass)
+	self:portal(position + Vector3.new(0, 0, 16), "Lobby", "Back to Plaza", rgb(120, 240, 160))
+end
+
+function Kit:trial(startAt, finishAt)
+	self.start = self:part(Vector3.new(8, 8, 1), startAt, rgb(80, 220, 255), M.ForceField, { CanCollide = false })
+	self:sign(startAt + Vector3.new(0, 7, 0), "Time Trial Start", rgb(80, 220, 255))
+	self.finish = self:part(Vector3.new(10, 10, 2), finishAt, rgb(255, 200, 40), M.ForceField, { CanCollide = false })
+	self:sign(finishAt + Vector3.new(0, 8, 0), "Finish", rgb(255, 200, 40))
+end
+
+-- tall containing walls
+function Kit:border(half, height)
+	for _, side in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local size = if side.X ~= 0 then Vector3.new(4, height, half * 2) else Vector3.new(half * 2, height, 4)
+		self:part(size, side * (half + 2) + Vector3.new(0, height / 2 - 4, 0), rgb(255, 255, 255), M.SmoothPlastic, { Transparency = 1 })
+	end
+end
+
+return Kit
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="14">
+          <Properties>
+            <string name="Name">Lobby</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	map:ground(v(240, 16, 240), v(0, -8, 0), M.Grass)
+	map:mound(v(-80, -6, 80), 22, M.Ground)
+	map:mound(v(85, -8, -85), 26, M.Ground)
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Anchored, spawn.Neutral, spawn.Duration = true, true, 0
+	spawn.Size = v(14, 1, 14)
+	spawn.Position = map.origin + v(0, 0.5, 20)
+	spawn.Color = rgb(80, 170, 90)
+	spawn.Parent = map.folder
+	map.spawnPoint = map.origin + v(0, 6, 20)
+
+	-- the big meeting tree is the landmark
+	map:pillar(v(0, 0, -10), 40, 12, rgb(96, 68, 44), M.Wood)
+	for _, p in { v(0, 46, -10), v(10, 40, -6), v(-11, 40, -12), v(3, 41, -21) } do
+		map:ball(p, 20, rgb(56, 130, 62), M.Grass)
+	end
+	for i = 1, 8 do -- spiral of ledges up the tree: climbing practice
+		local a = i * 0.8
+		map:part(v(6, 1.2, 6), v(math.cos(a) * 9, i * 4.2, -10 + math.sin(a) * 9), rgb(130, 95, 60), M.WoodPlanks)
+	end
+	map:orb(v(0, 58, -10))
+
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		map:pillar(v(math.cos(a) * 34, 0, math.sin(a) * 34), 2.5, 7, rgb(70, 150, 70), M.Grass) -- lily seats
+	end
+
+	local portals = {
+		{ "Wildwood", "The Wildwood", rgb(90, 210, 90) },
+		{ "Frostfall", "Frostfall", rgb(150, 210, 255) },
+		{ "Canyon", "Sunscar Canyon", rgb(255, 160, 80) },
+		{ "SkyIslands", "Sky Islands", rgb(210, 160, 255) },
+		{ "Facility", "The Sunken Lab", rgb(80, 255, 220) },
+	}
+	for i, info in portals do
+		map:portal(v((i - 3) * 30, 0, -70), info[1], info[2], info[3])
+	end
+
+	-- practice corner: a wall, a bouncer, a rope
+	map:part(v(2, 20, 26), v(62, 10, 10), rgb(120, 120, 130), M.Brick)
+	map:sign(v(62, 25, 10), "Climb me", rgb(255, 255, 255))
+	map:bouncer(v(-60, 0.8, 0), 10, 80)
+	map:part(v(2, 24, 2), v(-55, 12, 40), rgb(96, 68, 44), M.Wood)
+	map:part(v(12, 1.5, 2), v(-61, 23, 40), rgb(96, 68, 44), M.Wood)
+	map:swingRope(v(-65, 23, 40), 14)
+	map:border(116, 90)
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="15">
+          <Properties>
+            <string name="Name">SkyIslands</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	local random = map.random
+	local grass, rock, marble, wood = rgb(100, 180, 90), rgb(120, 105, 100), rgb(230, 225, 210), rgb(130, 95, 65)
+
+	local function island(at, width)
+		map:part(v(width, 3, width), at, grass, M.Grass)
+		map:part(v(width * 0.75, 7, width * 0.75), at - v(0, 5, 0), rock, M.Rock)
+		map:part(v(width * 0.45, 8, width * 0.45), at - v(0, 12, 0), rock, M.Slate)
+		for _ = 1, 3 do
+			local p = at + v(random:NextNumber(-0.4, 0.4) * width, 2.5, random:NextNumber(-0.4, 0.4) * width)
+			map:ball(p, 2, rgb(120, 255, 230), M.Neon, { CanCollide = false })
+		end
+	end
+
+	island(v(0, 0, 110), 50)
+	map:arrive(v(0, 2, 105))
+
+	-- beginner route: stepping stones
+	for i = 1, 5 do
+		island(v(math.sin(i) * 8, i * 3, 85 - i * 18), 13)
+	end
+	island(v(0, 20, -40), 60)
+
+	-- temple on the central island
+	map:part(v(30, 2, 22), v(0, 22.5, -48), marble, M.Marble)
+	for _, x in { -12, -4, 4, 12 } do
+		for _, z in { -57, -39 } do
+			map:pillar(v(x, 23, z), 16, 3, marble, M.Marble)
+		end
+	end
+	map:part(v(32, 3, 24), v(0, 40.5, -48), marble, M.Marble)
+	map:part(v(18, 4, 14), v(0, 44, -48), rgb(90, 180, 200), M.Slate)
+	map:orb(v(0, 26, -48))
+
+	-- intermediate: moving platforms east
+	for i = 0, 3 do
+		map:mover(v(10, 1.5, 10), v(36 + i * 22, 24 + i * 7, -40), v(0, 0, if i % 2 == 0 then 30 else -30), 0.9 + i * 0.1, wood, M.WoodPlanks)
+	end
+	island(v(130, 52, -40), 30)
+	map:orb(v(130, 58, -40))
+
+	-- advanced: swings west, then a climbing spire
+	for i = 0, 3 do
+		local x = -42 - i * 24
+		map:part(v(10, 4, 10), v(x, 62 + i * 4, -40), rock, M.Rock)
+		map:swingRope(v(x, 60 + i * 4, -40), 22)
+	end
+	island(v(-140, 40, -40), 28)
+	map:pillar(v(-140, 41, -40), 60, 10, marble, M.Marble)
+	for i = 1, 11 do
+		local a = i * 1.3
+		map:part(v(5, 1, 5), v(-140 + math.cos(a) * 7, 42 + i * 5, -40 + math.sin(a) * 7), rgb(90, 180, 200), M.Slate)
+	end
+	map:part(v(16, 1.5, 16), v(-140, 102, -40), marble, M.Marble)
+	map:orb(v(-140, 108, -40))
+
+	map:bridge(v(0, 22, -68), v(0, 30, -110), 8, wood)
+	island(v(0, 29, -125), 32)
+	map:part(v(8, 48, 1), v(0, 4, -142), rgb(140, 210, 255), M.Glass, { Transparency = 0.4, CanCollide = false })
+	map:bouncer(v(14, 32, -125), 8, 95, rgb(180, 120, 255))
+	map:trial(v(0, 8, 92), v(0, 34, -125))
+end
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="16">
+          <Properties>
+            <string name="Name">Wildwood</string>
+            <string name="Source"><![CDATA[local M, rgb, v = Enum.Material, Color3.fromRGB, Vector3.new
+
+return function(map)
+	local bark, leaf, plank = rgb(94, 66, 44), rgb(48, 116, 54), rgb(140, 104, 66)
+	local random = map.random
+	map:ground(v(360, 16, 360), v(0, -8, 0), M.LeafyGrass)
+	for _ = 1, 14 do
+		map:mound(v(random:NextNumber(-150, 150), -9, random:NextNumber(-150, 150)), random:NextNumber(12, 18), M.Ground)
+	end
+	map:arrive(v(0, 0.5, 130))
+
+	-- six giant trees with decks at three heights
+	local trees = { v(-70, 0, 60), v(10, 0, 40), v(80, 0, 0), v(30, 0, -70), v(-60, 0, -50), v(-110, 0, 0) }
+	for i, at in trees do
+		map:pillar(at, 90, 14, bark, M.Wood)
+		for _, offset in { v(0, 94, 0), v(12, 86, 5), v(-12, 87, -6) } do
+			map:ball(at + offset, 26, leaf, M.LeafyGrass)
+		end
+		local height = 14 + (i % 3) * 12
+		map:part(v(28, 1.5, 28), at + v(0, height, 0), plank, M.WoodPlanks)
+		map:part(v(20, 1.5, 20), at + v(0, height + 26, 0), plank, M.WoodPlanks)
+		-- bark rungs: the climbing route
+		for step = 1, math.floor(height / 5) do
+			map:part(v(4, 1, 3), CFrame.new(at) * CFrame.Angles(0, step * 0.9, 0) * CFrame.new(0, step * 5, 8), bark, M.Wood)
+		end
+		-- branches to hop along
+		for k = 1, 3 do
+			local a = i + k * 2.1
+			local from = at + v(0, height + 8 + k * 7, 0)
+			local to = from + v(math.cos(a) * 24, 3, math.sin(a) * 24)
+			map:beam(from, to, 3, bark, M.Wood)
+			map:ball(to + v(0, 3, 0), 7, leaf, M.LeafyGrass, { CanCollide = false })
+		end
+	end
+	for i = 1, #trees do
+		local j = i % #trees + 1
+		map:bridge(trees[i] + v(0, 15 + (i % 3) * 12, 0), trees[j] + v(0, 15 + (j % 3) * 12, 0), 7, plank)
+	end
+
+	-- treehouse on the first tree
+	local house = trees[1] + v(0, 14 + 12, 0)
+	for _, wall in { { v(14, 9, 1), v(0, 5, -13) }, { v(1, 9, 14), v(-13, 5, -6) } } do
+		map:part(wall[1], house + wall[2], plank, M.WoodPlanks)
+	end
+	map:part(v(17, 1, 17), house + v(-5, 10, -6), rgb(150, 60, 50), M.WoodPlanks)
+
+	-- giant mushrooms are bounce pads
+	for _, info in { { v(45, 0, 75), 9 }, { v(60, 0, 55), 17 }, { v(-25, 0, 0), 7 }, { v(-95, 0, -80), 12 } } do
+		map:pillar(info[1], info[2], 5, rgb(235, 225, 200), M.SmoothPlastic)
+		map:bouncer(info[1] + v(0, info[2] + 0.7, 0), 16, 70 + info[2])
+	end
+
+	-- waterfall cliff with a cave behind it
+	map:part(v(30, 60, 24), v(105, 30, -115), rgb(100, 100, 92), M.Rock)
+	map:part(v(30, 60, 24), v(55, 30, -115), rgb(100, 100, 92), M.Rock)
+	map:part(v(20, 42, 24), v(80, 39, -115), rgb(100, 100, 92), M.Rock)
+	map:part(v(20, 60, 2), v(80, 30, -101), rgb(120, 200, 255), M.Glass, { Transparency = 0.45, CanCollide = false })
+	map:orb(v(80, 8, -122))
+
+	-- advanced line: ropes between the highest canopies
+	for i = 0, 3 do
+		local x = -40 + i * 20
+		map:beam(v(x - 4, 78, -10), v(x + 4, 78, -10), 2, bark, M.Wood)
+		map:swingRope(v(x, 77, -10), 16)
+	end
+	map:orb(v(-110, 90, 14))
+	map:orb(v(10, 108, 40))
+	map:trial(v(-70, 5, 85), trees[3] + v(0, 14 + 26 + 7, 0))
+	map:border(176, 170)
+end
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">MovementValidation</string>
+          <string name="Source"><![CDATA[-- The client moves its own body (needed for VR feel); the server rejects impossible moves.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Math = require(ReplicatedStorage.Shared.MovementMath)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local Validation = { hands = {} }
+local last = {} -- [player] = { position, time, character }
+local lastHands = {}
+local graceUntil = {} -- packets sent before a teleport may still arrive
+
+-- call before the server itself teleports someone
+function Validation.forget(player)
+	last[player] = nil
+	graceUntil[player] = os.clock() + 1
+end
+
+local function rootOf(player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		return character:FindFirstChild("HumanoidRootPart")
+	end
+	return nil
+end
+Validation.rootOf = rootOf
+
+-- Did the body pass through something solid and fixed since the last check?
+local function throughWall(from, to, character)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = { character }
+	local delta = to - from
+	local hit = workspace:Raycast(from, delta, params)
+	if not hit or not hit.Instance.Anchored or hit.Instance:GetAttribute("Moving") then
+		return false
+	end
+	-- a wall counts only if the line goes in one side and out the other
+	local back = workspace:Raycast(to, -delta, params)
+	return back ~= nil and back.Instance == hit.Instance
+end
+
+local function check()
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if not root or (graceUntil[player] or 0) > now then
+			last[player] = nil
+			continue
+		end
+		local previous = last[player]
+		if previous and previous.character == player.Character then
+			local elapsed = now - previous.time
+			if not Math.plausibleMove(previous.position, root.Position, elapsed, Config.MAX_SPEED, Config.MAX_FALL)
+				or throughWall(previous.position, root.Position, player.Character) then
+				player.Character:PivotTo(CFrame.new(previous.position))
+				root.AssemblyLinearVelocity = Vector3.zero
+				previous.time = now
+				continue
+			end
+		end
+		last[player] = { position = root.Position, time = now, character = player.Character }
+	end
+end
+
+function Validation.start()
+	Remotes.Hands.OnServerEvent:Connect(function(player, left, right)
+		local root = rootOf(player)
+		if not root or typeof(left) ~= "Vector3" or typeof(right) ~= "Vector3" then
+			return
+		end
+		local now = os.clock()
+		if lastHands[player] and now - lastHands[player] < 1 / 30 then
+			return
+		end
+		for _, position in { left, right } do
+			if position ~= position or not ((position - root.Position).Magnitude <= 16) then
+				return
+			end
+		end
+		lastHands[player] = now
+		Validation.hands[player] = { left, right, time = now }
+		for _, other in Players:GetPlayers() do
+			local otherRoot = rootOf(other)
+			if other ~= player and otherRoot and (otherRoot.Position - root.Position).Magnitude < 350 then
+				Remotes.Hands:FireClient(other, player.UserId, left, right)
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		last[player], lastHands[player], graceUntil[player], Validation.hands[player] = nil, nil, nil, nil
+	end)
+	task.spawn(function()
+		while task.wait(0.15) do
+			check()
+		end
+	end)
+end
+
+return Validation
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">PlayerManager</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local PlayerManager = {}
+
+function PlayerManager.paint(player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local color = if player:GetAttribute("It") then Config.IT_COLOR else Config.FROG_COLOR
+	for _, item in character:GetDescendants() do
+		if item:IsA("BasePart") and item.Name ~= "HumanoidRootPart" and not item:GetAttribute("Eye") then
+			item.Color = color
+		end
+	end
+end
+
+local function addEyes(character)
+	local head = character:WaitForChild("Head", 5)
+	if not head then
+		return
+	end
+	for _, x in { -0.4, 0.4 } do
+		for _, info in { { 0.6, Color3.new(1, 1, 1), -0.35 }, { 0.28, Color3.new(0, 0, 0), -0.62 } } do
+			local eye = Instance.new("Part")
+			eye.Shape = Enum.PartType.Ball
+			eye.Size = Vector3.one * info[1]
+			eye.Color = info[2]
+			eye.CanCollide, eye.CanQuery, eye.Massless = false, false, true
+			eye:SetAttribute("Eye", true)
+			eye.CFrame = head.CFrame * CFrame.new(x, 0.6, info[3])
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = head, eye
+			weld.Parent = eye
+			eye.Parent = character
+		end
+	end
+end
+
+function PlayerManager.start()
+	local function added(player)
+		player:SetAttribute("Zone", "Lobby")
+		player.CharacterAdded:Connect(function(character)
+			player:SetAttribute("Zone", "Lobby")
+			addEyes(character)
+			task.wait(0.5) -- let the avatar finish loading
+			PlayerManager.paint(player)
+		end)
+		player:GetAttributeChangedSignal("It"):Connect(function()
+			PlayerManager.paint(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(added)
+	for _, player in Players:GetPlayers() do
+		added(player)
+	end
+end
+
+return PlayerManager
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="19">
+        <Properties>
+          <string name="Name">TagRounds</string>
+          <string name="Source"><![CDATA[-- Every map runs its own infection-tag round when two or more frogs are on it.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Moods = require(ReplicatedStorage.Shared.Moods)
+local Validation = require(script.Parent.MovementValidation)
+
+local Tag = {}
+
+local function playersIn(zone)
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		if player:GetAttribute("Zone") == zone and Validation.rootOf(player) then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function canTag(tagger, target)
+	local a, b = Validation.rootOf(tagger), Validation.rootOf(target)
+	if not a or not b then
+		return false
+	end
+	if (a.Position - b.Position).Magnitude <= Config.TOUCH_REACH then
+		return true
+	end
+	local hands = Validation.hands[tagger]
+	if hands and os.clock() - hands.time < 0.5 then
+		return (hands[1] - b.Position).Magnitude <= Config.TAG_REACH or (hands[2] - b.Position).Magnitude <= Config.TAG_REACH
+	end
+	return false
+end
+
+local function say(list, text)
+	for _, player in list do
+		player:SetAttribute("Status", text)
+	end
+end
+
+local function round(zone)
+	while true do
+		task.wait(1)
+		local list = playersIn(zone)
+		if #list < Config.MIN_PLAYERS then
+			say(list, "Waiting for another frog to play tag")
+			continue
+		end
+		for seconds = Config.INTERMISSION_SECONDS, 1, -1 do
+			say(playersIn(zone), "Tag starts in " .. seconds)
+			task.wait(1)
+		end
+		list = playersIn(zone)
+		if #list < Config.MIN_PLAYERS then
+			continue
+		end
+
+		local playing, safeUntil = {}, {}
+		for _, player in list do
+			playing[player] = true
+		end
+		local first = list[math.random(#list)]
+		first:SetAttribute("It", true)
+		safeUntil[first] = os.clock() + 3
+
+		local ends = os.clock() + Config.ROUND_SECONDS
+		local frogs, hunters = 1, 1
+		while os.clock() < ends and frogs > 0 and hunters > 0 do
+			task.wait(0.1)
+			local current = playersIn(zone)
+			frogs, hunters = 0, 0
+			for _, tagger in current do
+				if playing[tagger] and tagger:GetAttribute("It") and (safeUntil[tagger] or 0) <= os.clock() then
+					for _, target in current do
+						if playing[target] and not target:GetAttribute("It") and canTag(tagger, target) then
+							target:SetAttribute("It", true)
+							safeUntil[target] = os.clock() + 2
+						end
+					end
+				end
+			end
+			for _, player in current do
+				if playing[player] then
+					if player:GetAttribute("It") then
+						hunters += 1
+					else
+						frogs += 1
+					end
+				end
+			end
+			say(current, `{frogs} frogs left - {math.ceil(ends - os.clock())}s`)
+		end
+
+		for player in playing do
+			player:SetAttribute("It", nil)
+		end
+		say(playersIn(zone), if frogs > 0 then "Frogs survived!" else "Everyone got slapped!")
+		task.wait(4)
+	end
+end
+
+function Tag.start()
+	for zone in Moods do
+		if zone ~= "Lobby" then
+			task.spawn(round, zone)
+		end
+	end
+	-- leaving for the lobby drops you out of the round
+	local function added(player)
+		player:GetAttributeChangedSignal("Zone"):Connect(function()
+			player:SetAttribute("It", nil)
+			player:SetAttribute("Status", nil)
+		end)
+	end
+	Players.PlayerAdded:Connect(added)
+	for _, player in Players:GetPlayers() do
+		added(player)
+	end
+end
+
+return Tag
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="20">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <bool name="EnableMouseLockOption">false</bool>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="21">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="22">
+        <Properties>
+          <string name="Name">Client</string>
+          <string name="Source"><![CDATA[local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local InputController = require(script:WaitForChild("InputController"))
+local HandController = require(script:WaitForChild("HandController"))
+local MovementController = require(script:WaitForChild("MovementController"))
+local CameraController = require(script:WaitForChild("CameraController"))
+local WorldController = require(script:WaitForChild("WorldController"))
+
+local player = Players.LocalPlayer
+
+InputController.start()
+HandController.start()
+CameraController.start()
+WorldController.start()
+
+local function setup(character)
+	MovementController.bind(character)
+	HandController.reset()
+	CameraController.bind(character)
+end
+player.CharacterAdded:Connect(setup)
+if player.Character then
+	task.spawn(setup, player.Character)
+end
+
+-- Order matters: camera, then hands, then body.
+RunService:BindToRenderStep("SwampSlap", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	dt = math.min(dt, 1 / 20) -- a lag spike must not fling anyone
+	local root = MovementController.root()
+	if not root then
+		return
+	end
+	CameraController.update(root)
+	HandController.update(root, dt)
+	MovementController.update(dt)
+end)
+]]></string>
+        </Properties>
+        <Item class="ModuleScript" referent="23">
+          <Properties>
+            <string name="Name">CameraController</string>
+            <string name="Source"><![CDATA[local UserInputService = game:GetService("UserInputService")
+local VRService = game:GetService("VRService")
+local StarterGui = game:GetService("StarterGui")
+
+local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local Input = require(script.Parent.InputController)
+
+local Camera = { yaw = 0, turned = false }
+local camera = workspace.CurrentCamera
+
+function Camera.start()
+	if Input.isVR then
+		pcall(function()
+			StarterGui:SetCore("VRLaserPointerMode", 0)
+			StarterGui:SetCore("VREnableControllerModels", false)
+		end)
+		VRService.AutomaticScaling = Enum.VRScaling.Off
+	else
+		-- Roblox's own camera: smooth, no shake, obeys the sensitivity in the Esc menu.
+		UserInputService.MouseIconEnabled = true
+	end
+end
+
+function Camera.bind(character)
+	camera = workspace.CurrentCamera
+	if Input.isVR then
+		VRService:RecenterUserHeadCFrame()
+	else
+		camera.CameraType = Enum.CameraType.Custom
+		camera.CameraSubject = character:WaitForChild("Humanoid")
+	end
+end
+
+function Camera.update(root)
+	Camera.turned = false
+	if not Input.isVR then
+		return
+	end
+	if Input.turn ~= 0 then
+		Camera.yaw -= Input.turn * math.rad(Config.SNAP_TURN_DEGREES)
+		Camera.turned = true
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, Camera.yaw, 0)
+end
+
+return Camera
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="24">
+          <Properties>
+            <string name="Name">HandController</string>
+            <string name="Source"><![CDATA[-- Tracks both hands, finds what they touch, and draws them.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local VRService = game:GetService("VRService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Input = require(script.Parent.InputController)
+local Camera = require(script.Parent.CameraController)
+
+local Hand = { list = {} }
+local camera = workspace.CurrentCamera
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+params.RespectCanCollide = true
+params.CollisionGroup = "Default"
+
+local function ball(parent)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Ball
+	p.Size = Vector3.one * Config.HAND_RADIUS * 2.6
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Color = Config.FROG_COLOR
+	p.Parent = parent
+	return p
+end
+
+local handFolder = Instance.new("Folder")
+handFolder.Name = "Hands"
+
+for i = 1, 2 do
+	Hand.list[i] = { side = if i == 1 then -1 else 1, part = nil, anchorPart = nil, localPoint = nil, normal = nil, last = nil, cooldown = 0 }
+end
+
+function Hand.contactPoint(hand)
+	return hand.anchorPart.CFrame:PointToWorldSpace(hand.localPoint) -- follows moving platforms
+end
+
+function Hand.release(hand)
+	hand.anchorPart, hand.localPoint, hand.normal = nil, nil, nil
+end
+
+function Hand.reset()
+	for _, hand in Hand.list do
+		Hand.release(hand)
+		hand.last = nil
+	end
+end
+
+local function attach(hand, hit)
+	local point = hit.Position + hit.Normal * Config.HAND_RADIUS
+	hand.anchorPart = if hit.Instance:IsA("Terrain") then workspace.Terrain else hit.Instance
+	hand.localPoint = hand.anchorPart.CFrame:PointToObjectSpace(point)
+	hand.normal = hit.Normal
+	hand.material = hit.Material
+	hand.justTouched = true
+	local sound = Instance.new("Sound")
+	sound.SoundId = "rbxasset://sounds/action_footsteps_plastic.mp3"
+	sound.Volume = 0.6
+	sound.PlayOnRemove = true
+	sound.Parent = SoundService
+	sound:Destroy()
+end
+
+local function updateVR(hand, index, root, dt)
+	local head = VRService:GetUserCFrame(Enum.UserCFrame.Head)
+	local raw = VRService:GetUserCFrame(if index == 1 then Enum.UserCFrame.LeftHand else Enum.UserCFrame.RightHand).Position
+	local reach = head.Position + (raw - head.Position) * Config.ARM_LENGTH
+	local world = camera.CFrame * reach
+	local headWorld = camera.CFrame * head.Position
+	local offset = reach - head.Position
+	local moved = if hand.last then camera.CFrame:VectorToWorldSpace(offset - hand.last) else Vector3.zero
+	hand.last = offset
+	if Camera.turned then
+		Hand.release(hand)
+	end
+	hand.target = world
+
+	if hand.anchorPart then
+		local point = Hand.contactPoint(hand)
+		local swinging = hand.anchorPart:GetAttribute("Surface") == "Swing"
+		local lifting = not swinging and moved:Dot(hand.normal) / dt > Config.LIFT_SPEED
+		-- swing grips are held with the trigger; other contacts end when you lift off
+		if lifting or (swinging and not Input.held[index]) or (not swinging and (world - point).Magnitude > 4) or not hand.anchorPart.Parent then
+			Hand.release(hand)
+			hand.cooldown = 0.08
+		end
+	elseif hand.cooldown <= 0 then
+		local hit = workspace:Spherecast(headWorld, Config.HAND_RADIUS, world - headWorld, params)
+		if hit then
+			attach(hand, hit)
+		end
+	end
+	hand.part.Position = if hand.anchorPart then Hand.contactPoint(hand) else world
+end
+
+local function updateFlat(hand, index, root, dt)
+	local look = camera.CFrame.LookVector
+	local rest = root.Position + root.CFrame.RightVector * hand.side * 1.8 - Vector3.new(0, 0.8, 0)
+
+	if hand.anchorPart and (not Input.held[index] or not hand.anchorPart.Parent) then
+		Hand.release(hand)
+	end
+	if Input.pressed[index] and hand.cooldown <= 0 then
+		local right = camera.CFrame.RightVector * hand.side
+		local origin = root.Position + Vector3.new(0, 1, 0)
+		-- aim where you look; fall back to the floor beside you
+		local hit = workspace:Spherecast(origin, Config.HAND_RADIUS, look * Config.REACH, params)
+			or workspace:Spherecast(origin, Config.HAND_RADIUS, (Vector3.new(0, -1, 0) + right * 0.35) * 6, params)
+		if hit then
+			attach(hand, hit)
+			hand.cooldown = Config.PUSH_COOLDOWN
+		end
+	end
+	local target = if hand.anchorPart then Hand.contactPoint(hand) else rest
+	hand.part.Position = hand.part.Position:Lerp(target, 1 - math.exp(-25 * dt))
+	if (hand.part.Position - root.Position).Magnitude > 30 then
+		hand.part.Position = rest
+	end
+end
+
+function Hand.update(root, dt)
+	camera = workspace.CurrentCamera
+	handFolder.Parent = camera
+	params.FilterDescendantsInstances = { root.Parent, handFolder }
+	for i, hand in Hand.list do
+		hand.justTouched = false
+		hand.cooldown -= dt
+		if Input.isVR then
+			updateVR(hand, i, root, dt)
+		else
+			updateFlat(hand, i, root, dt)
+		end
+	end
+end
+
+function Hand.start()
+	handFolder.Parent = camera
+	for _, hand in Hand.list do
+		hand.part = ball(handFolder)
+	end
+
+	-- send my hands 20 times a second
+	task.spawn(function()
+		while task.wait(1 / 20) do
+			Remotes.Hands:FireServer(Hand.list[1].part.Position, Hand.list[2].part.Position)
+		end
+	end)
+
+	-- other players' hands: pooled parts, smoothed between updates
+	local others = {}
+	Remotes.Hands.OnClientEvent:Connect(function(userId, left, right)
+		if userId == Players.LocalPlayer.UserId then
+			return
+		end
+		local entry = others[userId]
+		if not entry then
+			entry = { ball(handFolder), ball(handFolder), left, right }
+			entry[1].Position, entry[2].Position = left, right
+			others[userId] = entry
+		end
+		entry[3], entry[4] = left, right
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		local alpha = 1 - math.exp(-20 * dt)
+		for userId, entry in others do
+			local player = Players:GetPlayerByUserId(userId)
+			if not player then
+				entry[1]:Destroy()
+				entry[2]:Destroy()
+				others[userId] = nil
+				continue
+			end
+			local color = if player:GetAttribute("It") then Config.IT_COLOR else Config.FROG_COLOR
+			entry[1].Color, entry[2].Color = color, color
+			entry[1].Position = entry[1].Position:Lerp(entry[3], alpha)
+			entry[2].Position = entry[2].Position:Lerp(entry[4], alpha)
+		end
+		local mine = if Players.LocalPlayer:GetAttribute("It") then Config.IT_COLOR else Config.FROG_COLOR
+		for _, hand in Hand.list do
+			hand.part.Color = mine
+		end
+	end)
+end
+
+return Hand
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="25">
+          <Properties>
+            <string name="Name">InputController</string>
+            <string name="Source"><![CDATA[-- Turns mouse, keys, gamepad and touch into "left hand", "right hand", "slide".
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local Input = {
+	isVR = UserInputService.VREnabled,
+	held = { false, false },
+	pressed = { false, false }, -- true for one frame
+	released = { false, false },
+	slide = false,
+	turn = 0, -- VR snap turn request: -1, 0 or 1
+}
+
+local controls
+function Input.moveVector()
+	if not controls then
+		local module = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
+		if not module then
+			return Vector3.zero
+		end
+		controls = require(module):GetControls()
+	end
+	return controls:GetMoveVector()
+end
+
+function Input.endFrame()
+	Input.pressed = { false, false }
+	Input.released = { false, false }
+	Input.turn = 0
+end
+
+local function handAction(index)
+	return function(_, state)
+		if state == Enum.UserInputState.Begin then
+			Input.held[index], Input.pressed[index] = true, true
+		elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			Input.held[index], Input.released[index] = false, true
+		end
+		return Enum.ContextActionResult.Pass
+	end
+end
+
+function Input.start()
+	if Input.isVR then
+		-- triggers grip swing ropes
+		ContextActionService:BindAction("LeftHand", handAction(1), false, Enum.KeyCode.ButtonL2)
+		ContextActionService:BindAction("RightHand", handAction(2), false, Enum.KeyCode.ButtonR2)
+		local turned = false
+		UserInputService.InputChanged:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.Thumbstick2 then
+				local x = input.Position.X
+				if not turned and math.abs(x) > 0.7 then
+					Input.turn, turned = math.sign(x), true
+				elseif math.abs(x) < 0.3 then
+					turned = false
+				end
+			end
+		end)
+		return
+	end
+
+	local touch = UserInputService.TouchEnabled
+	ContextActionService:BindAction("LeftHand", handAction(1), touch, Enum.KeyCode.Q, Enum.KeyCode.ButtonL2)
+	ContextActionService:BindAction("RightHand", handAction(2), touch, Enum.KeyCode.E, Enum.KeyCode.ButtonR2)
+	ContextActionService:BindAction("Slide", function(_, state)
+		Input.slide = state == Enum.UserInputState.Begin
+		return Enum.ContextActionResult.Pass
+	end, touch, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB)
+	if touch then
+		for name, info in { LeftHand = { "L", -150 }, RightHand = { "R", -80 }, Slide = { "Slide", -220 } } do
+			ContextActionService:SetTitle(name, info[1])
+			ContextActionService:SetPosition(name, UDim2.new(1, info[2], 1, -170))
+		end
+	end
+
+	-- left click alternates hands (right drag stays free for the camera)
+	local nextHand, clicking = 1, nil
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and not processed then
+			clicking, nextHand = nextHand, 3 - nextHand
+			handAction(clicking)(nil, Enum.UserInputState.Begin)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and clicking then
+			handAction(clicking)(nil, Enum.UserInputState.End)
+			clicking = nil
+		end
+	end)
+end
+
+return Input
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="26">
+          <Properties>
+            <string name="Name">MovementController</string>
+            <string name="Source"><![CDATA[-- Turns hand contacts into body velocity. Roblox physics still does collision and gravity.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Math = require(ReplicatedStorage.Shared.MovementMath)
+local Input = require(script.Parent.InputController)
+local Hands = require(script.Parent.HandController)
+local Camera = require(script.Parent.CameraController)
+
+local Movement = {}
+
+local camera = workspace.CurrentCamera
+local root, humanoid, upright
+local facing = 0
+local wasTouching = false
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+groundParams.RespectCanCollide = true
+
+function Movement.root()
+	return if root and root.Parent and humanoid.Health > 0 then root else nil
+end
+
+function Movement.bind(character)
+	humanoid = character:WaitForChild("Humanoid")
+	local newRoot = character:WaitForChild("HumanoidRootPart")
+	humanoid.PlatformStand = true -- no Roblox walking or jumping
+	humanoid.UseJumpPower = true
+	humanoid.JumpPower = 0 -- also hides the mobile jump button
+	local slick = PhysicalProperties.new(1, 0, 0, 100, 1) -- drag is applied in code instead
+	for _, item in character:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CustomPhysicalProperties = slick
+		end
+	end
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = newRoot
+	upright = Instance.new("AlignOrientation")
+	upright.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	upright.Attachment0 = attachment
+	upright.RigidityEnabled = true
+	upright.Parent = newRoot
+	root = newRoot
+end
+
+local function ground()
+	groundParams.FilterDescendantsInstances = { root.Parent, camera }
+	return workspace:Spherecast(root.Position, 0.9, Vector3.new(0, -2.8, 0), groundParams)
+end
+
+local function surfaceOf(part, material)
+	local tag = part and part:GetAttribute("Surface")
+	if tag then
+		return tag
+	end
+	if material == Enum.Material.Ice or material == Enum.Material.Glacier then
+		return "Ice"
+	end
+	return nil
+end
+
+local function vr(velocity, dt)
+	local push, count, swung = Vector3.zero, 0, false
+	for _, hand in Hands.list do
+		if hand.anchorPart then
+			local surface = surfaceOf(hand.anchorPart, hand.material)
+			if surface == "Swing" then
+				velocity = Math.swing(root.Position, velocity, Hands.contactPoint(hand), 7)
+				swung = true
+			elseif surface == "Bounce" and hand.justTouched then
+				velocity = Math.bounce(velocity, hand.normal, hand.anchorPart:GetAttribute("Power") or Config.BOUNCE_POWER)
+				Hands.release(hand)
+				hand.cooldown = 0.3
+			else
+				local delta = Hands.contactPoint(hand) - hand.target
+				if surface == "Ice" then
+					delta *= 0.3 -- hands slip
+				end
+				push += delta
+				count += 1
+			end
+		end
+	end
+	if count > 0 then
+		velocity = push / count / math.max(dt, 1 / 90)
+	elseif wasTouching and not swung then
+		velocity *= Config.LAUNCH_BOOST
+	end
+	wasTouching = count > 0
+	return velocity
+end
+
+local function flat(velocity, dt, onGround)
+	local move = Input.moveVector()
+	local look = camera.CFrame.LookVector
+	local forward = Math.unit(Math.flat(look))
+	local right = Math.unit(Math.flat(camera.CFrame.RightVector))
+	local steer = Math.unit(right * move.X - forward * move.Z)
+	local direction = if steer.Magnitude > 0 then steer else forward
+	if direction.Magnitude > 0 then
+		facing = math.atan2(-direction.X, -direction.Z)
+	end
+
+	for i, hand in Hands.list do
+		if not hand.anchorPart then
+			-- jumping off: let go of a wall
+			if Input.released[i] and hand.wasClimbing then
+				hand.wasClimbing = false
+				velocity = Math.wallKick(look, hand.lastNormal, Config.WALL_KICK)
+			end
+			continue
+		end
+		local surface = surfaceOf(hand.anchorPart, hand.material)
+		local point = Hands.contactPoint(hand)
+		hand.lastNormal = hand.normal
+		if surface == "Swing" then
+			velocity = Math.swing(root.Position, velocity, point, 7) + steer * Config.AIR_STEER * dt * 2
+		elseif surface == "Bounce" then
+			if hand.justTouched then
+				velocity = Math.bounce(velocity, hand.normal, hand.anchorPart:GetAttribute("Power") or Config.BOUNCE_POWER)
+			end
+		elseif hand.normal.Y > 0.7 then
+			if hand.justTouched then
+				local grip = if surface == "Ice" then 0.6 else 1
+				velocity = Math.groundPush(velocity, direction, Config.PUSH_POWER * grip, Config.PUSH_HOP)
+			end
+		elseif surface ~= "Ice" then
+			-- wall or ceiling: hold on. Grab higher with the other hand to climb.
+			local other = Hands.list[3 - i]
+			if not (other.anchorPart and Hands.contactPoint(other).Y > point.Y) then
+				local goal = point + hand.normal * 1.5 - Vector3.new(0, Config.HANG_DISTANCE, 0)
+				velocity = (goal - root.Position) * Config.CLIMB_STIFFNESS
+				hand.wasClimbing = true
+			end
+		elseif hand.justTouched then
+			velocity = Math.wallKick(look, hand.normal, Config.WALL_KICK * 0.7)
+		end
+	end
+
+	if not onGround and steer.Magnitude > 0 and velocity:Dot(steer) < 30 then
+		velocity += steer * Config.AIR_STEER * dt
+	end
+	return velocity
+end
+
+function Movement.update(dt)
+	camera = workspace.CurrentCamera
+	local floor = ground()
+	local velocity = root.AssemblyLinearVelocity
+
+	velocity = if Input.isVR then vr(velocity, dt) else flat(velocity, dt, floor ~= nil)
+
+	if floor then
+		local surface = surfaceOf(floor.Instance, floor.Material)
+		if surface == "Bounce" and velocity.Y <= 1 then
+			velocity = Math.bounce(velocity, floor.Normal, floor.Instance:GetAttribute("Power") or Config.BOUNCE_POWER)
+		elseif velocity.Y <= 1 then
+			local rate = if surface == "Ice" then Config.ICE_DRAG elseif Input.slide then Config.SLIDE_DRAG else Config.GROUND_DRAG
+			velocity = Math.drag(velocity, rate, dt)
+		end
+	else
+		velocity = Math.drag(velocity, Config.AIR_DRAG, dt)
+	end
+
+	root.AssemblyLinearVelocity = Math.clampSpeed(velocity, Config.MAX_SPEED, Config.MAX_FALL)
+	upright.CFrame = CFrame.Angles(0, if Input.isVR then Camera.yaw else facing, 0)
+	Input.endFrame()
+end
+
+return Movement
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="27">
+          <Properties>
+            <string name="Name">WorldController</string>
+            <string name="Source"><![CDATA[-- HUD, and per-map sky, fog and ambient sound (client side, so each player sees their own map).
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Moods = require(ReplicatedStorage.Shared.Moods)
+local Input = require(script.Parent.InputController)
+
+local World = {}
+local player = Players.LocalPlayer
+
+local function label(parent, y, height)
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint = Vector2.new(0.5, 0)
+	l.Position = UDim2.new(0.5, 0, 0, y)
+	l.Size = UDim2.new(0.6, 0, 0, height)
+	l.BackgroundTransparency = 1
+	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextStrokeTransparency = 0.3
+	l.Font = Enum.Font.FredokaOne
+	l.TextScaled = true
+	l.Text = ""
+	l.Parent = parent
+	return l
+end
+
+function World.start()
+	local gui = Instance.new("ScreenGui")
+	gui.ResetOnSpawn = false
+	local zone = label(gui, 8, 30)
+	local status = label(gui, 40, 22)
+	local notice = label(gui, 70, 26)
+	local help = label(gui, 100, 18)
+	help.Text = if Input.isVR
+		then "Push off things with your hands"
+		else "Click / Q E / triggers: hands. Hold on walls to climb, let go to leap. Shift: slide"
+	task.delay(20, function()
+		help.Visible = false
+	end)
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Parent = Lighting
+	local ambience = Instance.new("Sound")
+	ambience.Looped = true
+	ambience.Volume = 0.4
+	ambience.Parent = SoundService
+
+	local function apply()
+		local name = player:GetAttribute("Zone") or "Lobby"
+		local mood = Moods[name]
+		zone.Text = mood.Title
+		local info = TweenInfo.new(1.5)
+		TweenService:Create(Lighting, info, {
+			ClockTime = mood.ClockTime, Ambient = mood.Ambient, OutdoorAmbient = mood.Ambient, Brightness = mood.Brightness,
+		}):Play()
+		TweenService:Create(atmosphere, info, { Color = mood.Fog, Density = mood.Density }):Play()
+		ambience:Stop()
+		if mood.Sound ~= "" then
+			ambience.SoundId = mood.Sound
+			ambience:Play()
+		end
+	end
+	player:GetAttributeChangedSignal("Zone"):Connect(apply)
+	apply()
+
+	player:GetAttributeChangedSignal("Status"):Connect(function()
+		status.Text = player:GetAttribute("Status") or ""
+	end)
+
+	local serial = 0
+	Remotes.Notice.OnClientEvent:Connect(function(text)
+		serial += 1
+		local mine = serial
+		notice.Text = text
+		task.delay(4, function()
+			if serial == mine then
+				notice.Text = ""
+			end
+		end)
+	end)
+end
+
+return World
+]]></string>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="28">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">true</bool>
+      <int name="StreamingMinRadius">128</int>
+      <int name="StreamingTargetRadius">512</int>
+    </Properties>
+  </Item>
+</roblox>
