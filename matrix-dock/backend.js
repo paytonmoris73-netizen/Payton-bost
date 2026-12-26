@@ -5,7 +5,7 @@
   var KEY = 'matrixdock.db.v2';
   var OWNER_CODE = '320195'; // preview mode only; online mode keeps its code in the database
   var DAY = 864e5, WEEK = 7 * DAY;
-  var WEEKLY = { standard: 50, pro: 75, archer: 125 }; // points per week on a plan
+  var WEEKLY = { standard: 75, pro: 100, archer: 150 }; // points per week on a plan
   var TIERS = ['standard', 'pro', 'archer'];
   var mem = null, storageOk = true;
 
@@ -55,14 +55,16 @@
         p('pro', 'Pro', 'pro', 150, 225, 1000, 'More than Standard, and 1.5× points.'),
         p('archer', 'Archer Matrix', 'archer', 250, 300, 2000, 'The top plan, with double points.')
       ].concat(treats()),
-      treatsAdded: true,
+      treatsAdded: true, weeklyRaised: true,
       users: [], sessions: {}, requests: [], plans: [], ledger: []
     };
   }
 
   // Data saved by an earlier version gets the newer settings.
   function upgrade(db) {
-    if (!db.settings.weekly) db.settings.weekly = Object.assign({}, WEEKLY);
+    var w = db.settings.weekly; // raise the first amounts once, unless the owner had changed them
+    if (!w || (!db.weeklyRaised && w.standard === 50 && w.pro === 75 && w.archer === 125)) db.settings.weekly = Object.assign({}, WEEKLY);
+    db.weeklyRaised = true;
     db.plans.forEach(function (x) { x.nextPointsAt = x.nextPointsAt || new Date(Date.now() + WEEK).toISOString(); });
     if (!db.treatsAdded) {
       db.items.forEach(function (i) { i.category = i.category || 'plan'; i.art = i.art || ''; });

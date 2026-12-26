@@ -71,11 +71,11 @@ insert into dock.config (settings, owner_code) values (
   '{"siteName":"Matrix Dock","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
     "payNote":"Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.",
     "payMethods":"Cash, Chips, Smarties, Ice cream, Other",
-    "mult":{"standard":1,"pro":1.5,"archer":2},"weekly":{"standard":50,"pro":75,"archer":125}}',
+    "mult":{"standard":1,"pro":1.5,"archer":2},"weekly":{"standard":75,"pro":100,"archer":150}}',
   '320195'
 ) on conflict (one) do nothing;
 
-update dock.config set settings = '{"weekly":{"standard":50,"pro":75,"archer":125}}'::jsonb || settings;
+update dock.config set settings = '{"weekly":{"standard":75,"pro":100,"archer":150}}'::jsonb || settings;
 
 -- Gift code: members type it once for free points. Change it in Owner > Settings.
 update dock.config set settings = '{"giftCode":"MATRIX25","giftPoints":25}'::jsonb || settings;

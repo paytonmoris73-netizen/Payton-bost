@@ -36,7 +36,7 @@ Free Supabase projects pause after about a week with no visits; press **Restore*
   with how many points they had, and can refund it.
 - **Plans:** members see theirs in **My Plans** and can ask for changes. You can pause, end or give plans.
 - **Snacks and gift cards:** bought with points only. Hand one over, then **Mark given**.
-  An active plan pays points every week (Standard 50, Pro 75, Archer Matrix 125; change them in Settings).
+  An active plan pays points every week (Standard 75, Pro 100, Archer Matrix 150; change them in Settings).
   Members sign the terms (by typing their username) before their first order.
 - **Sponsors tab:** the links are listed in `sites.js`.
 - **Gift code:** `MATRIX25` gives 25 points, once per account. Change it in Owner → Settings.
