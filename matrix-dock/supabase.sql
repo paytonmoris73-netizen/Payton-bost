@@ -174,6 +174,10 @@ begin
     (start_at at time zone 'UTC' + case when term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC');
 end $$;
 
+-- A plan unlocked with points earns no weekly points, or it would pay for itself.
+create or replace function dock.by_points(rid text) returns boolean language sql stable
+as $$ select exists (select 1 from dock.requests where id = rid and kind = 'points') $$;
+
 -- Pays each active plan's points for every full week of it that has passed.
 -- The member row is locked first so two visits at once cannot pay a week twice.
 create or replace function dock.settle(only_id text) returns void language plpgsql
@@ -181,12 +185,14 @@ as $$
 declare who text; p record; weeks int; each_week int;
 begin
   for who in select distinct user_id from dock.plans
-    where status = 'active' and next_points_at <= least(now(), ends_at) and (only_id is null or user_id = only_id)
+    where status = 'active' and next_points_at <= least(now(), ends_at) and not dock.by_points(request_id)
+      and (only_id is null or user_id = only_id)
     order by user_id
   loop
     perform 1 from dock.users where id = who for update;
     for p in select * from dock.plans
-      where user_id = who and status = 'active' and next_points_at <= least(now(), ends_at) order by id for update
+      where user_id = who and status = 'active' and next_points_at <= least(now(), ends_at) and not dock.by_points(request_id)
+      order by id for update
     loop
       weeks := floor(extract(epoch from least(now(), p.ends_at) - p.next_points_at) / 604800)::int + 1;
       each_week := coalesce((select (settings->'weekly'->>p.tier)::int from dock.config), 0);
@@ -263,7 +269,7 @@ begin
           'kind',q.kind,'price',q.price,'points',q.points,'payMethod',q.pay_method,'proof',q.proof,'message',q.message,'status',q.status,'ownerMsg',q.owner_msg,'balanceAt',q.balance_at,'createdAt',q.created_at) order by q.created_at desc),'[]')
         from (select rr.*, usr.username from requests rr join users usr on usr.id = rr.user_id
           where me.is_owner or rr.user_id = me.id order by (rr.status = 'pending') desc, rr.created_at desc limit 300) q),
-      'plans', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'userId',q.user_id,'username',q.username,'requestId',q.request_id,'name',q.name,'tier',q.tier,'term',q.term,'endsAt',q.ends_at,'nextPointsAt',q.next_points_at,
+      'plans', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'userId',q.user_id,'username',q.username,'requestId',q.request_id,'name',q.name,'tier',q.tier,'term',q.term,'endsAt',q.ends_at,'nextPointsAt',q.next_points_at,'byPoints',dock.by_points(q.request_id),
           'status',q.status,'userMsg',q.user_msg,'ownerNote',q.owner_note,'createdAt',q.created_at) order by q.created_at desc),'[]')
         from (select p.*, usr.username from plans p join users usr on usr.id = p.user_id
           where me.is_owner or p.user_id = me.id order by (p.user_msg <> '') desc, (p.status <> 'ended') desc, p.created_at desc limit 500) q),

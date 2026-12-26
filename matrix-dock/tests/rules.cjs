@@ -246,6 +246,14 @@ async function run(call) {
   call.age(oid, 15);
   assert.equal(await pts(), total + 500);
 
+  // a month unlocked with points earns nothing weekly
+  for (const p of (await state(other)).plans) await call('update_plan', { id: p.id, status: 'ended' }, boss);
+  await call('adjust_points', { userId: oid, delta: 500 - (await pts()) }, boss);
+  await call('send_request', { itemId: 'standard', kind: 'points', expectedCost: 500 }, other);
+  assert.equal((await state(other)).plans.find(p => p.status === 'active').byPoints, true);
+  call.age(oid, 20);
+  assert.equal(await pts(), 0);
+
   // deleting an account removes its data, but never the owner
   const otherId = (await state(other)).me.id;
   await rejects(call('delete_member', { userId: (await state(boss)).me.id }, boss), /owner account/);

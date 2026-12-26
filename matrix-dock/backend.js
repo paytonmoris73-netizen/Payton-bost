@@ -126,12 +126,14 @@
     if (amount - left > 0) note(db, userId, -(amount - left), reason);
   }
 
+  // A plan unlocked with points earns no weekly points, or it would pay for itself.
+  function byPoints(db, p) { return db.requests.some(function (r) { return r.id === p.requestId && r.kind === 'points'; }); }
   // Pays each active plan's points for every full week of it that has passed.
   function settle(db) {
     var paid = false;
     db.plans.forEach(function (p) {
       var until = Math.min(Date.now(), Date.parse(p.endsAt)), next = Date.parse(p.nextPointsAt);
-      if (p.status !== 'active' || !(next <= until)) return;
+      if (p.status !== 'active' || !(next <= until) || byPoints(db, p)) return;
       var weeks = Math.floor((until - next) / WEEK) + 1, each = db.settings.weekly[p.tier] || 0;
       if (each > 0) addPoints(db, p.userId, weeks * each, 'Weekly points: ' + p.name + (weeks > 1 ? ' (' + weeks + ' weeks)' : ''));
       p.nextPointsAt = new Date(next + weeks * WEEK).toISOString();
@@ -245,7 +247,7 @@
         settings: me.isOwner ? db.settings : Object.assign({}, db.settings, { giftCode: undefined }),
         items: db.items.filter(function (i) { return me.isOwner || i.active; }),
         requests: db.requests.filter(mine).map(named).sort(newest),
-        plans: db.plans.filter(mine).map(named).sort(newest),
+        plans: db.plans.filter(mine).map(function (p) { return Object.assign(named(p), { byPoints: byPoints(db, p) }); }).sort(newest),
         history: db.ledger.filter(function (l) { return l.userId === me.id; }).sort(newest).slice(0, 50),
         players: me.isOwner ? db.users.map(function (u) { return { id: u.id, username: u.username, isOwner: u.isOwner, signedAt: u.signedAt || null, points: balance(db, u.id), createdAt: u.createdAt }; }) : []
       };

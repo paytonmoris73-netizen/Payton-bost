@@ -251,7 +251,7 @@
             '<div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div>' +
             '<ul class="feats">' + feat(sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Sold monthly only') +
             (sold ? feat((term === 'year' ? 'One year' : 'One month') + ' of access') : '') +
-            (S.settings.weekly[i.tier] ? feat('+' + S.settings.weekly[i.tier] + ' points every week') : '') +
+            (S.settings.weekly[i.tier] ? feat('+' + S.settings.weekly[i.tier] + ' points a week when you pay') : '') +
             (i.pointsPrice ? feat('Or ' + i.pointsPrice + ' points for a month') : '') + '</ul>' +
             (until ? '<p class="status active">✓ Unlocked until ' + day(until) + '</p>' : '') +
             '<div class="stack"><button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
@@ -275,7 +275,7 @@
       var me = S.me, days = S.settings.expiryDays;
       var goals = S.items.filter(function (i) { return i.active && i.pointsPrice; });
       var weekly = S.plans.filter(function (p) {
-        return p.userId === me.id && p.status === 'active' && S.settings.weekly[p.tier] && p.nextPointsAt <= p.endsAt && !expired(p);
+        return p.userId === me.id && p.status === 'active' && !p.byPoints && S.settings.weekly[p.tier] && p.nextPointsAt <= p.endsAt && !expired(p);
       });
       return '<div class="stats"><div class="panel stat"><div class="big">' + me.points + '</div>points stacked</div>' +
         '<div class="panel stat"><div class="big">' + (days ? days + 'd' : '∞') + '</div>' + (days ? 'how long new points last' : 'points never expire') +
@@ -283,7 +283,7 @@
         '<p class="code"><button class="btn" data-do="code">Enter a gift code</button></p>' +
         '<h2>Weekly points</h2>' + (weekly.length ? weekly.map(function (p) {
           return '<div class="panel row"><div class="grow">' + esc(p.name) + '<br><span class="mut">Next on ' + day(p.nextPointsAt) + '</span></div><b>+' + S.settings.weekly[p.tier] + '</b></div>';
-        }).join('') : empty('Each week you are on a plan, you get points here.')) +
+        }).join('') : empty('Pay for a plan with cash or a snack to get points every week.')) +
         (goals.length ? '<h2>Your progress</h2>' + goals.map(function (i) {
           var pct = Math.min(100, Math.floor(me.points / i.pointsPrice * 100));
           return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b> · ' + i.pointsPrice + ' pts<div class="bar"><i style="width:' + pct + '%"></i></div></div><b>' + pct + '%</b></div>';
@@ -413,7 +413,7 @@
     },
     buyPoints: function (el, id) {
       var i = byId(S.items, id);
-      open((isTreat(i) ? 'Order ' : 'Unlock ') + esc(i.name), '<p>You have <b>' + S.me.points + '</b> points. This uses <b>' + i.pointsPrice + '</b>' + (isTreat(i) ? '. The owner hands it to you.' : ' and unlocks 1 month right away.') + '</p>' + signBox(),
+      open((isTreat(i) ? 'Order ' : 'Unlock ') + esc(i.name), '<p>You have <b>' + S.me.points + '</b> points. This uses <b>' + i.pointsPrice + '</b>' + (isTreat(i) ? '. The owner hands it to you.' : ' and unlocks 1 month right away. Months unlocked with points earn no weekly points.') + '</p>' + signBox(),
         isTreat(i) ? 'Order now' : 'Unlock now', function (f) {
           act('send_request', { itemId: id, kind: 'points', expectedCost: i.pointsPrice, signature: signature(f) }, function () {
             tab = isTreat(i) ? 'history' : 'mine'; toast(i.name + (isTreat(i) ? ' ordered!' : ' unlocked!'));
