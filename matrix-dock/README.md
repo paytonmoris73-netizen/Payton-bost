@@ -1,6 +1,6 @@
 # Matrix Dock
 
-A glass-and-Matrix website where members get plans by the month or year, pay with cash or a snack
+A clean, dark website where members get plans by the month or year, pay with cash or a snack
 (Chips, Smarties, Ice cream, Other), stack points, and manage their plans. You accept everything in the Owner panel.
 
 | Plan | Month | Year |

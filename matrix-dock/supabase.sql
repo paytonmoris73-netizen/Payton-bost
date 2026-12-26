@@ -58,7 +58,7 @@ alter table dock.users add column if not exists gift_locked_until timestamptz;
 
 -- Your owner code. Change it here BEFORE running if other people can see this file.
 insert into dock.config (settings, owner_code) values (
-  '{"siteName":"MATRIX DOCK","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
+  '{"siteName":"Matrix Dock","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
     "payNote":"Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.",
     "payMethods":"Cash, Chips, Smarties, Ice cream, Other",
     "mult":{"standard":1,"pro":1.5,"archer":2}}',
@@ -422,7 +422,7 @@ begin
       from unnest(string_to_array(clip(x->>'payMethods',200), ',')) with ordinality as q(p, ord) where trim(p) <> '';
     if method is null then raise exception 'Add at least one way to pay'; end if;
     update config set settings = jsonb_build_object(
-      'siteName', coalesce(nullif(clip(x->>'siteName',24),''),'MATRIX DOCK'),
+      'siteName', coalesce(nullif(clip(x->>'siteName',24),''),'Matrix Dock'),
       'currency', coalesce(nullif(clip(x->>'currency',6),''),'$'),
       'pointsPerUnit', whole(x->>'pointsPerUnit',0,1000,'Points rate'),
       'expiryDays', whole(x->>'expiryDays',0,3650,'Expiry days'),

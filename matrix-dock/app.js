@@ -7,6 +7,12 @@
   var S = null, token = read(), tab = 'shop', ownerView = 'requests';
   var mode = 'login', term = 'month', busy = false, snapshot = '', seenWaiting = null, seenUnlocks = null, shownPoints = 0, latest = 0, drawn = '';
 
+  var MARK = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3ecf8e"/><path d="M9 8v11M16 13v11M23 8v7" stroke="#05140d" stroke-width="3" stroke-linecap="round"/><circle cx="9" cy="24" r="1.6" fill="#05140d"/><circle cx="23" cy="21" r="1.6" fill="#05140d"/></svg>';
+  var PATHS = {
+    shop: 'M4 8h16l-1 12H5zM9 8a3 3 0 0 1 6 0', mine: 'M4 6h16v12H4zM4 10h16', points: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+    history: 'M7 4h10v16l-2.5-1.5L12 20l-2.5-1.5L7 20zM10 9h4M10 13h4', sites: 'M14 5h5v5M19 5l-8 8M18 14v5H5V6h5', owner: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', check: 'M5 12.5l4.5 4.5L19 7.5'
+  };
+  function icon(name) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="' + PATHS[name] + '"/></svg>'; }
   function read() {
     try { return sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN) || ''; } catch (e) { return ''; }
   }
@@ -37,7 +43,7 @@
   function isPending(r) { return r.status === 'pending'; }
   function hasMessage(p) { return !!p.userMsg; }
   function waitingCount() { return S.requests.filter(isPending).length + S.plans.filter(hasMessage).length; }
-  function empty(t) { return '<div class="glass empty">' + t + '</div>'; }
+  function empty(t) { return '<div class="panel empty">' + t + '</div>'; }
   function toast(msg, bad) {
     var t = document.createElement('div');
     t.className = 'toast' + (bad ? ' bad' : '');
@@ -59,7 +65,7 @@
       if (first && s.me.isOwner) tab = 'owner';
       if (s.me.isOwner) {
         var n = waitingCount();
-        if (seenWaiting !== null && n > seenWaiting) { toast('New request just came in!'); FX.burst(); }
+        if (seenWaiting !== null && n > seenWaiting) { toast('New request just came in!'); }
         seenWaiting = n;
         var unlocks = s.requests.filter(function (r) { return r.kind === 'points'; });
         if (seenUnlocks !== null && unlocks.length > seenUnlocks) toast(unlocks[0].username + ' unlocked ' + unlocks[0].name + ' with points');
@@ -101,18 +107,20 @@
   function showAuth() {
     S = null;
     var up = mode === 'signup';
-    app.innerHTML = '<div class="auth"><h1 id="title">' + esc(siteName()) + '</h1><p class="mut">Get your plan. Stack points. Manage it all.</p>' +
-      '<form class="glass" id="authForm" novalidate>' +
+    document.body.classList.add('signed-out');
+    var point = function (t) { return '<li>' + icon('check') + '<span>' + t + '</span></li>'; };
+    app.innerHTML = '<div class="auth"><section class="intro">' + MARK + '<h1>' + esc(siteName()) + '</h1><p>Your plans, points and payments in one place.</p>' +
+      '<ul>' + point('Choose a monthly or yearly plan') + point('Pay in person, then send your confirmation') + point('Earn points and use them to unlock plans') + '</ul></section>' +
+      '<div class="authbox"><form class="panel" id="authForm" novalidate>' +
       '<div class="seg"><button type="button" data-do="mode" data-v="login" aria-pressed="' + !up + '">Sign in</button><button type="button" data-do="mode" data-v="signup" aria-pressed="' + up + '">Create account</button></div>' +
       '<label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>' +
       '<label>Password<input name="password" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" maxlength="72" required></label>' +
       '<label class="check"><input type="checkbox" name="remember" checked> Keep me signed in</label>' +
       (up ? '<label class="check"><input type="checkbox" name="agreed"> I agree to the Terms of Service</label>' : '') +
       '<div class="err" role="alert"></div><button class="btn primary">' + (up ? 'Create my account' : 'Sign in') + '</button>' +
-      (up ? '<p class="mut">Letters, numbers and _ only. Password: 6 or more.</p>' : '<p class="mut">Forgot your password? Ask the owner to reset it.</p>') + '</form>' +
+      (up ? '<p class="mut">Username: letters, numbers and _. Password: 6 or more characters.</p>' : '<p class="mut">Forgot your password? Ask the owner to reset it.</p>') + '</form>' +
       '<button class="link" data-do="terms">Read the Terms of Service</button>' +
-      (api.online ? '' : '<p class="mut">Preview mode: everything is saved on this device only.</p>') + '</div>';
-    FX.decode(document.getElementById('title'));
+      (api.online ? '' : '<p class="mut">Preview mode: everything is saved on this device only.</p>') + '</div></div>';
   }
   function submitAuth(form) {
     if (busy) return;
@@ -123,7 +131,7 @@
     api.call(mode, { username: f.username.value, password: f.password.value, agreed: !!(f.agreed && f.agreed.checked) }).then(function (res) {
       keep(res.token, remember);
       tab = 'shop'; ownerView = 'requests'; snapshot = ''; seenWaiting = null; seenUnlocks = null;
-      return refresh().then(function () { if (S) { FX.burst(); toast('Welcome, ' + S.me.username); } });
+      return refresh().then(function () { if (S) { toast('Welcome, ' + S.me.username); } });
     }).catch(function (e) {
       err.textContent = e.message;
       form.classList.remove('shake'); void form.offsetWidth; form.classList.add('shake');
@@ -131,7 +139,7 @@
     }).finally(function () { busy = false; });
   }
   function siteName() {
-    try { return localStorage.getItem('matrixdock.name') || 'MATRIX DOCK'; } catch (e) { return 'MATRIX DOCK'; }
+    try { return localStorage.getItem('matrixdock.name') || 'Matrix Dock'; } catch (e) { return 'Matrix Dock'; }
   }
   function signOutLocal() {
     keep('', false); S = null; snapshot = ''; mode = 'login'; shownPoints = 0; drawn = '';
@@ -140,28 +148,25 @@
     showAuth();
   }
 
-  // ---------- page shell (stays put so the menu can slide) ----------
+  // ---------- page shell ----------
   function shell() {
+    document.body.classList.remove('signed-out');
     if (app.querySelector('nav')) return;
-    app.innerHTML = '<div id="banner"></div><header class="glass"><span class="logo"></span><span class="pill"><b>0</b> pts</span><button class="btn small" data-do="account"></button></header><main></main><footer><button class="link" data-do="terms">Terms of Service</button></footer><nav class="glass"></nav>';
+    app.innerHTML = '<header><span class="brand">' + MARK + '<span class="logo"></span></span><span class="pill"><b>0</b> pts</span><button class="btn small" data-do="account"></button></header>' +
+      '<nav aria-label="Main"></nav><div class="shell"><div id="banner"></div><main></main><footer><button class="link" data-do="terms">Terms of Service</button></footer></div>';
   }
   function renderNav() {
     var nav = app.querySelector('nav');
     var tabs = [['shop', 'Shop'], ['mine', 'Plans'], ['points', 'Points'], ['history', 'Orders'], ['sites', 'Sites']];
     if (S.me.isOwner) tabs.push(['owner', 'Dashboard', waitingCount()]);
     if (nav.querySelectorAll('button').length !== tabs.length) {
-      nav.innerHTML = '<i class="blob"></i>' + tabs.map(function (t) { return '<button data-do="tab" data-v="' + t[0] + '"></button>'; }).join('');
+      nav.innerHTML = tabs.map(function (t) { return '<button data-do="tab" data-v="' + t[0] + '"></button>'; }).join('');
     }
     tabs.forEach(function (t) {
       var b = nav.querySelector('[data-v="' + t[0] + '"]');
-      b.innerHTML = t[1] + (t[2] ? '<span class="badge">' + t[2] + '</span>' : '');
+      b.innerHTML = icon(t[0]) + '<span>' + t[1] + '</span>' + (t[2] ? '<span class="badge">' + t[2] + '</span>' : '');
       if (tab === t[0]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
-    moveBlob();
-  }
-  function moveBlob() {
-    var on = app.querySelector('nav [aria-current]'), blob = app.querySelector('nav .blob');
-    if (on && blob) { blob.style.width = on.offsetWidth + 'px'; blob.style.transform = 'translateX(' + on.offsetLeft + 'px)'; }
   }
   function render(animate) {
     if (!S) return;
@@ -171,7 +176,7 @@
     drawn = tab;
     animate = animate || moved;
     var y = moved ? 0 : scrollY, main = app.querySelector('main'), pts = app.querySelector('.pill b');
-    app.querySelector('#banner').innerHTML = api.storageOk() ? '' : '<div class="glass banner">This browser is blocking storage, so nothing will be saved after you close the page.</div>';
+    app.querySelector('#banner').innerHTML = api.storageOk() ? '' : '<div class="panel banner">This browser is blocking storage, so nothing will be saved after you close the page.</div>';
     app.querySelector('.logo').textContent = document.title = S.settings.siteName;
     app.querySelector('header .btn').textContent = S.me.username;
     pts.textContent = S.me.points;
@@ -192,7 +197,7 @@
     else if (admin && r.status === 'confirmed') buttons = '<button class="btn danger small" data-do="refund" data-id="' + id + '">Refund</button>';
     else if (!admin && r.status === 'pending') buttons = '<button class="btn danger small" data-do="cancel" data-id="' + id + '">Cancel</button>';
     var paid = r.kind === 'points' ? r.points + ' points · 1 month' : money(r.price) + PER[r.term] + ' · ' + (isCash(r.payMethod) ? '' : 'snack: ') + esc(r.payMethod);
-    return '<div class="glass row"><div class="grow"><b>' + esc(r.name) + '</b>' + (admin ? ' · ' + esc(r.username) : '') + ' <span class="status ' + esc(r.status) + '">' + STATUS[r.status] + '</span><br>' +
+    return '<div class="panel row"><div class="grow"><b>' + esc(r.name) + '</b>' + (admin ? ' · ' + esc(r.username) : '') + ' <span class="status ' + esc(r.status) + '">' + STATUS[r.status] + '</span><br>' +
       paid + (r.kind === 'money' ? ' · earns ' + r.points + ' pts' : '') +
       '<br><span class="mut">' + esc(r.code) + ' · ' + when(r.createdAt) + (admin ? ' · had ' + r.balanceAt + ' pts when sent' : '') + '</span>' +
       (r.proof ? '<span class="quote"><b>How they paid:</b> ' + esc(r.proof) + '</span>' : '') +
@@ -203,7 +208,7 @@
     var button = admin ? '<button class="btn small" data-do="manage" data-id="' + id + '">Manage</button>'
       : p.status === 'ended' ? '' : '<button class="btn small" data-do="ask" data-id="' + id + '">' + (p.userMsg ? 'Edit message' : 'Ask for a change') + '</button>';
     var state = expired(p) ? 'ended' : p.status;
-    return '<div class="glass row ' + (p.tier === 'archer' && state === 'active' ? 'aura' : '') + '"><div class="grow"><b>' + esc(p.name) + '</b>' + (admin ? ' · ' + esc(p.username) : '') + ' <span class="status ' + esc(state) + '">' + (expired(p) ? 'expired' : STATUS[p.status]) + '</span><br>' +
+    return '<div class="panel row ' + (p.tier === 'archer' && state === 'active' ? 'aura' : '') + '"><div class="grow"><b>' + esc(p.name) + '</b>' + (admin ? ' · ' + esc(p.username) : '') + ' <span class="status ' + esc(state) + '">' + (expired(p) ? 'expired' : STATUS[p.status]) + '</span><br>' +
       '<span class="mut">' + TIERS[p.tier] + ' · ' + (p.term === 'year' ? 'yearly' : 'monthly') + ' · until ' + day(p.endsAt) + '</span>' +
       (p.userMsg ? '<span class="quote"><b>' + (admin ? 'They ask:' : 'You asked:') + '</b> ' + esc(p.userMsg) + '</span>' : '') +
       (p.ownerNote ? '<span class="quote"><b>Owner:</b> ' + esc(p.ownerNote) + '</span>' : '') + '</div>' + button + '</div>';
@@ -212,25 +217,28 @@
   var VIEWS = {
     shop: function () {
       var items = S.items.filter(function (i) { return i.active; }), open = S.settings.shopOpen;
-      return '<section class="glass hero"><h1>Choose your plan</h1><p>Pay cash or a snack and send your confirmation, or use your points.</p>' +
-        (open ? '' : '<p class="status pending">The shop is closed right now</p>') +
+      var feat = function (t) { return '<li>' + icon('check') + '<span>' + t + '</span></li>'; };
+      return '<section class="hero"><div><h1>Choose a plan</h1><p>Pay with cash or a snack, or use your points.</p>' +
+        (open ? '' : '<p class="status pending">The shop is closed right now</p>') + '</div>' +
         '<div class="seg term">' + [['month', 'Monthly'], ['year', 'Yearly']].map(function (t) {
           return '<button type="button" data-do="term" data-v="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>';
         }).join('') + '</div></section>' +
         (items.length ? '<div class="grid">' + items.map(function (i) {
           var price = term === 'year' ? i.priceYear : i.price, sold = term === 'month' || i.priceYear > 0;
-          var short = i.pointsPrice - S.me.points, arch = i.tier === 'archer';
+          var short = i.pointsPrice - S.me.points, top = i.tier === 'archer';
           var until = S.plans.reduce(function (end, p) {
             return p.userId === S.me.id && p.name === i.name && p.status === 'active' && !expired(p) && p.endsAt > end ? p.endsAt : end;
           }, '');
-          var card = '<article class="glass card"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span><h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
+          return '<article class="panel card' + (top ? ' top' : '') + '"><div class="tagline"><span class="tag ' + i.tier + '">' + TIERS[i.tier] + '</span>' + (top ? '<span class="best">Top plan</span>' : '') + '</div>' +
+            '<h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
+            '<div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div>' +
+            '<ul class="feats">' + feat(sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Sold monthly only') +
+            (sold ? feat((term === 'year' ? 'One year' : 'One month') + ' of access') : '') +
+            (i.pointsPrice ? feat('Or ' + i.pointsPrice + ' points for a month') : '') + '</ul>' +
             (until ? '<p class="status active">✓ Unlocked until ' + day(until) + '</p>' : '') +
-            '<div class="stack"><div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div><span class="mut">' + (sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Monthly only') + '</span>' +
-            '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
+            '<div class="stack"><button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
             (i.pointsPrice ? '<button class="btn" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
-              (short > 0 ? short + ' more points to unlock' : 'Unlock with ' + i.pointsPrice + ' points · 1 month') + '</button>' : '') + '</div></article>';
-          return arch ? '<div class="arch"><i class="halo"></i><i class="chain left"></i><i class="chain right"></i>' + card +
-            '</div>' : card;
+              (short > 0 ? short + ' more points to unlock' : 'Unlock with points') + '</button>' : '') + '</div></article>';
         }).join('') + '</div>' : '<h2>Plans</h2>' + empty('No plans here yet.'));
     },
     mine: function () {
@@ -241,22 +249,22 @@
     points: function () {
       var me = S.me, days = S.settings.expiryDays;
       var goals = S.items.filter(function (i) { return i.active && i.pointsPrice; });
-      return '<div class="stats"><div class="glass stat"><div class="big">' + me.points + '</div>points stacked</div>' +
-        '<div class="glass stat"><div class="big">' + (days ? days + 'd' : '∞') + '</div>' + (days ? 'how long new points last' : 'points never expire') +
+      return '<div class="stats"><div class="panel stat"><div class="big">' + me.points + '</div>points stacked</div>' +
+        '<div class="panel stat"><div class="big">' + (days ? days + 'd' : '∞') + '</div>' + (days ? 'how long new points last' : 'points never expire') +
         (me.nextExpiry ? '<br><span class="status pending">' + me.nextExpiry.amount + ' expire ' + when(me.nextExpiry.at) + '</span>' : '') + '</div></div>' +
         '<p class="code"><button class="btn" data-do="code">Enter a gift code</button></p>' +
         (goals.length ? '<h2>Your progress</h2>' + goals.map(function (i) {
           var pct = Math.min(100, Math.floor(me.points / i.pointsPrice * 100));
-          return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b> · ' + i.pointsPrice + ' pts<div class="bar"><i style="width:' + pct + '%"></i></div></div><b>' + pct + '%</b></div>';
+          return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b> · ' + i.pointsPrice + ' pts<div class="bar"><i style="width:' + pct + '%"></i></div></div><b>' + pct + '%</b></div>';
         }).join('') : '') +
         '<h2>Point history</h2>' + (S.history.length ? S.history.map(function (h) {
-          return '<div class="glass row"><div class="grow">' + esc(h.reason) + '<br><span class="mut">' + when(h.createdAt) +
+          return '<div class="panel row"><div class="grow">' + esc(h.reason) + '<br><span class="mut">' + when(h.createdAt) +
             (h.expiresAt && h.remaining > 0 ? (Date.parse(h.expiresAt) > Date.now() ? ' · expires ' : ' · expired ') + when(h.expiresAt) : '') + '</span></div><b>' + (h.delta > 0 ? '+' : '') + h.delta + '</b></div>';
         }).join('') : empty('Points show up here after your first confirmed purchase.'));
     },
     sites: function () {
       return '<h2>Sites</h2><div class="grid">' + SITES.map(function (s) {
-        return '<article class="glass card"><h3>' + esc(s.name) + '</h3><p class="mut">' + esc(s.note) + '</p>' +
+        return '<article class="panel card"><h3>' + esc(s.name) + '</h3><p class="mut">' + esc(s.note) + '</p>' +
           '<div class="stack"><a class="btn primary" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Open</a></div></article>';
       }).join('') + '</div><p class="mut note">These open other people\'s websites in a new tab.</p>';
     },
@@ -282,7 +290,7 @@
         if (isCash(r.payMethod)) cash += r.price; else snacks[r.payMethod] = (snacks[r.payMethod] || 0) + 1;
       });
       var breakdown = Object.keys(snacks).map(function (m) { return esc(m) + ' ×' + snacks[m]; }).join(' · ');
-      return '<div class="stats"><div class="glass stat"><div class="big">' + waitingCount() + '</div>waiting for you</div><div class="glass stat"><div class="big">' + S.players.length + '</div>accounts</div><div class="glass stat"><div class="big">' + S.plans.filter(function (p) { return p.status === 'active' && !expired(p); }).length + '</div>active plans</div><div class="glass stat"><div class="big">' + money(cash) + '</div>cash collected' + (breakdown ? '<br><span class="mut">Snacks accepted: ' + breakdown + '</span>' : '') + '</div></div>' +
+      return '<div class="stats"><div class="panel stat"><div class="big">' + waitingCount() + '</div>waiting for you</div><div class="panel stat"><div class="big">' + S.players.length + '</div>accounts</div><div class="panel stat"><div class="big">' + S.plans.filter(function (p) { return p.status === 'active' && !expired(p); }).length + '</div>active plans</div><div class="panel stat"><div class="big">' + money(cash) + '</div>cash collected' + (breakdown ? '<br><span class="mut">Snacks accepted: ' + breakdown + '</span>' : '') + '</div></div>' +
         '<h2>Waiting orders</h2>' + (waiting.length ? waiting.map(function (r) { return requestRow(r, true); }).join('') : empty('All caught up.')) +
         (asks.length ? '<h2>Plan messages</h2>' + asks.map(function (p) { return planRow(p, true); }).join('') : '') +
         (done.length ? '<h2>Recent</h2>' + done.map(function (r) { return requestRow(r, true); }).join('') : '');
@@ -292,14 +300,14 @@
     },
     shop: function () {
       return '<h2>Plans in the shop</h2>' + S.items.map(function (i) {
-        return '<div class="glass row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + TIERS[i.tier] + ' · ' + money(i.price) + '/mo' + (i.priceYear ? ' · ' + money(i.priceYear) + '/yr' : '') +
+        return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + TIERS[i.tier] + ' · ' + money(i.price) + '/mo' + (i.priceYear ? ' · ' + money(i.priceYear) + '/yr' : '') +
           (i.pointsPrice ? ' or ' + i.pointsPrice + ' pts' : '') + '</span></div><button class="btn small" data-do="item" data-id="' + esc(i.id) + '">Edit</button></div>';
       }).join('') + '<button class="btn primary" data-do="item">Add a plan</button>';
     },
     members: function () {
       return '<h2>Members</h2>' + S.players.map(function (p) {
         var id = esc(p.id);
-        return '<div class="glass row"><div class="grow"><b>' + esc(p.username) + '</b>' + (p.isOwner ? ' <span class="status confirmed">owner</span>' : '') + '<br><span class="mut">' + p.points + ' pts · joined ' + when(p.createdAt) + '</span></div>' +
+        return '<div class="panel row"><div class="grow"><b>' + esc(p.username) + '</b>' + (p.isOwner ? ' <span class="status confirmed">owner</span>' : '') + '<br><span class="mut">' + p.points + ' pts · joined ' + when(p.createdAt) + '</span></div>' +
           '<button class="btn small" data-do="adjust" data-id="' + id + '">Points</button><button class="btn small" data-do="grant" data-id="' + id + '">Give plan</button>' +
           (p.id === S.me.id ? '' : '<button class="btn small" data-do="reset" data-id="' + id + '">New password</button><button class="btn danger small" data-do="drop" data-id="' + id + '">Delete</button>') + '</div>';
       }).join('');
@@ -307,7 +315,7 @@
     settings: function () {
       var s = S.settings;
       var n = function (label, name, v, step) { return field(label, name, v, 'type="number" min="0" step="' + (step || 1) + '"'); };
-      return '<h2>Settings</h2><form class="glass hero stack" id="settingsForm" novalidate><label class="check"><input type="checkbox" name="shopOpen"' + (s.shopOpen ? ' checked' : '') + '> Shop is open</label>' +
+      return '<h2>Settings</h2><form class="panel hero stack" id="settingsForm" novalidate><label class="check"><input type="checkbox" name="shopOpen"' + (s.shopOpen ? ' checked' : '') + '> Shop is open</label>' +
         field('Site name', 'siteName', s.siteName, 'maxlength="24"') + field('Price unit (snacks, $ …)', 'currency', s.currency, 'maxlength="6"') +
         field('Payment options (separate with commas)', 'payMethods', s.payMethods, 'maxlength="200"') +
         '<label>Payment instructions<textarea name="payNote" maxlength="300" rows="3">' + esc(s.payNote) + '</textarea></label>' +
@@ -335,13 +343,8 @@
   function sure(title, message, label, yes) { open(title, '<p>' + message + '</p>', label, yes); }
   // Number('') is 0, so send empty boxes as-is and let the check reject them
   function num(v) { return String(v).trim() === '' ? '' : Number(v); }
-  function sent(res) { tab = 'history'; toast('Sent! Your code is ' + res.code); FX.burst(); }
+  function sent(res) { tab = 'history'; toast('Sent! Your code is ' + res.code); }
 
-  // ---------- Archer Matrix bursts ----------
-  function archBurst(el) {
-    var box = (el.closest('.arch') || el).getBoundingClientRect();
-    FX.arch(box.left + box.width / 2, box.top + box.height / 2, .7);
-  }
   // ---------- clicks ----------
   var ACTIONS = {
     retry: function () { refresh(); },
@@ -352,7 +355,6 @@
     close: function () { modal.close(); },
     buy: function (el, id) {
       var i = byId(S.items, id), per = term, price = per === 'year' ? i.priceYear : i.price;
-      if (i.tier === 'archer') archBurst(el);
       var ways = S.settings.payMethods.split(',').map(function (m) { return m.trim(); }).filter(Boolean);
       open('Confirm: ' + esc(i.name) + ' · ' + money(price) + PER[per],
         '<p class="mut">' + esc(S.settings.payNote) + '</p>' +
@@ -368,7 +370,6 @@
         'Unlock now', function () {
           act('send_request', { itemId: id, kind: 'points', expectedCost: i.pointsPrice }, function () {
             tab = 'mine'; toast(i.name + ' unlocked!');
-            if (i.tier === 'archer') FX.arch(innerWidth / 2, innerHeight / 3, 1); else FX.burst();
           });
         });
     },
@@ -384,7 +385,7 @@
       var check = r.kind === 'points' ? 'They paid with ' + r.points + ' points.' :
         'Accept only if they really gave you ' + (isCash(r.payMethod) ? money(r.price) + ' in person.' : 'the snack (' + esc(r.payMethod) + ') in person.') + ' They get ' + r.points + ' points.';
       sure('Confirm ' + esc(r.name) + ' for ' + esc(r.username) + '?', check, 'Accept purchase', function () {
-        act('decide_request', { id: id, decision: 'confirm', expectedItemId: r.itemId, expectedTerm: r.term }, function () { toast('Confirmed'); if (r.tier === 'archer') FX.arch(innerWidth / 2, innerHeight / 3, 1); else FX.burst(); });
+        act('decide_request', { id: id, decision: 'confirm', expectedItemId: r.itemId, expectedTerm: r.term }, function () { toast('Confirmed');  });
       });
     },
     reject: function (el, id) { sure('Refuse request?', 'They will see it as refused. Used points go back to them.', 'Refuse', function () { act('decide_request', { id: id, decision: 'reject' }, function () { toast('Refused'); }); }); },
@@ -440,7 +441,7 @@
     },
     code: function () {
       open('Gift code', field('Type your code', 'code', '', 'maxlength="20" autocapitalize="characters" autocomplete="off"'), 'Get points', function (f) {
-        act('use_code', { code: f.code.value }, function (res) { toast('+' + res.points + ' points!'); FX.burst(); });
+        act('use_code', { code: f.code.value }, function (res) { toast('+' + res.points + ' points!'); });
       });
     },
     drop: function (el, id) {
@@ -468,7 +469,7 @@
     },
     claim: function () {
       open('Owner code', field('Enter the code', 'code', '', 'type="password" inputmode="numeric" autocomplete="off"'), 'Unlock', function (f) {
-        act('claim_owner', { code: f.code.value }, function () { tab = 'owner'; toast('Owner panel unlocked'); FX.burst(); });
+        act('claim_owner', { code: f.code.value }, function () { tab = 'owner'; toast('Owner panel unlocked'); });
       });
     },
     password: function () {
@@ -506,8 +507,6 @@
   setInterval(poll, api.online ? 12000 : 4000);
   addEventListener('storage', poll);
   document.addEventListener('visibilitychange', poll);
-  addEventListener('resize', moveBlob);
-  if (document.fonts) document.fonts.ready.then(moveBlob);
 
   refresh();
 })();

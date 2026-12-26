@@ -18,9 +18,11 @@ const shots = process.argv[2];
       const bad = await page.evaluate(() => {
         const n = document.querySelector('nav');
         if (!n) return '';
-        const r = n.getBoundingClientRect(), last = n.lastElementChild.getBoundingClientRect();
-        if (r.left < 0 || r.right > innerWidth || last.right > r.right) return 'menu does not fit';
-        return innerHeight - r.bottom >= 0 && innerHeight - r.bottom < 30 ? '' : 'menu not pinned to the bottom';
+        const r = n.getBoundingClientRect(), phone = innerWidth <= 760;
+        const inside = [...n.querySelectorAll('button, button > span:not(.badge)')].every(e => { const b = e.getBoundingClientRect(); return b.left >= r.left - .5 && b.right <= r.right + .5 && e.scrollWidth <= e.clientWidth + 1; });
+        if (!inside) return 'menu does not fit';
+        if (phone) return Math.abs(innerHeight - r.bottom) < 2 ? '' : 'menu not pinned to the bottom';
+        return r.left === 0 && r.top > 0 ? '' : 'sidebar out of place';
       });
       assert.equal(bad, '', `${name}: ${bad}`);
     };
@@ -69,10 +71,7 @@ const shots = process.argv[2];
     await click('[data-do="term"][data-v="year"]');
     assert.deepEqual(await prices(), ['$2/yr', '$2.25/yr', '$3/yr']);
     await click('[data-do="term"][data-v="month"]');
-    assert.equal(await page.locator('.arch .chain').count(), 2);
-    await page.locator('.arch').hover();
-    await page.waitForTimeout(250);
-    if (shots) { await page.locator('.arch').scrollIntoViewIfNeeded(); await page.locator('.arch').dispatchEvent('pointerover'); await page.waitForTimeout(1600); await page.locator('.arch').dispatchEvent('pointerover'); await page.waitForTimeout(200); await page.screenshot({ path: path.join(shots, `${name}-arch.png`) }); }
+    assert.equal(await page.locator('.card.top').count(), 1);
     await click('[data-do="buy"][data-id="pro"]');
     assert.deepEqual(await page.locator('#modal option').allTextContents(), ['Cash', 'Chips', 'Smarties', 'Ice cream', 'Other']);
     await ok(); await toast('Tell us how');
@@ -84,7 +83,7 @@ const shots = process.argv[2];
     await page.getByText('<img src=x onerror=alert(1)>').waitFor(); // shown as text, not run
     assert.equal(await page.locator('nav [data-v="owner"]').count(), 0, 'members get no dashboard');
     await noOverflow();
-    await page.reload(); await page.waitForSelector('.hero'); // stays signed in
+    await page.reload(); await page.waitForSelector('nav [aria-current]'); // stays signed in
     await signOut();
 
     // owner checks it, modifies, confirms

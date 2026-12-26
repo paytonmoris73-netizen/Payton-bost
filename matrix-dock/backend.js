@@ -32,7 +32,7 @@
     };
     return {
       settings: {
-        siteName: 'MATRIX DOCK', currency: '$', pointsPerUnit: 100, expiryDays: 0, shopOpen: true, giftCode: 'MATRIX25', giftPoints: 25,
+        siteName: 'Matrix Dock', currency: '$', pointsPerUnit: 100, expiryDays: 0, shopOpen: true, giftCode: 'MATRIX25', giftPoints: 25,
         payNote: 'Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.',
         payMethods: 'Cash, Chips, Smarties, Ice cream, Other',
         mult: { standard: 1, pro: 1.5, archer: 2 }
@@ -48,6 +48,7 @@
 
   // Data saved by an earlier version gets the newer settings.
   function upgrade(db) {
+    if (db.settings.siteName === 'MATRIX DOCK') db.settings.siteName = 'Matrix Dock';
     if (db.settings.giftCode === undefined) { db.settings.giftCode = 'MATRIX25'; db.settings.giftPoints = 25; }
     return db;
   }
@@ -368,7 +369,7 @@
       var pay = methods(text(s.payMethods, 200));
       if (!pay.length) fail('Add at least one way to pay');
       db.settings = {
-        siteName: text(s.siteName, 24) || 'MATRIX DOCK', currency: text(s.currency, 6) || '$',
+        siteName: text(s.siteName, 24) || 'Matrix Dock', currency: text(s.currency, 6) || '$',
         pointsPerUnit: int(s.pointsPerUnit, 0, 1000, 'Points rate'), expiryDays: int(s.expiryDays, 0, 3650, 'Expiry days'),
         shopOpen: !!s.shopOpen, payNote: text(s.payNote, 300),
         giftCode: text(s.giftCode, 20), giftPoints: int(s.giftPoints, 0, 1000, 'Gift points'),
