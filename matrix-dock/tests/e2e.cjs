@@ -100,26 +100,29 @@ const shots = process.argv[2];
     await page.getByText('Ice cream ×1').waitFor();
     await sub('members');
     await page.locator('.row', { hasText: 'Member_1' }).locator('[data-do="adjust"]').click();
-    await fill('delta', '375'); await ok(); await toast('Points updated');
+    await fill('delta', '875'); await ok(); await toast('Points updated');
     await noOverflow();
     await signOut();
 
     // member: sees the plan, asks for a change, spends points
     await signIn('member_1', 'secret2');
-    await points(600);
+    await points(1100);
     await tab('sites'); await page.getByRole('heading', { name: 'Sponsors' }).waitFor(); await noOverflow(); await shot('7-sites');
     assert.equal(await page.locator('main a[target="_blank"][rel*="noopener"]').count(), 2);
     await tab('mine'); await click('[data-do="ask"]'); await fill('message', 'pause it please'); await ok(); await toast('Sent to the owner');
     await shot('5-myplans'); await noOverflow();
     await tab('points'); await shot('6-points'); await noOverflow();
     await click('[data-do="code"]'); await fill('code', 'matrix25'); await ok(); await toast('+25 points');
-    await points(625);
+    await points(1125);
     await tab('shop'); await click('[data-do="buyPoints"][data-id="standard"]'); await ok(); await toast('Standard unlocked!');
     await page.locator('.row', { hasText: 'Standard' }).locator('.status.active').waitFor(); // unlocked with no owner step
-    await points(125);
+    await points(625);
     await tab('shop'); await page.locator('.treats').scrollIntoViewIfNeeded(); await shot('8-treats'); await noOverflow();
-    await click('[data-do="buy"][data-id="cookies"]'); await page.getByText('You signed the Terms').waitFor();
-    await fill('proof', 'gave a coin'); await ok(); await toast('Sent!');
+    assert.equal(await page.locator('.treats [data-do="buy"]').count(), 0, 'no paying money for snacks');
+    await click('[data-do="buyPoints"][data-id="cookies"]'); await page.getByText('You signed the Terms').waitFor();
+    await ok(); await toast('Cookies ordered!');
+    await points(125);
+    await tab('points'); await page.getByText('Next on').first().waitFor(); await noOverflow();
     await tab('shop'); await page.getByText('Unlocked until').first().waitFor();
     await signOut();
 
@@ -127,8 +130,7 @@ const shots = process.argv[2];
     await tab('owner');
     await page.setViewportSize({ width: 320, height: viewport.height }); await page.waitForTimeout(700); await noOverflow(); // six tabs on the smallest phone
     await page.setViewportSize(viewport); await page.waitForTimeout(700);
-    await page.getByText('had 625 pts when sent').waitFor();
-    await page.locator('.row', { hasText: 'Cookies' }).locator('[data-do="confirm"]').click(); await ok(); await toast('Confirmed');
+    await page.getByText('had 1125 pts when sent').waitFor();
     await page.getByRole('heading', { name: 'To hand over' }).waitFor();
     await click('[data-do="give"]'); await toast('Marked as given');
     await click('[data-do="manage"]');

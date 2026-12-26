@@ -63,14 +63,19 @@ alter table dock.requests add column if not exists category text not null defaul
 alter table dock.users add column if not exists signed_at timestamptz;
 alter table dock.config add column if not exists treats_added boolean not null default false;
 
+-- Weekly points for being on a plan.
+alter table dock.plans add column if not exists next_points_at timestamptz not null default now() + interval '168 hours';
+
 -- Your owner code. Change it here BEFORE running if other people can see this file.
 insert into dock.config (settings, owner_code) values (
   '{"siteName":"Matrix Dock","currency":"$","pointsPerUnit":100,"expiryDays":0,"shopOpen":true,
     "payNote":"Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.",
     "payMethods":"Cash, Chips, Smarties, Ice cream, Other",
-    "mult":{"standard":1,"pro":1.5,"archer":2}}',
+    "mult":{"standard":1,"pro":1.5,"archer":2},"weekly":{"standard":50,"pro":75,"archer":125}}',
   '320195'
 ) on conflict (one) do nothing;
+
+update dock.config set settings = '{"weekly":{"standard":50,"pro":75,"archer":125}}'::jsonb || settings;
 
 -- Gift code: members type it once for free points. Change it in Owner > Settings.
 update dock.config set settings = '{"giftCode":"MATRIX25","giftPoints":25}'::jsonb || settings;
@@ -164,10 +169,39 @@ declare start_at timestamptz;
 begin
   select greatest(coalesce(max(ends_at), now()), now()) into start_at from dock.plans
     where user_id = uid and name = plan_name and status <> 'ended';
-  insert into dock.plans (id,user_id,request_id,name,tier,term,ends_at)
-  values (dock.new_id(), uid, rid, plan_name, plan_tier, term,
+  insert into dock.plans (id,user_id,request_id,name,tier,term,next_points_at,ends_at)
+  values (dock.new_id(), uid, rid, plan_name, plan_tier, term, start_at + interval '168 hours',
     (start_at at time zone 'UTC' + case when term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC');
 end $$;
+
+-- Pays each active plan's points for every full week of it that has passed.
+-- The member row is locked first so two visits at once cannot pay a week twice.
+create or replace function dock.settle(only_id text) returns void language plpgsql
+as $$
+declare who text; p record; weeks int; each_week int;
+begin
+  for who in select distinct user_id from dock.plans
+    where status = 'active' and next_points_at <= least(now(), ends_at) and (only_id is null or user_id = only_id)
+    order by user_id
+  loop
+    perform 1 from dock.users where id = who for update;
+    for p in select * from dock.plans
+      where user_id = who and status = 'active' and next_points_at <= least(now(), ends_at) order by id for update
+    loop
+      weeks := floor(extract(epoch from least(now(), p.ends_at) - p.next_points_at) / 604800)::int + 1;
+      each_week := coalesce((select (settings->'weekly'->>p.tier)::int from dock.config), 0);
+      if each_week > 0 then
+        perform dock.add_points(who, weeks * each_week,
+          'Weekly points: ' || p.name || case when weeks > 1 then ' (' || weeks || ' weeks)' else '' end, null);
+      end if;
+      update dock.plans set next_points_at = next_points_at + weeks * interval '168 hours' where id = p.id;
+    end loop;
+  end loop;
+end $$;
+
+-- Weeks that passed while a plan was not running are not paid.
+create or replace function dock.skip_missed(at timestamptz) returns timestamptz language sql stable
+as $$ select case when at <= now() then at + (floor(extract(epoch from now() - at) / 604800) + 1) * interval '168 hours' else at end $$;
 
 create or replace function public.dock_api(action text, token text default '', args jsonb default '{}')
 returns jsonb language plpgsql security definer
@@ -213,6 +247,7 @@ begin
   select usr.* into me from sessions s join users usr on usr.id = s.user_id
     where s.token_hash = encode(digest(coalesce(token,''),'sha256'),'hex');
   if me.id is null then raise exception 'Please sign in again'; end if;
+  perform settle(case when me.is_owner then null else me.id end);
 
   if action = 'state' then
     select * into cfg from config;
@@ -228,7 +263,7 @@ begin
           'kind',q.kind,'price',q.price,'points',q.points,'payMethod',q.pay_method,'proof',q.proof,'message',q.message,'status',q.status,'ownerMsg',q.owner_msg,'balanceAt',q.balance_at,'createdAt',q.created_at) order by q.created_at desc),'[]')
         from (select rr.*, usr.username from requests rr join users usr on usr.id = rr.user_id
           where me.is_owner or rr.user_id = me.id order by (rr.status = 'pending') desc, rr.created_at desc limit 300) q),
-      'plans', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'userId',q.user_id,'username',q.username,'requestId',q.request_id,'name',q.name,'tier',q.tier,'term',q.term,'endsAt',q.ends_at,
+      'plans', (select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'userId',q.user_id,'username',q.username,'requestId',q.request_id,'name',q.name,'tier',q.tier,'term',q.term,'endsAt',q.ends_at,'nextPointsAt',q.next_points_at,
           'status',q.status,'userMsg',q.user_msg,'ownerNote',q.owner_note,'createdAt',q.created_at) order by q.created_at desc),'[]')
         from (select p.*, usr.username from plans p join users usr on usr.id = p.user_id
           where me.is_owner or p.user_id = me.id order by (p.user_msg <> '') desc, (p.status <> 'ended') desc, p.created_at desc limit 500) q),
@@ -273,11 +308,12 @@ begin
     if (select signed_at from users where id = me.id) is null and lower(clip(args->>'signature',20)) <> me.name then
       raise exception 'Sign the Terms of Service first: type your username';
     end if;
+    if it.category = 'treat' and args->>'kind' = 'money' then raise exception 'Snacks and gift cards are bought with points only'; end if;
     msg := clip(args->>'message', 300);
     k := args->>'kind';
     why := ''; method := 'Points'; per := 'month';
     if k = 'money' then
-      per := case when it.category = 'treat' then 'once' else coalesce(args->>'term','') end;
+      per := coalesce(args->>'term','');
       cost := price_for(it, per);
       method := clip(args->>'payMethod', 40);
       why := clip(args->>'proof', 300);
@@ -375,7 +411,8 @@ begin
       update requests set status = 'refunded' where id = rq.id;
       -- Time that was stacked on top of the refunded period moves back.
       for r in select * from plans where request_id = rq.id loop
-        update plans set ends_at = (ends_at at time zone 'UTC' - case when r.term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC'
+        update plans set ends_at = (ends_at at time zone 'UTC' - case when r.term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC',
+          next_points_at = skip_missed((next_points_at at time zone 'UTC' - case when r.term = 'year' then interval '1 year' else interval '1 month' end) at time zone 'UTC')
           where user_id = r.user_id and name = r.name and status <> 'ended' and ends_at > r.ends_at;
         update plans set status = 'ended', user_msg = '' where id = r.id;
       end loop;
@@ -416,7 +453,8 @@ begin
   if action = 'update_plan' then
     k := args->>'status';
     if k is null or k not in ('active','paused','ended') then raise exception 'Pick a status'; end if;
-    update plans set status = k, owner_note = clip(args->>'note', 300),
+    update plans set next_points_at = case when k = 'active' and status <> 'active' then skip_missed(next_points_at) else next_points_at end,
+      status = k, owner_note = clip(args->>'note', 300),
       user_msg = case when coalesce((args->>'handled')::boolean,false) then '' else user_msg end
       where id = args->>'id';
     if not found then raise exception 'Plan not found'; end if;
@@ -429,8 +467,9 @@ begin
     if nm = '' then raise exception 'Name is required'; end if;
     k := case when x->>'category' = 'treat' then 'treat' else 'plan' end;
     if k = 'plan' and coalesce(x->>'tier','') not in ('standard','pro','archer') then raise exception 'Pick a level'; end if;
-    n := whole(x->>'price',0,1000000,'Price (in cents)');
+    n := case when k = 'treat' then 0 else whole(x->>'price',0,1000000,'Price (in cents)') end;
     d := whole(x->>'pointsPrice',0,1000000,'Points price');
+    if k = 'treat' and d = 0 then raise exception 'Snacks and gift cards need a points price'; end if;
     y := case when k = 'treat' then 0 else whole(x->>'priceYear',0,1000000,'Yearly price (in cents)') end;
     if coalesce(x->>'id','') = '' then
       insert into items (id,name,category,art,tier,price,price_year,points_price,descr,active)
@@ -455,6 +494,9 @@ begin
       m := nullif(x->'mult'->>k,'')::numeric;
       if m is null or not (m >= 0 and m <= 10) then raise exception 'Multipliers must be from 0 to 10'; end if;
     end loop;
+    foreach k in array array['standard','pro','archer'] loop
+      perform whole(x->'weekly'->>k, 0, 1000, 'Weekly points');
+    end loop;
     select string_agg(left(trim(p),40), ', ' order by ord) into method
       from unnest(string_to_array(clip(x->>'payMethods',200), ',')) with ordinality as q(p, ord) where trim(p) <> '';
     if method is null then raise exception 'Add at least one way to pay'; end if;
@@ -468,7 +510,8 @@ begin
       'payMethods', method,
       'giftCode', clip(x->>'giftCode',20),
       'giftPoints', whole(x->>'giftPoints',0,1000,'Gift points'),
-      'mult', jsonb_build_object('standard',(x->'mult'->>'standard')::numeric,'pro',(x->'mult'->>'pro')::numeric,'archer',(x->'mult'->>'archer')::numeric));
+      'mult', jsonb_build_object('standard',(x->'mult'->>'standard')::numeric,'pro',(x->'mult'->>'pro')::numeric,'archer',(x->'mult'->>'archer')::numeric),
+      'weekly', jsonb_build_object('standard',(x->'weekly'->>'standard')::int,'pro',(x->'weekly'->>'pro')::int,'archer',(x->'weekly'->>'archer')::int));
     return '{}';
   end if;
 

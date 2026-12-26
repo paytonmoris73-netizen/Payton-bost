@@ -4,7 +4,8 @@
   'use strict';
   var KEY = 'matrixdock.db.v2';
   var OWNER_CODE = '320195'; // preview mode only; online mode keeps its code in the database
-  var DAY = 864e5;
+  var DAY = 864e5, WEEK = 7 * DAY;
+  var WEEKLY = { standard: 50, pro: 75, archer: 125 }; // points per week on a plan
   var TIERS = ['standard', 'pro', 'archer'];
   var mem = null, storageOk = true;
 
@@ -44,7 +45,7 @@
     };
     return {
       settings: {
-        siteName: 'Matrix Dock', currency: '$', pointsPerUnit: 100, expiryDays: 0, shopOpen: true, giftCode: 'MATRIX25', giftPoints: 25,
+        siteName: 'Matrix Dock', currency: '$', pointsPerUnit: 100, weekly: Object.assign({}, WEEKLY), expiryDays: 0, shopOpen: true, giftCode: 'MATRIX25', giftPoints: 25,
         payNote: 'Pay cash or give a snack in person, then tell us what and when. The owner accepts it once they have it.',
         payMethods: 'Cash, Chips, Smarties, Ice cream, Other',
         mult: { standard: 1, pro: 1.5, archer: 2 }
@@ -61,6 +62,8 @@
 
   // Data saved by an earlier version gets the newer settings.
   function upgrade(db) {
+    if (!db.settings.weekly) db.settings.weekly = Object.assign({}, WEEKLY);
+    db.plans.forEach(function (x) { x.nextPointsAt = x.nextPointsAt || new Date(Date.now() + WEEK).toISOString(); });
     if (!db.treatsAdded) {
       db.items.forEach(function (i) { i.category = i.category || 'plan'; i.art = i.art || ''; });
       db.items = db.items.concat(treats());
@@ -118,6 +121,25 @@
     var left = amount;
     lots.forEach(function (l) { var t = Math.min(l.remaining, left); l.remaining -= t; left -= t; });
     if (amount - left > 0) note(db, userId, -(amount - left), reason);
+  }
+
+  // Pays each active plan's points for every full week of it that has passed.
+  function settle(db) {
+    var paid = false;
+    db.plans.forEach(function (p) {
+      var until = Math.min(Date.now(), Date.parse(p.endsAt)), next = Date.parse(p.nextPointsAt);
+      if (p.status !== 'active' || !(next <= until)) return;
+      var weeks = Math.floor((until - next) / WEEK) + 1, each = db.settings.weekly[p.tier] || 0;
+      if (each > 0) addPoints(db, p.userId, weeks * each, 'Weekly points: ' + p.name + (weeks > 1 ? ' (' + weeks + ' weeks)' : ''));
+      p.nextPointsAt = new Date(next + weeks * WEEK).toISOString();
+      paid = true;
+    });
+    return paid;
+  }
+  // Weeks that passed while a plan was not running are not paid.
+  function skipMissed(p) {
+    var next = Date.parse(p.nextPointsAt);
+    if (next <= Date.now()) p.nextPointsAt = new Date(next + (Math.floor((Date.now() - next) / WEEK) + 1) * WEEK).toISOString();
   }
 
   function cleanName(u) {
@@ -180,7 +202,7 @@
     var from = db.plans.reduce(function (end, p) {
       return p.userId === userId && p.name === item.name && p.status !== 'ended' && p.endsAt > end ? p.endsAt : end;
     }, now());
-    db.plans.push({ id: uid(), userId: userId, requestId: requestId || null, name: item.name, tier: item.tier, term: term, endsAt: later(from, term), status: 'active', userMsg: '', ownerNote: '', createdAt: now() });
+    db.plans.push({ id: uid(), userId: userId, requestId: requestId || null, name: item.name, tier: item.tier, term: term, endsAt: later(from, term), nextPointsAt: new Date(Date.parse(from) + WEEK).toISOString(), status: 'active', userMsg: '', ownerNote: '', createdAt: now() });
   }
 
   var actions = {
@@ -270,9 +292,10 @@
       if (!item) fail('That plan is no longer available');
       // Nothing can be ordered until the terms are signed with the member's own username.
       if (!me.signedAt && String(a.signature || '').trim().toLowerCase() !== me.name) fail('Sign the Terms of Service first: type your username');
+      if (item.category === 'treat' && a.kind === 'money') fail('Snacks and gift cards are bought with points only');
       var message = text(a.message, 300), proof = '', method = 'Points', term = 'month', cost;
       if (a.kind === 'money') {
-        term = item.category === 'treat' ? 'once' : a.term;
+        term = a.term;
         cost = priceFor(item, term);
         method = text(a.payMethod, 40);
         proof = text(a.proof, 300);
@@ -337,7 +360,11 @@
         db.plans.filter(function (p) { return p.requestId === r.id; }).forEach(function (gone) {
           // Time that was stacked on top of the refunded period moves back.
           db.plans.forEach(function (p) {
-            if (p.userId === gone.userId && p.name === gone.name && p.status !== 'ended' && p.endsAt > gone.endsAt) p.endsAt = later(p.endsAt, gone.term, true);
+            if (p.userId === gone.userId && p.name === gone.name && p.status !== 'ended' && p.endsAt > gone.endsAt) {
+              p.endsAt = later(p.endsAt, gone.term, true);
+              p.nextPointsAt = later(p.nextPointsAt, gone.term, true);
+              skipMissed(p);
+            }
           });
           gone.status = 'ended'; gone.userMsg = '';
         });
@@ -374,6 +401,7 @@
       owner(db, token);
       var p = find(db.plans, a.id, 'Plan');
       if (['active', 'paused', 'ended'].indexOf(a.status) < 0) fail('Pick a status');
+      if (a.status === 'active' && p.status !== 'active') skipMissed(p);
       p.status = a.status;
       p.ownerNote = text(a.note, 300);
       if (a.handled) p.userMsg = '';
@@ -393,7 +421,9 @@
       if (!name) fail('Name is required');
       var treat = x.category === 'treat';
       if (!treat && TIERS.indexOf(x.tier) < 0) fail('Pick a level');
-      var data = { name: name, category: treat ? 'treat' : 'plan', art: treat ? text(x.art, 12) : '', tier: treat ? 'standard' : x.tier, price: int(x.price, 0, 1000000, 'Price (in cents)'), priceYear: treat ? 0 : int(x.priceYear, 0, 1000000, 'Yearly price (in cents)'), pointsPrice: int(x.pointsPrice, 0, 1000000, 'Points price'), desc: text(x.desc, 200), active: !!x.active };
+      var points = int(x.pointsPrice, 0, 1000000, 'Points price');
+      if (treat && !points) fail('Snacks and gift cards need a points price');
+      var data = { name: name, category: treat ? 'treat' : 'plan', art: treat ? text(x.art, 12) : '', tier: treat ? 'standard' : x.tier, price: treat ? 0 : int(x.price, 0, 1000000, 'Price (in cents)'), priceYear: treat ? 0 : int(x.priceYear, 0, 1000000, 'Yearly price (in cents)'), pointsPrice: points, desc: text(x.desc, 200), active: !!x.active };
       if (x.id) Object.assign(find(db.items, x.id, 'Plan'), data);
       else db.items.push(Object.assign({ id: uid() }, data));
       return {};
@@ -411,6 +441,8 @@
         if (!(m >= 0 && m <= 10)) fail('Multipliers must be from 0 to 10');
         mult[k] = m;
       });
+      var weekly = {};
+      TIERS.forEach(function (k) { weekly[k] = int((s.weekly || {})[k], 0, 1000, 'Weekly points'); });
       var pay = methods(text(s.payMethods, 200));
       if (!pay.length) fail('Add at least one way to pay');
       db.settings = {
@@ -418,7 +450,7 @@
         pointsPerUnit: int(s.pointsPerUnit, 0, 1000, 'Points rate'), expiryDays: int(s.expiryDays, 0, 3650, 'Expiry days'),
         shopOpen: !!s.shopOpen, payNote: text(s.payNote, 300),
         giftCode: text(s.giftCode, 20), giftPoints: int(s.giftPoints, 0, 1000, 'Gift points'),
-        payMethods: pay.map(function (m) { return m.slice(0, 40); }).join(', '), mult: mult
+        payMethods: pay.map(function (m) { return m.slice(0, 40); }).join(', '), mult: mult, weekly: weekly
       };
       return {};
     },
@@ -461,6 +493,7 @@
     call: function (action, args, token) {
       return new Promise(function (resolve) {
         var db = load();
+        if (settle(db)) save(db);
         var res = actions[action](db, args || {}, token); // a throw leaves storage untouched
         if (action !== 'state') save(db);
         resolve(checked(res));

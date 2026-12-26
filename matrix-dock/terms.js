@@ -30,15 +30,15 @@ window.DOCK_TERMS = {
       'For snack payments, agree with the Owner how many snacks a price is worth before you hand them over.']],
     ['7. Snacks and gift cards', [
       'Before your first order you sign these terms by typing your username. The site records the date.',
-      'Snacks and gift cards are handed to you in person after your payment is confirmed or your points are used.',
+      'Snacks and gift cards are handed to you in person after your points are used.',
       'Check the package for allergens and do not accept anything that has been opened. Check a gift card with the Owner when you receive it.']],
     ['8. Cancelling and refunds', [
       'You can cancel a request while it is still waiting.',
       'If the Owner refuses or you cancel after already giving cash or a snack, ask for it back. The Owner should return it.',
       'After a plan is confirmed, refunds are up to the Owner. A refunded purchase ends that plan and takes back the points it earned. The site does not move any money or snacks; that is done in person.']],
     ['9. Points', [
-      'You earn points when the Owner confirms a cash or snack purchase. How many depends on the price and the plan.',
-      'Points can unlock one month of a plan that offers it, starting right away. Points are not money, cannot be cashed out and cannot be moved to another person.',
+      'You earn points when the Owner confirms a cash or snack payment for a plan, and for each full week an active plan has run. Paused weeks earn nothing. The Owner sets the amounts and may change them.',
+      'Points can unlock one month of a plan that offers it, starting right away. Snacks and gift cards are bought with points only. Points are not money, cannot be cashed out and cannot be moved to another person.',
       'The Owner may set points to expire. The Points page shows if yours do. Points returned after a refunded points purchase count as new points.',
       'The Owner may correct points that were added by mistake or unfairly.']],
     ['10. Gift codes', [

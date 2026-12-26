@@ -235,7 +235,7 @@
       var items = plansOnly().filter(function (i) { return i.active; }), open = S.settings.shopOpen;
       var snacks = S.items.filter(function (i) { return i.active && isTreat(i); });
       var feat = function (t) { return '<li>' + icon('check') + '<span>' + t + '</span></li>'; };
-      return '<section class="hero"><div><h1>Choose a plan</h1><p>Pay with cash or a snack, or use your points.</p>' +
+      return '<section class="hero"><div><h1>Choose a plan</h1><p>Pay for a plan with cash or a snack, or use your points. Snacks and gift cards cost points.</p>' +
         (open ? '' : '<p class="status pending">The shop is closed right now</p>') + '</div>' +
         '<div class="seg term">' + [['month', 'Monthly'], ['year', 'Yearly']].map(function (t) {
           return '<button type="button" data-do="term" data-v="' + t[0] + '" aria-pressed="' + (term === t[0]) + '">' + t[1] + '</button>';
@@ -251,6 +251,7 @@
             '<div class="price">' + (sold ? money(price) + '<small>' + PER[term] + '</small>' : '—') + '</div>' +
             '<ul class="feats">' + feat(sold ? 'Earns ' + earns(i.tier, price) + ' points' : 'Sold monthly only') +
             (sold ? feat((term === 'year' ? 'One year' : 'One month') + ' of access') : '') +
+            (S.settings.weekly[i.tier] ? feat('+' + S.settings.weekly[i.tier] + ' points every week') : '') +
             (i.pointsPrice ? feat('Or ' + i.pointsPrice + ' points for a month') : '') + '</ul>' +
             (until ? '<p class="status active">✓ Unlocked until ' + day(until) + '</p>' : '') +
             '<div class="stack"><button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open && sold ? '' : ' disabled') + '>Get this plan</button>' +
@@ -260,10 +261,9 @@
         (snacks.length ? '<h2 class="section">Snacks and gift cards</h2><div class="grid treats">' + snacks.map(function (i) {
           var short = i.pointsPrice - S.me.points;
           return '<article class="panel card treat">' + art(i.art) + '<h3>' + esc(i.name) + '</h3><p class="mut">' + esc(i.desc) + '</p>' +
-            '<div class="stack"><div class="price">' + money(i.price) + '</div><span class="mut small">Earns ' + earns(i.tier, i.price) + ' points</span>' +
-            '<button class="btn primary" data-do="buy" data-id="' + esc(i.id) + '"' + (open ? '' : ' disabled') + '>Order</button>' +
-            (i.pointsPrice ? '<button class="btn" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
-              (short > 0 ? short + ' more points' : 'Use ' + i.pointsPrice + ' points') + '</button>' : '') + '</div></article>';
+            '<div class="stack"><div class="price">' + i.pointsPrice + '<small>points</small></div>' +
+            '<button class="btn primary" data-do="buyPoints" data-id="' + esc(i.id) + '"' + (open && short <= 0 ? '' : ' disabled') + '>' +
+              (short > 0 ? short + ' more points' : 'Get it') + '</button></div></article>';
         }).join('') + '</div>' : '');
     },
     mine: function () {
@@ -274,10 +274,16 @@
     points: function () {
       var me = S.me, days = S.settings.expiryDays;
       var goals = S.items.filter(function (i) { return i.active && i.pointsPrice; });
+      var weekly = S.plans.filter(function (p) {
+        return p.userId === me.id && p.status === 'active' && S.settings.weekly[p.tier] && p.nextPointsAt <= p.endsAt && !expired(p);
+      });
       return '<div class="stats"><div class="panel stat"><div class="big">' + me.points + '</div>points stacked</div>' +
         '<div class="panel stat"><div class="big">' + (days ? days + 'd' : '∞') + '</div>' + (days ? 'how long new points last' : 'points never expire') +
         (me.nextExpiry ? '<br><span class="status pending">' + me.nextExpiry.amount + ' expire ' + when(me.nextExpiry.at) + '</span>' : '') + '</div></div>' +
         '<p class="code"><button class="btn" data-do="code">Enter a gift code</button></p>' +
+        '<h2>Weekly points</h2>' + (weekly.length ? weekly.map(function (p) {
+          return '<div class="panel row"><div class="grow">' + esc(p.name) + '<br><span class="mut">Next on ' + day(p.nextPointsAt) + '</span></div><b>+' + S.settings.weekly[p.tier] + '</b></div>';
+        }).join('') : empty('Each week you are on a plan, you get points here.')) +
         (goals.length ? '<h2>Your progress</h2>' + goals.map(function (i) {
           var pct = Math.min(100, Math.floor(me.points / i.pointsPrice * 100));
           return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b> · ' + i.pointsPrice + ' pts<div class="bar"><i style="width:' + pct + '%"></i></div></div><b>' + pct + '%</b></div>';
@@ -285,7 +291,7 @@
         '<h2>Point history</h2>' + (S.history.length ? S.history.map(function (h) {
           return '<div class="panel row"><div class="grow">' + esc(h.reason) + '<br><span class="mut">' + when(h.createdAt) +
             (h.expiresAt && h.remaining > 0 ? (Date.parse(h.expiresAt) > Date.now() ? ' · expires ' : ' · expired ') + when(h.expiresAt) : '') + '</span></div><b>' + (h.delta > 0 ? '+' : '') + h.delta + '</b></div>';
-        }).join('') : empty('Points show up here after your first confirmed purchase.'));
+        }).join('') : empty('No points yet.'));
     },
     sites: function () {
       return '<h2>Sponsors</h2><div class="grid">' + SITES.map(function (s) {
@@ -327,7 +333,7 @@
     },
     shop: function () {
       return '<h2>Items in the shop</h2>' + S.items.map(function (i) {
-        return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + (isTreat(i) ? 'Snack or gift card' : TIERS[i.tier]) + ' · ' + money(i.price) + (isTreat(i) ? '' : '/mo') + (i.priceYear ? ' · ' + money(i.priceYear) + '/yr' : '') +
+        return '<div class="panel row"><div class="grow"><b>' + esc(i.name) + '</b>' + (i.active ? '' : ' <span class="status">hidden</span>') + '<br><span class="mut">' + (isTreat(i) ? 'Snack or gift card' : TIERS[i.tier]) + ' · ' + (isTreat(i) ? i.pointsPrice + ' pts' : money(i.price) + '/mo') + (i.priceYear ? ' · ' + money(i.priceYear) + '/yr' : '') +
           (i.pointsPrice ? ' or ' + i.pointsPrice + ' pts' : '') + '</span></div><button class="btn small" data-do="item" data-id="' + esc(i.id) + '">Edit</button></div>';
       }).join('') + '<button class="btn primary" data-do="item">Add an item</button>';
     },
@@ -347,6 +353,7 @@
         field('Payment options (separate with commas)', 'payMethods', s.payMethods, 'maxlength="200"') +
         '<label>Payment instructions<textarea name="payNote" maxlength="300" rows="3">' + esc(s.payNote) + '</textarea></label>' +
         n('Points per 1 ' + esc(s.currency.replace(/s$/i, '')) + ' paid', 'pointsPerUnit', s.pointsPerUnit) + n('Days points last (0 = forever)', 'expiryDays', s.expiryDays) +
+        n('Weekly points on Standard', 'weeklyStandard', s.weekly.standard) + n('Weekly points on Pro', 'weeklyPro', s.weekly.pro) + n('Weekly points on Archer Matrix', 'weeklyArcher', s.weekly.archer) +
         n('Standard points multiplier', 'standard', s.mult.standard, .1) + n('Pro points multiplier', 'pro', s.mult.pro, .1) + n('Archer Matrix points multiplier', 'archer', s.mult.archer, .1) +
         field('Gift code (empty = off)', 'giftCode', s.giftCode, 'maxlength="20" autocapitalize="characters"') + n('Points the gift code gives', 'giftPoints', s.giftPoints) +
         '<button class="btn primary">Save settings</button></form>';
@@ -463,7 +470,7 @@
         select('Type', 'category', [['plan', 'Plan'], ['treat', 'Snack or gift card']], i.category) +
         select('Picture (snacks and gift cards)', 'art', Object.keys(ARTS).map(function (k) { return [k, ARTS[k]]; }), i.art || 'gift') +
         select('Level (plans only)', 'tier', Object.keys(TIERS).map(function (k) { return [k, TIERS[k]]; }), i.tier) +
-        field('Price (per month for plans)', 'price', (i.price / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
+        field('Price per month (plans only)', 'price', (i.price / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
         field('Price per year (plans only, 0 = monthly only)', 'priceYear', (i.priceYear / 100).toFixed(2), 'type="number" min="0" step="0.01"') +
         field('Price in points (0 = not for points)', 'pointsPrice', i.pointsPrice, 'type="number" min="0"') +
         field('Description', 'desc', i.desc, 'maxlength="200"') +
@@ -547,7 +554,8 @@
       act('save_settings', { settings: {
         giftCode: f.giftCode.value, giftPoints: num(f.giftPoints.value), shopOpen: f.shopOpen.checked, siteName: f.siteName.value, currency: f.currency.value, payMethods: f.payMethods.value, payNote: f.payNote.value,
         pointsPerUnit: num(f.pointsPerUnit.value), expiryDays: num(f.expiryDays.value),
-        mult: { standard: num(f.standard.value), pro: num(f.pro.value), archer: num(f.archer.value) }
+        mult: { standard: num(f.standard.value), pro: num(f.pro.value), archer: num(f.archer.value) },
+        weekly: { standard: num(f.weeklyStandard.value), pro: num(f.weeklyPro.value), archer: num(f.weeklyArcher.value) }
       } }, function () { toast('Settings saved'); });
     }
   });

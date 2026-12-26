@@ -12,13 +12,21 @@ function previewCall() {
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
   };
   vm.runInNewContext(fs.readFileSync(path.join(root, 'backend.js'), 'utf8'), ctx);
-  return async (action, args, token) => JSON.parse(JSON.stringify(await ctx.window.DockBackend.call(action, JSON.parse(JSON.stringify(args || {})), token)));
+  const call = async (action, args, token) => JSON.parse(JSON.stringify(await ctx.window.DockBackend.call(action, JSON.parse(JSON.stringify(args || {})), token)));
+  // pretend `days` have passed for one member's plans
+  call.age = (userId, days) => {
+    const db = JSON.parse(store.get('matrixdock.db.v2'));
+    const back = iso => new Date(Date.parse(iso) - days * 864e5).toISOString();
+    db.plans.filter(p => p.userId === userId).forEach(p => { p.endsAt = back(p.endsAt); p.nextPointsAt = back(p.nextPointsAt); });
+    store.set('matrixdock.db.v2', JSON.stringify(db));
+  };
+  return call;
 }
 
 function sqlCall() {
   const cmd = (process.env.PSQL || 'psql -d docktest').split(' ');
   const q = v => '$q$' + v + '$q$';
-  return async (action, args, token) => {
+  const call = async (action, args, token) => {
     const sql = `set role anon; select public.dock_api(${q(action)}, ${q(token || '')}, ${q(JSON.stringify(args || {}))}::jsonb);`;
     const r = cp.spawnSync(cmd[0], [...cmd.slice(1), '-qtAX', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8' });
     if (r.status !== 0) throw new Error((r.stderr.match(/ERROR:\s+(.*)/) || [, r.stderr])[1]);
@@ -26,6 +34,12 @@ function sqlCall() {
     if (out.error) throw new Error(out.error);
     return out;
   };
+  call.age = (userId, days) => {
+    const gap = `interval '${days * 24} hours'`;
+    const r = cp.spawnSync(cmd[0], [...cmd.slice(1), '-qtAX', '-v', 'ON_ERROR_STOP=1'], { input: `update dock.plans set ends_at = ends_at - ${gap}, next_points_at = next_points_at - ${gap} where user_id = '${userId}';`, encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(r.stderr);
+  };
+  return call;
 }
 
 async function run(call) {
@@ -187,25 +201,50 @@ async function run(call) {
   await call('decide_request', { id: one, decision: 'refund' }, boss);
   assert.ok(Math.abs(await endOf(two) - firstEnd) < 4 * 864e5, 'only one paid month is left');
 
-  // snacks and gift cards: pay, confirm, hand over
+  // snacks and gift cards: points only, then handed over
   assert.deepEqual((await state(other)).items.filter(i => i.category === 'treat').map(i => i.name), ['Smarties', 'Cookies', 'Chips', 'Gift card']);
+  const oid = (await state(other)).me.id;
   const plansBefore = (await state(other)).plans.length;
-  await call('send_request', { itemId: 'cookies', kind: 'money', expectedCost: 100, payMethod: 'Cash', proof: 'gave a coin' }, other);
-  let t = (await state(other)).requests.find(x => x.status === 'pending');
-  assert.deepEqual([t.category, t.term, t.points], ['treat', 'once', 100]);
-  await rejects(call('decide_request', { id: t.id, decision: 'give' }, boss), /nothing to hand over/);
-  await rejects(call('edit_request', { id: t.id, itemId: 'pro', term: 'month' }, boss), /same kind/);
-  await call('edit_request', { id: t.id, itemId: 'chips', term: 'once' }, boss);
-  await call('decide_request', { id: t.id, decision: 'confirm', expectedItemId: 'chips', expectedTerm: 'once' }, boss);
+  await rejects(call('send_request', { itemId: 'cookies', kind: 'money', term: 'once', expectedCost: 100, payMethod: 'Cash', proof: 'gave a coin' }, other), /points only/);
+  await call('adjust_points', { userId: oid, delta: 1000 }, boss);
+  await call('send_request', { itemId: 'smarties', kind: 'points', expectedCost: 500 }, other);
+  let t = (await state(other)).requests.find(x => x.itemId === 'smarties');
+  assert.deepEqual([t.status, t.category, t.term, t.price], ['confirmed', 'treat', 'once', 0]);
   assert.equal((await state(other)).plans.length, plansBefore, 'a snack is not a plan');
   await call('decide_request', { id: t.id, decision: 'give' }, boss);
   assert.equal((await state(other)).requests.find(x => x.id === t.id).status, 'done');
+  await rejects(call('decide_request', { id: t.id, decision: 'give' }, boss), /nothing to hand over/);
+  const spent = (await state(other)).me.points;
   await call('decide_request', { id: t.id, decision: 'refund' }, boss);
-  await call('adjust_points', { userId: (await state(other)).me.id, delta: 1000 }, boss);
-  await call('send_request', { itemId: 'smarties', kind: 'points', expectedCost: 500 }, other);
-  t = (await state(other)).requests.find(x => x.itemId === 'smarties');
-  assert.deepEqual([t.status, t.category], ['confirmed', 'treat']);
-  await rejects(call('grant_plan', { userId: (await state(other)).me.id, itemId: 'smarties', term: 'month' }, boss), /not a plan/);
+  assert.equal((await state(other)).me.points, spent + 500);
+  await rejects(call('grant_plan', { userId: oid, itemId: 'smarties', term: 'month' }, boss), /not a plan/);
+  await rejects(call('save_item', { item: { name: 'Free', category: 'treat', art: 'gift', price: '', priceYear: '', pointsPrice: 0, desc: '', active: true } }, boss), /need a points price/);
+
+  // weekly points: once per full week, not while paused, not after the plan ends
+  const pts = async () => (await state(other)).me.points;
+  await call('adjust_points', { userId: oid, delta: -(await pts()) }, boss);
+  for (const p of (await state(other)).plans) await call('update_plan', { id: p.id, status: 'ended' }, boss);
+  await call('grant_plan', { userId: oid, itemId: 'standard', term: 'month' }, boss);
+  assert.equal(await pts(), 0);
+  call.age(oid, 6);
+  assert.equal(await pts(), 0, 'not a full week yet');
+  call.age(oid, 2);
+  assert.equal(await pts(), 50);
+  assert.equal(await pts(), 50, 'paid once');
+  const plan = (await state(other)).plans.find(p => p.status === 'active');
+  await call('update_plan', { id: plan.id, status: 'paused' }, boss);
+  call.age(oid, 7);
+  assert.equal(await pts(), 50, 'paused weeks earn nothing');
+  await call('update_plan', { id: plan.id, status: 'active' }, boss);
+  assert.equal(await pts(), 50, 'no back pay on resume');
+  call.age(oid, 60);
+  const total = await pts(); // the month is over: at most four weeks in all
+  assert.ok(total === 100 || total === 150, 'stops when the plan ends, got ' + total);
+  call.age(oid, 60);
+  assert.equal(await pts(), total);
+  await call('grant_plan', { userId: oid, itemId: 'archer', term: 'year' }, boss);
+  call.age(oid, 15);
+  assert.equal(await pts(), total + 250);
 
   // deleting an account removes its data, but never the owner
   const otherId = (await state(other)).me.id;
