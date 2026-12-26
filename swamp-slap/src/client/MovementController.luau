@@ -106,7 +106,10 @@ local function flat(velocity, dt, onGround)
 			-- jumping off: let go of a wall
 			if Input.released[i] and hand.wasClimbing then
 				hand.wasClimbing = false
-				velocity = Math.wallKick(look, hand.lastNormal, Config.WALL_KICK)
+				-- only leap once neither hand is holding on
+				if not Hands.list[3 - i].anchorPart then
+					velocity = Math.wallKick(look, hand.lastNormal, Config.WALL_KICK)
+				end
 			end
 			continue
 		end

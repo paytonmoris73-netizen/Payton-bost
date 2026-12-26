@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Swamp Slap</title>
+<meta name="claude:search" content="Swamp Slap is a 3D frog movement and tag game you play in the browser. Push off the floor, climb walls, swing on ropes and tag bot frogs across a plaza and five maps. It is a browser preview of a Roblox game in the style of arm-movement tag games.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12201a;color:#fff;font:600 15px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+.o{position:fixed;text-shadow:0 1px 4px #000;pointer-events:none;text-align:center;left:0;right:0}
+#zone{top:calc(10px + env(safe-area-inset-top));font-size:24px}
+#status{top:calc(42px + env(safe-area-inset-top))}
+#notice{top:calc(68px + env(safe-area-inset-top));color:#ffe16b;font-size:18px}
+button{font:inherit;color:#fff;background:#0008;border:2px solid #fff6;border-radius:12px;padding:10px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid #ffe16b}
+#bar{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(100px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.t{position:fixed;width:74px;height:74px;border-radius:50%;bottom:calc(24px + env(safe-area-inset-bottom));display:none;touch-action:none}
+#L{right:104px}#R{right:18px}#S{right:60px;bottom:calc(112px + env(safe-area-inset-bottom));width:66px;height:66px}
+#stick{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;border:2px solid #fff6;background:#0004;display:none;touch-action:none}
+#knob{position:absolute;left:38px;top:38px;width:44px;height:44px;border-radius:50%;background:#fff8}
+.touch .t,.touch #stick{display:block}
+#start{position:fixed;inset:0;background:#0d1a14dd;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#start div{max-width:430px;text-align:center;font-weight:500;line-height:1.5}
+h1{margin:0 0 8px;font-size:38px;color:#8fe07a}
+#go{background:#3f9c46;font-size:20px;padding:12px 34px}
+</style>
+</head>
+<body>
+<div class="o" id="zone"></div><div class="o" id="status"></div><div class="o" id="notice" role="status"></div>
+<div id="bar"><button id="tag">Play tag</button><button id="home">Plaza</button><button id="help">Controls</button></div>
+<div id="stick"><div id="knob"></div></div>
+<button class="t" id="L">L</button><button class="t" id="R">R</button><button class="t" id="S">Slide</button>
+<div id="start"><div>
+<h1>Swamp Slap</h1>
+<p>You are a frog. You don't walk: you push off things with your hands.</p>
+<p><b>Keyboard and mouse:</b> drag to look. Click (alternates hands) or Q / E to push. WASD steers. Shift slides.<br>
+<b>Phone:</b> drag to look, stick steers, L and R push.</p>
+<p>Look at the floor or ahead and push. Hold a wall to hang, look higher and grab with the other hand to climb, let go to leap. Hold a yellow ball to swing. Walk through a portal to change map.</p>
+<p><button id="go">Play</button></p>
+<p style="opacity:.7;font-size:13px">Browser preview: one player with bot frogs. The Roblox version has multiplayer and VR.</p>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const DATA = __DATA__;
+const C = DATA.config, $ = id => document.getElementById(id);
+const V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const UP = V(0,1,0), GRAVITY = 196.2, BODY = 1.3, FROG = 0x58be50, HOT = 0xf05a28;
+
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+document.body.prepend(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.2, 1500);
+function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+const GEO = [new THREE.BoxGeometry(1,1,1), new THREE.CylinderGeometry(.5,.5,1,18).rotateZ(Math.PI/2), new THREE.SphereGeometry(.5,18,12)];
+const mats = new Map();
+function material(color, mat, alpha){
+  const key = color+"|"+mat+"|"+alpha;
+  if(!mats.has(key)){
+    const glow = mat==="Neon"||mat==="ForceField";
+    const m = glow ? new THREE.MeshBasicMaterial({color}) : new THREE.MeshLambertMaterial({color});
+    let opacity = 1 - (alpha||0); if(mat==="ForceField") opacity = .45;
+    if(opacity < 1){ m.transparent = true; m.opacity = opacity; m.depthWrite = false; }
+    mats.set(key, m);
+  }
+  return mats.get(key);
+}
+
+// ---------- world ----------
+let scene, zone, solids, specials, movers, hands, me, bots = [], clock = 0;
+const found = new Set();
+try{ JSON.parse(localStorage.getItem("swamp-fireflies")||"[]").forEach(k=>found.add(k)); }catch{}
+
+function sprite(text, color){
+  const c = document.createElement("canvas"); c.width = 512; c.height = 96;
+  const g = c.getContext("2d"); g.font = "bold 52px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.lineWidth = 8; g.strokeStyle = "#000"; g.strokeText(text,256,48,500);
+  g.fillStyle = "#"+color.toString(16).padStart(6,"0"); g.fillText(text,256,48,500);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), transparent:true}));
+  s.scale.set(18, 3.4, 1); return s;
+}
+
+function frog(){
+  const g = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({color:FROG});
+  const body = new THREE.Mesh(GEO[2], skin); body.scale.set(2.4,2.2,2.2); g.add(body);
+  for(const x of [-.55,.55]){
+    const eye = new THREE.Mesh(GEO[2], material(0xffffff,"")); eye.scale.setScalar(.8); eye.position.set(x,1.05,-.6); g.add(eye);
+    const pupil = new THREE.Mesh(GEO[2], material(0x111111,"")); pupil.scale.setScalar(.38); pupil.position.set(x,1.1,-.98); g.add(pupil);
+  }
+  g.userData.skin = skin; return g;
+}
+
+function solidFrom(e, mesh){
+  const r = e.r || [1,0,0,0,1,0,0,0,1];
+  return {e, mesh, s:e.s, p:V(...e.p), half:V(e.d[0]/2, e.d[1]/2, e.d[2]/2), bound:Math.hypot(...e.d)/2,
+    ax:V(r[0],r[3],r[6]), ay:V(r[1],r[4],r[7]), az:V(r[2],r[5],r[8]), delta:V()};
+}
+
+// signed distance from a point to a part
+function sdf(o, q){
+  const dx=q.x-o.p.x, dy=q.y-o.p.y, dz=q.z-o.p.z;
+  if(o.s===2) return Math.sqrt(dx*dx+dy*dy+dz*dz) - o.half.x;
+  const x = dx*o.ax.x+dy*o.ax.y+dz*o.ax.z, y = dx*o.ay.x+dy*o.ay.y+dz*o.ay.z, z = dx*o.az.x+dy*o.az.y+dz*o.az.z;
+  let a, b, c = -1e9;
+  if(o.s===1){ a = Math.sqrt(y*y+z*z) - Math.min(o.half.y,o.half.z); b = Math.abs(x)-o.half.x; }
+  else { a = Math.abs(x)-o.half.x; b = Math.abs(y)-o.half.y; c = Math.abs(z)-o.half.z; }
+  const m = Math.max(a,b,c);
+  if(m <= 0) return m;
+  return Math.hypot(Math.max(a,0), Math.max(b,0), Math.max(c,0));
+}
+const tmp = V();
+function normalAt(o, q){
+  const h=.02, f=(x,y,z)=>sdf(o, tmp.set(q.x+x,q.y+y,q.z+z));
+  return V(f(h,0,0)-f(-h,0,0), f(0,h,0)-f(0,-h,0), f(0,0,h)-f(0,0,-h)).normalize();
+}
+
+// sweep a small ball along a ray
+function cast(origin, dir, length, radius, list=solids){
+  const near = list.filter(o => {
+    const t = Math.max(0, Math.min(length, tmp.copy(o.p).sub(origin).dot(dir)));
+    return tmp.copy(origin).addScaledVector(dir,t).distanceTo(o.p) <= o.bound+radius;
+  }).filter(o => sdf(o, origin) > radius);
+  const q = V(); let t = 0;
+  for(let i=0;i<80 && t<=length;i++){
+    q.copy(origin).addScaledVector(dir,t);
+    let best = 1e9, hit = null;
+    for(const o of near){ const d = sdf(o,q)-radius; if(d<best){best=d; hit=o;} }
+    if(!hit) return null;
+    if(best < .04){ const n = normalAt(hit,q); return {o:hit, point:q.clone(), normal:n, distance:t}; }
+    t += best;
+  }
+  return null;
+}
+
+// push a ball-shaped frog out of everything it overlaps
+function collide(body){
+  body.floor = null;
+  for(let pass=0; pass<2; pass++) for(const o of solids){
+    const reach = o.bound+BODY+.3;
+    if(body.p.distanceToSquared(o.p) > reach*reach) continue;
+    const d = sdf(o, body.p);
+    if(d >= BODY+.15) continue;
+    const n = normalAt(o, body.p);
+    if(d < BODY){
+      body.p.addScaledVector(n, BODY-d);
+      const into = body.v.dot(n); if(into<0) body.v.addScaledVector(n,-into);
+    }
+    if(n.y > .7){ body.floor = o; body.floorNormal = n; }
+  }
+}
+
+function surfaceOf(o){
+  if(!o) return null;
+  if(o.e.surface) return o.e.surface;
+  return o.e.m==="Ice"||o.e.m==="Glacier" ? "Ice" : null;
+}
+
+function load(name){
+  if(scene) scene.traverse(n => { if(n.isSprite){ n.material.map.dispose(); n.material.dispose(); } });
+  const map = DATA.maps[name]; zone = name;
+  scene = new THREE.Scene();
+  const night = name==="Facility";
+  scene.background = new THREE.Color(map.sky);
+  scene.fog = new THREE.Fog(map.sky, 120, 650);
+  scene.add(new THREE.HemisphereLight(night?0x8fa0c0:0xffffff, map.ambient, night?.8:.75));
+  const sun = new THREE.DirectionalLight(0xffffff, night?.25:.55); sun.position.set(.4,1,.6); scene.add(sun);
+  solids=[]; specials=[]; movers=[];
+  for(const e of map.parts){
+    if(e.a >= 1) { const o = solidFrom(e,null); if(!e.ghost) solids.push(o); continue; }
+    const mesh = new THREE.Mesh(GEO[e.s], material(e.c, e.m, e.a));
+    mesh.scale.set(e.d[0], e.s===1?Math.min(e.d[1],e.d[2]):e.d[1], e.s===1?Math.min(e.d[1],e.d[2]):e.d[2]);
+    if(e.s===2) mesh.scale.setScalar(e.d[0]);
+    if(e.r){ const r=e.r; mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(r[0],r[1],r[2],0, r[3],r[4],r[5],0, r[6],r[7],r[8],0, 0,0,0,1)); }
+    mesh.position.set(...e.p); scene.add(mesh);
+    const o = solidFrom(e, mesh);
+    if(!e.ghost) solids.push(o);
+    if(e.portal || e.orb || e.trial) specials.push(o);
+    if(e.move){ o.base = o.p.clone(); movers.push(o); }
+    if(e.orb && found.has(name+e.orb)) mesh.visible = false;
+  }
+  for(const s of map.signs){ const t = sprite(s.t, s.c); t.position.set(...s.p); scene.add(t); }
+  me = {p:V(...map.spawn), v:V(), mesh:frog(), it:false, safe:0, floor:null};
+  scene.add(me.mesh);
+  hands = [-1,1].map(side => {
+    const mesh = new THREE.Mesh(GEO[2], me.mesh.userData.skin); mesh.scale.setScalar(1.15); scene.add(mesh); mesh.position.copy(me.p);
+    return {side, mesh, o:null, local:V(), normal:V(), cooldown:0, pressed:false, released:false, held:false, climbing:false, fresh:false};
+  });
+  bots = []; trialStart = 0; yaw = 0; pitch = -.22;
+  $("zone").textContent = map.title;
+  $("status").textContent = "";
+  $("tag").textContent = "Play tag"; $("tag").style.display = name==="Lobby"?"none":"";
+}
+
+let noticeTimer;
+function notice(text){ $("notice").textContent = text; clearTimeout(noticeTimer); noticeTimer = setTimeout(()=>$("notice").textContent="", 3500); }
+
+// ---------- input ----------
+let yaw = 0, pitch = -.22, slide = false, nextHand = 0;
+const keys = new Set(), stick = {x:0,y:0};
+function press(i){ const h=hands[i]; if(!h.held){ h.held = true; h.pressed = true; } }
+function release(i){ const h=hands[i]; if(h.held){ h.held = false; h.released = true; } }
+const playing = () => $("start").style.display==="none";
+addEventListener("keydown", e => {
+  if(!playing()) return;
+  keys.add(e.code);
+  if(e.code==="KeyQ") press(0); if(e.code==="KeyE") press(1);
+  if(e.code.startsWith("Arrow")||e.code==="Space") e.preventDefault();
+});
+addEventListener("keyup", e => { keys.delete(e.code); if(e.code==="KeyQ") release(0); if(e.code==="KeyE") release(1); });
+addEventListener("blur", () => { keys.clear(); release(0); release(1); });
+// click = push; drag = look. The hand is pressed at once and stays held while you drag.
+let look = null;
+const el = renderer.domElement;
+el.addEventListener("contextmenu", e=>e.preventDefault());
+el.addEventListener("pointerdown", e => {
+  if(look) return;
+  const i = e.pointerType==="mouse" && e.button===0 ? nextHand : -1;
+  if(i>=0){ nextHand = 1-nextHand; press(i); }
+  look = {id:e.pointerId, x:e.clientX, y:e.clientY, i};
+  el.setPointerCapture(e.pointerId);
+});
+el.addEventListener("pointermove", e => {
+  if(!look || e.pointerId!==look.id) return;
+  yaw -= (e.clientX-look.x)*.006; pitch = Math.max(-1.35, Math.min(1.25, pitch-(e.clientY-look.y)*.005));
+  look.x = e.clientX; look.y = e.clientY;
+});
+const endLook = e => { if(look && e.pointerId===look.id){ if(look.i>=0) release(look.i); look = null; } };
+el.addEventListener("pointerup", endLook); el.addEventListener("pointercancel", endLook);
+function hold(id, down, up){
+  const b = $(id);
+  b.addEventListener("pointerdown", e => { e.preventDefault(); b.setPointerCapture(e.pointerId); down(); });
+  b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+}
+hold("L", ()=>press(0), ()=>release(0)); hold("R", ()=>press(1), ()=>release(1));
+hold("S", ()=>slide=true, ()=>slide=false);
+const pad = $("stick"), knob = $("knob");
+function moveStick(e){
+  const r = pad.getBoundingClientRect();
+  let x = (e.clientX-r.left-60)/50, y = (e.clientY-r.top-60)/50; const m = Math.hypot(x,y); if(m>1){x/=m;y/=m;}
+  stick.x=x; stick.y=y; knob.style.transform = `translate(${x*36}px,${y*36}px)`;
+}
+pad.addEventListener("pointerdown", e=>{ pad.setPointerCapture(e.pointerId); moveStick(e); });
+pad.addEventListener("pointermove", e=>{ if(pad.hasPointerCapture(e.pointerId)) moveStick(e); });
+const endStick = ()=>{ stick.x=stick.y=0; knob.style.transform=""; };
+pad.addEventListener("pointerup", endStick); pad.addEventListener("pointercancel", endStick);
+if(matchMedia("(pointer:coarse)").matches) document.body.classList.add("touch");
+$("go").onclick = () => { $("start").style.display="none"; $("go").blur(); };
+$("help").onclick = e => { $("go").textContent="Resume"; $("start").style.display="flex"; e.target.blur(); };
+$("home").onclick = e => { load("Lobby"); e.target.blur(); };
+$("tag").onclick = e => { bots.length ? endTag("Tag stopped") : startTag(); e.target.blur(); };
+
+let padHeld = [false,false];
+function gamepad(dt){
+  const g = [...(navigator.getGamepads?.()||[])].find(Boolean); if(!g) return {x:0,y:0,slide:false};
+  const dz = v => Math.abs(v)>.15?v:0;
+  yaw -= dz(g.axes[2]||0)*3*dt; pitch = Math.max(-1.35,Math.min(1.25,pitch-dz(g.axes[3]||0)*2*dt));
+  [6,7].forEach((b,i)=>{ const d = !!g.buttons[b]?.pressed; if(d!==padHeld[i]){ d?press(i):release(i); padHeld[i]=d; } });
+  return {x:dz(g.axes[0]||0), y:dz(g.axes[1]||0), slide:!!g.buttons[1]?.pressed};
+}
+
+// ---------- movement (same rules as the Roblox scripts) ----------
+const flat = v => V(v.x,0,v.z);
+const lookDir = () => V(-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+const contact = h => V().copy(h.o.p).add(h.local);
+function swing(p, v, anchor, length){
+  const off = V().subVectors(p,anchor), d = off.length(); if(d<=length) return;
+  off.divideScalar(d); const away = v.dot(off); if(away>0) v.addScaledVector(off,-away);
+  v.addScaledVector(off, -(d-length)*6);
+}
+function bounce(v, n, power){ v.addScaledVector(n, power - v.dot(n)); }
+function wallKick(v, dir, n, power){
+  const d = dir.clone(), into = d.dot(n); if(into<0) d.addScaledVector(n,-2*into);
+  v.copy(d.addScaledVector(n,.4).add(V(0,.3,0)).normalize().multiplyScalar(power));
+}
+
+function updateHands(dt){
+  const dir = lookDir(), right = V(Math.cos(yaw),0,-Math.sin(yaw));
+  for(const h of hands){
+    h.fresh = false; h.cooldown -= dt;
+    if(h.o && !h.held) h.o = null;
+    if(h.pressed && h.cooldown<=0){
+      const origin = me.p.clone().add(V(0,1,0));
+      // aim where you look; fall back to the floor beside you
+      const down = V(0,-1,0).addScaledVector(right, h.side*.35).normalize();
+      const hit = cast(origin, dir, C.REACH, C.HAND_RADIUS) || cast(origin, down, 6, C.HAND_RADIUS);
+      if(hit){
+        h.o = hit.o; h.local.copy(hit.point).sub(hit.o.p); h.normal.copy(hit.normal); h.fresh = true; h.cooldown = C.PUSH_COOLDOWN;
+        slap();
+      }
+    }
+    const rest = me.p.clone().addScaledVector(right, h.side*1.8).add(V(0,-.8,0));
+    h.mesh.position.lerp(h.o ? contact(h) : rest, 1-Math.exp(-25*dt));
+    if(h.mesh.position.distanceTo(me.p)>30) h.mesh.position.copy(rest);
+  }
+}
+
+function move(dt, input){
+  const forward = V(-Math.sin(yaw),0,-Math.cos(yaw)), right = V(Math.cos(yaw),0,-Math.sin(yaw));
+  const steer = right.clone().multiplyScalar(input.x).addScaledVector(forward,-input.y);
+  if(steer.lengthSq()>0) steer.normalize();
+  const dir = steer.lengthSq()>0 ? steer : forward, v = me.v;
+  hands.forEach((h,i) => {
+    if(!h.o){
+      if(h.released && h.climbing){ h.climbing = false; if(!hands[1-i].o) wallKick(v, lookDir(), h.normal, C.WALL_KICK); }
+      return;
+    }
+    const surface = surfaceOf(h.o), point = contact(h);
+    if(surface==="Swing"){ swing(me.p, v, point, 7); v.addScaledVector(steer, C.AIR_STEER*dt*2); }
+    else if(surface==="Bounce"){ if(h.fresh) bounce(v, h.normal, h.o.e.power||C.BOUNCE_POWER); }
+    else if(h.normal.y>.7){
+      if(h.fresh){
+        const power = C.PUSH_POWER*(surface==="Ice"?.6:1), up = Math.max(v.y, C.PUSH_HOP);
+        v.y = 0; v.addScaledVector(dir, power); v.y = up;
+      }
+    } else if(surface!=="Ice"){
+      const other = hands[1-i];
+      if(!(other.o && contact(other).y > point.y)){
+        const goal = point.clone().addScaledVector(h.normal,1.5); goal.y -= C.HANG_DISTANCE;
+        v.copy(goal.sub(me.p).multiplyScalar(C.CLIMB_STIFFNESS)); h.climbing = true;
+      }
+    } else if(h.fresh) wallKick(v, lookDir(), h.normal, C.WALL_KICK*.7);
+  });
+  if(!me.floor && steer.lengthSq()>0 && v.dot(steer)<30) v.addScaledVector(steer, C.AIR_STEER*dt);
+  integrate(me, dt, input.slide);
+}
+
+function integrate(b, dt, sliding){
+  const v = b.v;
+  let rate = C.AIR_DRAG;
+  if(b.floor){
+    const surface = surfaceOf(b.floor);
+    if(surface==="Bounce" && v.y<=1) bounce(v, b.floorNormal, b.floor.e.power||C.BOUNCE_POWER);
+    rate = v.y>1 ? 0 : surface==="Ice" ? C.ICE_DRAG : sliding ? C.SLIDE_DRAG : C.GROUND_DRAG;
+    b.p.add(b.floor.delta); // ride moving platforms
+  }
+  const keep = Math.exp(-rate*dt); v.x*=keep; v.z*=keep;
+  v.y -= GRAVITY*dt;
+  const speed = Math.hypot(v.x,v.z); if(speed>C.MAX_SPEED){ v.x*=C.MAX_SPEED/speed; v.z*=C.MAX_SPEED/speed; }
+  v.y = Math.max(-C.MAX_FALL, Math.min(C.MAX_SPEED, v.y));
+  const steps = Math.max(1, Math.ceil(v.length()*dt/.6));
+  for(let i=0;i<steps;i++){ b.p.addScaledVector(v, dt/steps); collide(b); }
+}
+
+// ---------- tag against bots ----------
+let ends = 0;
+function startTag(){
+  bots = [0,1,2].map(i => {
+    const b = {p:me.p.clone().add(V((i-1)*14, 4, -28)), v:V(), mesh:frog(), it:false, safe:0, floor:null, wait:Math.random()};
+    scene.add(b.mesh); return b;
+  });
+  me.it = false; const first = bots[Math.floor(Math.random()*3)]; first.it = true; first.safe = clock+4;
+  ends = clock + C.ROUND_SECONDS; $("tag").textContent = "Stop tag";
+}
+function endTag(text){
+  for(const b of bots) scene.remove(b.mesh);
+  bots = []; me.it = false; $("status").textContent = ""; $("tag").textContent = "Play tag"; notice(text);
+}
+function updateBots(dt){
+  if(!bots.length) return;
+  const all = [me, ...bots];
+  for(const b of bots){
+    b.wait -= dt;
+    if(b.floor && b.wait<=0 && b.safe<=clock+1){
+      const others = all.filter(o => o!==b && o.it!==b.it);
+      if(others.length){
+        const t = others.reduce((a,o)=>o.p.distanceTo(b.p)<a.p.distanceTo(b.p)?o:a);
+        const d = flat(V().subVectors(t.p,b.p)).normalize(); if(!b.it) d.negate();
+        d.applyAxisAngle(UP, (Math.random()-.5)*(b.it?.3:1.8));
+        b.v.x = d.x*(b.it?27:24); b.v.z = d.z*(b.it?27:24); b.v.y = Math.random()<.2 ? 75 : 45;
+        b.mesh.rotation.y = Math.atan2(-d.x,-d.z); b.wait = .15+Math.random()*.3;
+      }
+    }
+    integrate(b, dt, false);
+    if(b.p.y < -120) b.p.set(...DATA.maps[zone].spawn);
+    b.mesh.position.copy(b.p);
+  }
+  for(const a of all) if(a.it && a.safe<=clock) for(const b of all){
+    if(!b.it && a.p.distanceTo(b.p) <= C.TOUCH_REACH){ b.it = true; b.safe = clock+2; notice(b===me?"You got slapped! Now tag the others.":"Slap!"); }
+  }
+  const left = all.filter(o=>!o.it).length, time = Math.ceil(ends-clock);
+  $("status").textContent = `${left} frogs left - ${time}s${me.it?" - you are IT":""}`;
+  for(const o of all) o.mesh.userData.skin.color.set(o.it?HOT:FROG);
+  if(left===0) endTag("Everyone got slapped!");
+  else if(time<=0) endTag(me.it?"The frogs got away!":"You survived!");
+}
+
+// ---------- sound, pickups, portals ----------
+let audio;
+function slap(){
+  try{
+    audio = audio || new AudioContext();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.setValueAtTime(180,t); o.frequency.exponentialRampToValueAtTime(60,t+.08);
+    g.gain.setValueAtTime(.18,t); g.gain.exponentialRampToValueAtTime(.001,t+.1);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t+.1);
+  }catch{}
+}
+let trialStart = 0;
+function touches(){
+  for(const o of specials){
+    if(sdf(o, me.p) > BODY) continue;
+    const e = o.e;
+    if(e.portal){ load(e.portal); return; }
+    if(e.orb && !found.has(zone+e.orb)){
+      found.add(zone+e.orb); o.mesh.visible = false;
+      try{ localStorage.setItem("swamp-fireflies", JSON.stringify([...found])); }catch{}
+      const total = DATA.maps[zone].parts.filter(p=>p.orb).length;
+      notice(`Secret firefly ${[...found].filter(k=>k.startsWith(zone)).length}/${total}!`);
+    }
+    if(e.trial==="start"){ if(!trialStart||clock-trialStart>3) notice("Time trial: reach the gold ring!"); trialStart = clock; }
+    if(e.trial==="finish" && trialStart){ notice(`Finished in ${(clock-trialStart).toFixed(1)}s!`); trialStart = 0; }
+  }
+}
+
+// ---------- loop ----------
+function step(dt){
+  if(keys.has("ArrowLeft")) yaw += 2.4*dt; if(keys.has("ArrowRight")) yaw -= 2.4*dt;
+  if(keys.has("ArrowUp")) pitch = Math.min(1.25,pitch+1.6*dt); if(keys.has("ArrowDown")) pitch = Math.max(-1.35,pitch-1.6*dt);
+  const g = gamepad(dt);
+  const input = {
+    x: (keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0)+stick.x+g.x,
+    y: (keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0)+stick.y+g.y,
+    slide: slide || g.slide || keys.has("ShiftLeft"),
+  };
+  clock += dt;
+  for(const o of movers){
+    const k = .5-.5*Math.cos(clock*o.e.speed), next = V(...o.e.move).multiplyScalar(k).add(o.base);
+    o.delta.subVectors(next,o.p); o.p.copy(next); o.mesh.position.copy(next);
+  }
+  updateHands(dt);
+  move(dt, input);
+  for(const h of hands) h.pressed = h.released = false;
+  updateBots(dt);
+  touches();
+  if(me.p.y < -120){ me.p.set(...DATA.maps[zone].spawn); me.v.set(0,0,0); }
+  me.mesh.position.copy(me.p);
+  me.mesh.rotation.y = input.x||input.y ? yaw+Math.atan2(-input.x,-input.y) : yaw;
+}
+function view(){
+  const target = me.p.clone().add(V(0,3,0)), back = lookDir().negate();
+  const hit = cast(target, back, 16, .5);
+  camera.position.copy(target).addScaledVector(back, hit ? Math.max(3,hit.distance) : 16);
+  camera.rotation.set(pitch, yaw, 0, "YXZ");
+  renderer.render(scene, camera);
+}
+let last = 0;
+function frame(now){
+  const dt = Math.min((now-last)/1000 || 0, 1/20); last = now;
+  if(playing() && !document.hidden) step(dt);
+  view();
+  requestAnimationFrame(frame);
+}
+
+const hot = window.claude?.hot;
+function boot(state){
+  load(DATA.maps[state?.zone] ? state.zone : "Lobby");
+  if(state?.p){ me.p.set(...state.p); yaw = state.yaw; $("start").style.display = "none"; }
+  window.game = {load, step, press, release, get me(){return me;}, look(y,p){yaw=y;pitch=p;}, startTag, get bots(){return bots;}};
+  requestAnimationFrame(frame);
+}
+hot?.snapshot?.(() => playing() ? {zone, p:me.p.toArray(), yaw} : {zone});
+hot?.ready ? hot.ready(boot) : boot(hot?.data);
+</script>
+</body>
+</html>

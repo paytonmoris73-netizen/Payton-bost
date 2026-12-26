@@ -30,3 +30,6 @@ Aim at the floor and press to push off. Press and hold on a wall to hang; grab h
 - Anti-cheat only rejects too-fast moves and passing through walls; a modified client could still hover.
 - No ambient audio until you add sound ids. Scenery is made of basic parts and terrain, not sculpted models.
 - Phone/low-end performance is unmeasured. No saving of secrets or best times.
+
+## Browser preview
+`lune run web/export` rebuilds `web/index.html` from `web/template.html`, the map scripts and Config. Its movement code is a separate JavaScript copy, so change both when changing movement rules.

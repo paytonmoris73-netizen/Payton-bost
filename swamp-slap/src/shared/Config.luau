@@ -12,12 +12,12 @@ return {
 
 	-- flat-screen arms (PC, phone, tablet, console)
 	REACH = 9,
-	PUSH_POWER = 17,
-	PUSH_HOP = 24,
+	PUSH_POWER = 24,
+	PUSH_HOP = 48,
 	PUSH_COOLDOWN = 0.22, -- per hand, so alternating hands is fastest
-	WALL_KICK = 46,
+	WALL_KICK = 72,
 	CLIMB_STIFFNESS = 9,
-	HANG_DISTANCE = 2.5,
+	HANG_DISTANCE = 0.5,
 
 	-- damping rates (bigger = stops sooner)
 	GROUND_DRAG = 4,
