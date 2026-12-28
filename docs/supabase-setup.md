@@ -19,8 +19,16 @@ LifeFlow runs in two modes:
 - Files live at `<user_id>/<file>` in a private bucket; storage policies only allow your own folder, and files open through short-lived signed links.
 - The Express server verifies the bearer token with Supabase (`server/auth.ts`) on everything under `/api/lifeflow`. The browser's claim about who it is is never trusted.
 
+## How data is stored and synced
+
+- All records (tasks, events, notes, goals, habits, decks, quizzes, study sessions, homework, conversations) live in one `records` table as JSON, plus one `profiles` row for settings. The app's types are still changing, so adding a field needs no migration. The browser re-validates everything it loads with `validate.ts`. Trade-off: no server-side column queries yet.
+- `data/supabase/cloudSession.ts` connects `store.ts` to Supabase after sign-in. First sign-in to an empty account uploads this browser's data; otherwise the cloud copy wins. Each later change is pushed in order. Signing out clears local data on that browser.
+- `store.ts` has only a small hook for this (`setSyncHook`, `replaceState`, `reportStorageError`). Screens are unchanged.
+- The assistant calls send the user's token (`authHeaders`).
+
 ## Known limits
 
-- A foreign key such as `tasks.subject_id` does not check that the referenced row belongs to the same user. Another user's row can't be read, but a crafted request could attach to a guessed id. Low risk with random UUIDs; tighten with composite keys later.
-- `src/lifeflow/data/supabase/cloudStore.ts` covers tasks, events, settings and uploads. It is not yet wired into `store.ts` (owned by the build thread). Planned seam: when `cloudEnabled`, `load` becomes `loadCloud()` after sign-in and each action also calls `saveTask` etc. Tables exist for notes, goals, habits, decks, quizzes, homework and AI conversations, but study sessions and any newer fields on those types still need columns and mappers.
-- No sign-in screen yet; helpers are in `data/supabase/client.ts`.
+- No sign-in screen yet; the helpers are in `data/supabase/client.ts`. Until it exists, cloud mode cannot be used end to end.
+- Sync is last-write-wins per record. Two devices editing the same record at once can overwrite each other. No live updates between devices yet.
+- Conversations are one record each, so a very long chat is capped at 1 MB.
+- Not tested against a real Supabase project: only the migration and row-level security were run, on a scratch Postgres.

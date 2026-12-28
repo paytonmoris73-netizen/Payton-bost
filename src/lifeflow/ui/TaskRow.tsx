@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { actions } from "../data/store";
 import type { Task } from "../data/types";
 import { formatDate } from "../lib/dates";
@@ -5,7 +6,7 @@ import { CATEGORY_LABEL, PRIORITY_LABEL } from "../lib/labels";
 import { isOverdue } from "../lib/taskLogic";
 import { Icon } from "./Icon";
 
-export function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: (t: Task) => void }) {
+export const TaskRow = memo(function TaskRow({ task, today, onOpen }: { task: Task; today: string; onOpen: (t: Task) => void }) {
   const overdue = isOverdue(task, today);
   return (
     <li className="task-row" data-done={task.done} data-cat={task.category}>
@@ -35,4 +36,4 @@ export function TaskRow({ task, today, onOpen }: { task: Task; today: string; on
       </button>
     </li>
   );
-}
+});

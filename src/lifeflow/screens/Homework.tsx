@@ -1,0 +1,218 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { actions, newId, nowIso, useData } from "../data/store";
+import { SUBJECTS, type Homework as HW, type HomeworkStatus, type Subject } from "../data/types";
+import { formatDate } from "../lib/dates";
+import { setAssistantPrefill } from "../lib/handoff";
+import { hrefFor, useRouteParam } from "../lib/route";
+import { useNow } from "../lib/useNow";
+import { Button } from "../ui/Button";
+import { ConfirmButton } from "../ui/ConfirmButton";
+import { EmptyState } from "../ui/EmptyState";
+import { SelectField, TextArea, TextField } from "../ui/Field";
+import { Glass } from "../ui/Glass";
+import { Icon } from "../ui/Icon";
+import { PageHead } from "../ui/PageHead";
+
+const STATUS_LABEL: Record<HomeworkStatus, string> = { todo: "To do", doing: "In progress", done: "Done" };
+const MAX_BYTES = 10 * 1024 * 1024;
+const ACCEPT = ["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "text/plain"];
+
+interface Draft { id: string | null; title: string; subject: Subject; className: string; dueDate: string; status: HomeworkStatus; details: string; workspace: string; attachments: HW["attachments"]; taskId: string | null }
+const blank = (): Draft => ({ id: null, title: "", subject: "Mathematics", className: "", dueDate: "", status: "todo", details: "", workspace: "", attachments: [], taskId: null });
+const toDraft = (h: HW): Draft => ({ id: h.id, title: h.title, subject: h.subject, className: h.className, dueDate: h.dueDate ?? "", status: h.status, details: h.details, workspace: h.workspace, attachments: h.attachments, taskId: h.taskId });
+const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+export function Homework() {
+  const { homework, tasks, settings } = useData();
+  const { today } = useNow(settings.timeZone);
+  const param = useRouteParam();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [subject, setSubject] = useState<Subject | "all">("all");
+  const [status, setStatus] = useState<HomeworkStatus | "open" | "all">("open");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const h = homework.find((x) => x.id === param);
+    if (h) setDraft(toDraft(h));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [param]);
+
+  const visible = useMemo(
+    () => homework
+      .filter((h) => (subject === "all" || h.subject === subject) && (status === "all" ? true : status === "open" ? h.status !== "done" : h.status === status))
+      .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999")),
+    [homework, subject, status],
+  );
+
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+
+  const build = (d: Draft, existing?: HW): HW => ({
+    id: d.id ?? newId(), title: d.title.trim(), subject: d.subject, className: d.className.trim(), dueDate: d.dueDate || null, status: d.status,
+    details: d.details.trim(), workspace: d.workspace, attachments: d.attachments, taskId: d.taskId, createdAt: existing?.createdAt ?? nowIso(), ...(existing?.demo ? { demo: true } : {}),
+  });
+
+  const save = (): HW | null => {
+    if (!draft) return null;
+    if (!draft.title.trim()) { setError("Give the assignment a title."); return null; }
+    const existing = draft.id ? homework.find((h) => h.id === draft.id) : undefined;
+    const hw = build(draft, existing);
+    actions.save("homework", hw);
+    setDraft(toDraft(hw));
+    setError(null);
+    return hw;
+  };
+
+  const makeTask = () => {
+    const hw = save();
+    if (!hw) return;
+    const t = actions.addTask({ title: `Homework: ${hw.title}`, description: hw.details, category: "school", priority: "medium", dueDate: hw.dueDate, repeat: "none" });
+    actions.save("homework", { ...hw, taskId: t.id });
+    setDraft(toDraft({ ...hw, taskId: t.id }));
+  };
+
+  const linkedTask = draft?.taskId ? tasks.find((t) => t.id === draft.taskId) : undefined;
+
+  return (
+    <div className="page">
+      <PageHead eyebrow="Homework" title="Your assignments" sub={`${homework.filter((h) => h.status !== "done").length} open`}
+        actions={<Button variant="primary" icon="plus" onClick={() => { setDraft(blank()); setError(null); }}>Add assignment</Button>} />
+      <div className="split" data-editing={draft !== null}>
+        <Glass className="split-list" pad="sm">
+          <div className="task-toolbar-row" style={{ marginBottom: 12 }}>
+            <div className="field"><label className="sr-only" htmlFor="hw-s">Subject</label>
+              <select id="hw-s" className="input" value={subject} onChange={(e) => setSubject(e.target.value as Subject | "all")}>
+                <option value="all">All subjects</option>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
+            <div className="field"><label className="sr-only" htmlFor="hw-st">Status</label>
+              <select id="hw-st" className="input" value={status} onChange={(e) => setStatus(e.target.value as HomeworkStatus | "open" | "all")}>
+                <option value="open">Open</option><option value="all">Everything</option>
+                {(Object.keys(STATUS_LABEL) as HomeworkStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></div>
+          </div>
+          {visible.length === 0 ? (
+            <EmptyState title={homework.length === 0 ? "No assignments yet" : "Nothing here"}
+              actions={homework.length === 0 ? <Button variant="primary" icon="plus" onClick={() => setDraft(blank())}>Add an assignment</Button> : undefined}>
+              {homework.length === 0 ? "Keep each assignment with its due date, working notes and files in one place." : "No assignments match these filters."}
+            </EmptyState>
+          ) : (
+            <ul className="task-list">
+              {visible.map((h) => (
+                <li key={h.id}>
+                  <button className="note-item" aria-current={draft?.id === h.id} onClick={() => { setDraft(toDraft(h)); setError(null); }}>
+                    <span className="task-title">{h.title}</span>
+                    <span className="task-meta">
+                      <span className="chip">{h.subject}</span><span className="chip">{STATUS_LABEL[h.status]}</span>
+                      {h.dueDate && <span className={h.status !== "done" && h.dueDate < today ? "overdue" : undefined}>{h.status !== "done" && h.dueDate < today ? "Overdue · " : "Due "}{formatDate(h.dueDate, { month: "short", day: "numeric" })}</span>}
+                      {h.demo && <span className="chip chip--demo">Demo</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Glass>
+
+        <Glass className="split-detail">
+          {!draft ? <EmptyState title="Select or add an assignment">Its details, your working space and files open here.</EmptyState> : (
+            <form onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+              <div className="split-back"><Button variant="ghost" icon="chevronLeft" onClick={() => setDraft(null)}>All assignments</Button></div>
+              <div className="form-grid">
+                <TextField className="span-2" label="Title" value={draft.title} onChange={(e) => set("title", e.target.value)} error={error} autoComplete="off" />
+                <SelectField label="Subject" value={draft.subject} onChange={(e) => set("subject", e.target.value as Subject)}>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</SelectField>
+                <TextField label="Class (optional)" value={draft.className} onChange={(e) => set("className", e.target.value)} />
+                <TextField label="Due date" type="date" value={draft.dueDate} onChange={(e) => set("dueDate", e.target.value)} />
+                <SelectField label="Status" value={draft.status} onChange={(e) => set("status", e.target.value as HomeworkStatus)}>
+                  {(Object.keys(STATUS_LABEL) as HomeworkStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</SelectField>
+                <TextArea className="span-2" label="Assignment details" value={draft.details} onChange={(e) => set("details", e.target.value)} />
+                <TextArea className="span-2" label="My workspace: questions and working" value={draft.workspace} onChange={(e) => set("workspace", e.target.value)} rows={6}
+                  hint="Write what you're stuck on, or your working. Explanations from the assistant should help you understand, not just give answers." />
+              </div>
+              <Uploader files={draft.attachments} onChange={(f) => set("attachments", f)} />
+              <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 16 }}>
+                {linkedTask ? <a className="btn btn--glass btn--sm" href={hrefFor("tasks")}>Linked task: {linkedTask.done ? "done" : "open"}</a>
+                  : <Button size="sm" onClick={makeTask}>Create a task for this</Button>}
+                {([
+                  ["Ask the assistant", "Help me understand this {s} homework. Please explain the ideas step by step rather than just giving the answer."],
+                  ["Give me a hint", "Give me a hint for where I'm stuck on this {s} homework, without giving the full answer. Then ask me what I think the next step is."],
+                  ["Check my work", "Check my working below. Tell me what is right, point out any mistakes, and explain why, without rewriting the whole thing for me."],
+                  ["Explain differently", "I didn't follow the usual explanation. Explain the idea another way, with a simple everyday example."],
+                ] as const).map(([label, ask]) => (
+                  <a key={label} className="btn btn--glass btn--sm" href={hrefFor("assistant")}
+                    onClick={() => setAssistantPrefill(`${ask.replace("{s}", draft.subject)}\n\nAssignment: ${draft.title}\n${draft.details}\n\nMy workspace:\n${draft.workspace}`, "learn")}>
+                    <Icon name="assistant" />{label}
+                  </a>
+                ))}
+              </div>
+              <div className="dialog-actions">
+                {draft.id && <ConfirmButton className="spacer" label="Delete" onConfirm={() => { actions.remove("homework", draft.id as string); setDraft(null); }} />}
+                <Button variant="primary" type="submit">Save assignment</Button>
+              </div>
+            </form>
+          )}
+        </Glass>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Upload: drag and drop, progress, preview, clear errors ---------- */
+function Uploader({ files, onChange }: { files: HW["attachments"]; onChange: (f: HW["attachments"]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach(URL.revokeObjectURL), []);
+
+  const handle = (list: FileList | null) => {
+    if (!list) return;
+    const errs: string[] = [];
+    const accepted: HW["attachments"] = [];
+    Array.from(list).forEach((f) => {
+      if (!ACCEPT.includes(f.type)) { errs.push(`${f.name}: this file type isn't supported. Use an image, PDF or text file.`); return; }
+      if (f.size > MAX_BYTES) { errs.push(`${f.name}: larger than 10 MB.`); return; }
+      const key = `${f.name}:${f.size}`;
+      // Read the file locally to confirm it is readable and show real progress.
+      const r = new FileReader();
+      r.onprogress = (e) => e.lengthComputable && setProgress((p) => ({ ...p, [key]: e.loaded / e.total }));
+      r.onload = () => setProgress((p) => { const { [key]: _, ...rest } = p; return rest; });
+      r.onerror = () => { setProgress((p) => { const { [key]: _, ...rest } = p; return rest; }); setErrors((x) => [...x, `${f.name}: could not be read.`]); onChange(files.filter((a) => `${a.name}:${a.size}` !== key)); };
+      r.readAsArrayBuffer(f);
+      if (f.type.startsWith("image/")) { const u = URL.createObjectURL(f); urls.current.push(u); setPreviews((p) => ({ ...p, [key]: u })); }
+      accepted.push({ name: f.name, size: f.size, type: f.type });
+    });
+    setErrors(errs);
+    if (accepted.length) onChange([...files, ...accepted]);
+  };
+
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); handle(e.dataTransfer.files); };
+
+  return (
+    <div style={{ marginTop: 16 }}>
+      <span className="field-label">Files</span>
+      <div className="dropzone" data-over={over} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+        <Icon name="upload" width={28} height={28} />
+        <p>Drag files here, or</p>
+        <Button size="sm" onClick={() => input.current?.click()}>Choose files</Button>
+        <input ref={input} type="file" multiple accept={ACCEPT.join(",")} className="sr-only" aria-label="Choose homework files" onChange={(e) => { handle(e.target.files); e.target.value = ""; }} />
+        <small className="field-hint">Images, PDF or text, up to 10 MB each.</small>
+      </div>
+      <p className="field-hint" style={{ marginTop: 4 }}>Only each file's name and size are saved in this version. File contents are not stored, and are not read by an AI yet.</p>
+      {errors.map((e) => <p key={e} className="field-error" role="alert">{e}</p>)}
+      {files.length > 0 && (
+        <ul className="mini-list" style={{ marginTop: 8 }}>
+          {files.map((f) => {
+            const key = `${f.name}:${f.size}`;
+            return (
+              <li key={key} className="file-row">
+                {previews[key] ? <img src={previews[key]} alt={`Preview of ${f.name}`} className="thumb" /> : <Icon name="homework" />}
+                <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name} <small className="field-hint">{fmtSize(f.size)}{!previews[key] && f.type.startsWith("image/") ? " · preview not kept" : ""}</small></span>
+                {key in progress && <progress value={progress[key]} max={1} aria-label={`Reading ${f.name}`} />}
+                <Button size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((x) => `${x.name}:${x.size}` !== key))}>Remove</Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -172,3 +172,13 @@ textarea.input { padding: var(--space-3); min-height: 88px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }
+
+.dialog--full { width: min(900px, 100%); min-height: min(640px, calc(100dvh - 2 * var(--space-4))); display: flex; flex-direction: column; }
+@media (max-width: 639px) { .dialog--full { min-height: 92dvh; } }
+
+.skel { border-radius: var(--radius-md); background: linear-gradient(90deg, var(--glass-bg-subtle), var(--glass-bg), var(--glass-bg-subtle)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.route-enter { animation: fade var(--dur-med) var(--ease); }
+.nav-link .icon, .bottom-nav .icon { transition: transform var(--dur-med) var(--ease); }
+.nav-link[aria-current="page"] .icon, .bottom-nav a[aria-current="page"] .icon { transform: scale(1.12); }
+@media (hover: hover) { .nav-link:hover .icon { transform: scale(1.08); } }

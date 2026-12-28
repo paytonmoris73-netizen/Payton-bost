@@ -69,6 +69,9 @@ export function Today() {
         <div className="quick-actions" role="group" aria-label="Quick actions">
           <Button variant="primary" icon="plus" onClick={() => composer.newTask(today)}>Add task</Button>
           <Button icon="plus" onClick={() => composer.newEvent(today)}>Add event</Button>
+          <a className="btn btn--glass" href={hrefFor("notes")}>Create note</a>
+          <a className="btn btn--glass" href={hrefFor("study")}>Start studying</a>
+          <a className="btn btn--glass" href={hrefFor("assistant")}>Ask AI</a>
         </div>
       </header>
 
