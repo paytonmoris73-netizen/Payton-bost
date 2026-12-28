@@ -114,7 +114,9 @@ function DayView({ date, today, nowMinutes }: { date: string; today: string; now
   const dayTasks = useMemo(() => sortTasks(tasks.filter((t) => t.dueDate === date)), [tasks, date]);
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: Math.max(0, (date === today ? nowMinutes / 60 - 1 : 7) * HOUR_H) });
+    const timed = occs.filter((o) => !o.event.allDay);
+    const anchor = timed.length ? Math.min(...timed.map((o) => o.event.start)) / 60 - 1 : date === today ? nowMinutes / 60 - 1 : 7;
+    scroller.current?.scrollTo({ top: Math.max(0, anchor * HOUR_H) });
     // Only reposition when the visible day changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);

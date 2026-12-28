@@ -15,7 +15,7 @@ const BARS = 28;
 
 /**
  * Voice conversation: browser speech recognition in, browser speech synthesis out, through the same assistant pipeline as typing.
- * The waveform is the real microphone level while listening. LifeFlow never records or stores audio.
+ * The waveform is the real microphone level while listening. NovaLife never records or stores audio.
  */
 export function VoiceMode({ onClose, onSend }: { onClose: () => void; onSend: (text: string) => Promise<string | null> }) {
   const { settings } = useData();
@@ -139,7 +139,7 @@ export function VoiceMode({ onClose, onSend }: { onClose: () => void; onSend: (t
 
         {state === "ready" && stttOk && (
           <div className="voice-note">
-            <p><strong>Before you start:</strong> pressing the button makes your browser ask for microphone access. LifeFlow only listens while the button says Listening, and does not record or keep any audio. Some browsers send speech to their provider to be turned into text.</p>
+            <p><strong>Before you start:</strong> pressing the button makes your browser ask for microphone access. NovaLife only listens while the button says Listening, and does not record or keep any audio. Some browsers send speech to their provider to be turned into text.</p>
           </div>
         )}
 

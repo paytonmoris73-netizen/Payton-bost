@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { actions, getSnapshot, newId, nowIso, useData } from "../data/store";
-import { addDays } from "../lib/dates";
+import { addDays, formatDate, todayIn } from "../lib/dates";
 import { useNow } from "../lib/useNow";
 import { feedback } from "../lib/feedback";
 import { SUBJECTS, type Deck, type Quiz, type Subject } from "../data/types";
-import { useRouteParam } from "../lib/route";
+import { hrefFor, useRouteParam } from "../lib/route";
+import { BarChart } from "../ui/BarChart";
+import { Icon } from "../ui/Icon";
+import { IconTile } from "../ui/IconTile";
 import { Button } from "../ui/Button";
 import { ConfirmButton } from "../ui/ConfirmButton";
 import { Dialog } from "../ui/Dialog";
@@ -36,6 +39,14 @@ export function Study() {
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [editDeck, setEditDeck] = useState<Deck | "new" | null>(null);
   const [editQuiz, setEditQuiz] = useState<Quiz | "new" | null>(null);
+  const [tab, setTab] = useState<"cards" | "quizzes" | "guides">("cards");
+  const { notes } = useData();
+  const guides = notes.filter((n) => n.folder === "Lessons");
+  const wellKnown = decks.reduce((n, d) => n + d.cards.filter((c) => (c.box ?? 0) >= 3).length, 0);
+  const weekBars = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({
+    label: formatDate(d, { weekday: "narrow" }),
+    value: sessions.filter((x) => todayIn(settings.timeZone, new Date(x.at)) === d).length,
+  }));
 
   useEffect(() => {
     const d = decks.find((x) => x.id === param);
@@ -57,9 +68,31 @@ export function Study() {
         sub={`${decks.length} ${decks.length === 1 ? "deck" : "decks"} · ${cardCount} cards · ${quizzes.length} ${quizzes.length === 1 ? "quiz" : "quizzes"}`}
         actions={<><Button variant="primary" icon="plus" onClick={() => setEditDeck("new")}>New deck</Button><Button icon="plus" onClick={() => setEditQuiz("new")}>New quiz</Button></>} />
 
+      <div className="segmented" role="tablist" aria-label="Study material">
+        {([["cards", "Flashcards"], ["quizzes", "Quizzes"], ["guides", "Guides"]] as const).map(([v, l]) => (
+          <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)}>{l}</button>
+        ))}
+      </div>
+
       <div className="today-grid">
         <div className="today-col">
-          <Glass aria-labelledby="decks-h">
+          {tab === "guides" && (
+            <Glass aria-labelledby="guides-h">
+              <h2 className="section-title" id="guides-h" style={{ marginBottom: 12 }}>Study guides</h2>
+              {guides.length === 0 ? (
+                <EmptyState title="No guides yet" actions={<a className="btn btn--primary" href={hrefFor("assistant")}>Ask the assistant for a lesson</a>}>
+                  Lessons you save from the assistant (Learn, then Full lesson) appear here.
+                </EmptyState>
+              ) : (
+                <ul className="task-list">
+                  {guides.map((g) => (
+                    <li key={g.id}><a className="note-item hw-row" href={hrefFor("notes", g.id)}><IconTile icon="notes" tone="teal" /><span className="hw-body"><span className="task-title">{g.title}</span><span className="task-meta">{g.subject || "Lesson"}</span></span><Icon name="chevronRight" className="hw-chev" /></a></li>
+                  ))}
+                </ul>
+              )}
+            </Glass>
+          )}
+          {tab === "cards" && <Glass aria-labelledby="decks-h">
             <h2 className="section-title" id="decks-h" style={{ marginBottom: 12 }}>Flashcard decks</h2>
             {decks.length === 0 ? (
               <EmptyState title="No decks yet" actions={<Button variant="primary" icon="plus" onClick={() => setEditDeck("new")}>Create a deck</Button>}>
@@ -82,9 +115,9 @@ export function Study() {
                 ))}
               </ul>
             )}
-          </Glass>
+          </Glass>}
 
-          <Glass aria-labelledby="quizzes-h">
+          {tab === "quizzes" && <Glass aria-labelledby="quizzes-h">
             <h2 className="section-title" id="quizzes-h" style={{ marginBottom: 12 }}>Practice quizzes</h2>
             {quizzes.length === 0 ? (
               <EmptyState title="No quizzes yet" actions={<Button variant="primary" icon="plus" onClick={() => setEditQuiz("new")}>Create a quiz</Button>}>
@@ -107,9 +140,27 @@ export function Study() {
                 ))}
               </ul>
             )}
-          </Glass>
+          </Glass>}
         </div>
         <div className="today-col">
+          <Glass aria-labelledby="prog-h">
+            <h2 className="section-title" id="prog-h" style={{ marginBottom: 12 }}>Your study progress</h2>
+            {cardCount === 0 && sessions.length === 0 ? <p className="page-sub">Progress appears after you add cards or finish a review.</p> : (
+              <div className="progress-wrap">
+                <ProgressRing value={cardCount ? wellKnown / cardCount : 0} label={`${wellKnown} of ${cardCount} cards well known`} />
+                <div className="progress-text"><strong>{wellKnown} of {cardCount}</strong><span className="page-sub">cards well known</span></div>
+                <div className="progress-bars"><BarChart data={weekBars} label="Study sessions in the last 7 days" unit="sessions" /></div>
+              </div>
+            )}
+          </Glass>
+          <Glass aria-labelledby="qa-h">
+            <h2 className="section-title" id="qa-h" style={{ marginBottom: 8 }}>Quick actions</h2>
+            <ul className="qa-list">
+              <li><button type="button" onClick={() => setEditQuiz("new")}><IconTile icon="tasks" tone="purple" /><span>Create quiz</span><Icon name="chevronRight" /></button></li>
+              <li><button type="button" onClick={() => setEditDeck("new")}><IconTile icon="notes" tone="blue" /><span>Make flashcards</span><Icon name="chevronRight" /></button></li>
+              <li><a href={hrefFor("assistant")}><IconTile icon="study" tone="teal" /><span>Study guide with AI</span><Icon name="chevronRight" /></a></li>
+            </ul>
+          </Glass>
           <Glass aria-labelledby="act-h">
             <h2 className="section-title" id="act-h" style={{ marginBottom: 8 }}>Recent study activity</h2>
             {recent.length === 0 ? <p className="page-sub">Finish a flashcard review or quiz and it appears here.</p> : (

@@ -7,7 +7,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return { error };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("LifeFlow screen crashed:", error, info.componentStack);
+    console.error("NovaLife screen crashed:", error, info.componentStack);
   }
   render() {
     if (!this.state.error) return this.props.children;

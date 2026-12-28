@@ -29,6 +29,12 @@ const PATHS = {
   send: "M4 12l16-8-6 17-3-7z",
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+  camera: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z",
+  star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9 6.8 19.7l1-5.9L3.5 9.7l5.9-.8z",
+  moon: "M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z",
+  folder: "M3 6h6l2 2h10v11H3z",
+  trophy: "M8 4h8v5a4 4 0 01-8 0zM8 6H4v1a4 4 0 004 4M16 6h4v1a4 4 0 01-4 4M12 13v4M8 20h8M10 17h4",
+  chevronDown: "M6 9l6 6 6-6",
   flag: "M5 21V4M5 4h12l-2 4 2 4H5",
 } as const;
 

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { actions, useData } from "../data/store";
-import { addDays, formatDate, formatMinutes, greetingFor, occurrencesBetween } from "../lib/dates";
+import { addDays, formatDate, formatMinutes, greetingFor, occurrencesBetween, todayIn } from "../lib/dates";
 import { useNow } from "../lib/useNow";
 import { isOverdue, sortTasks } from "../lib/taskLogic";
 import { useComposer } from "../forms/Composer";
@@ -8,6 +8,8 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { EventCard } from "../ui/EventCard";
 import { Glass } from "../ui/Glass";
+import { BarChart } from "../ui/BarChart";
+import { IconTile } from "../ui/IconTile";
 import { ProgressRing } from "../ui/ProgressRing";
 import { TaskRow } from "../ui/TaskRow";
 import { hrefFor } from "../lib/route";
@@ -26,6 +28,14 @@ export function Today() {
     [tasks, today],
   );
 
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => ({
+        label: formatDate(d, { weekday: "narrow" }),
+        value: tasks.filter((t) => t.completedAt && todayIn(settings.timeZone, new Date(t.completedAt)) === d).length,
+      })),
+    [tasks, today, settings.timeZone],
+  );
   const doneToday = dueToday.filter((t) => t.done).length;
   const totalToday = dueToday.length;
   const hasAnything = tasks.length > 0 || events.length > 0;
@@ -66,13 +76,6 @@ export function Today() {
           </h1>
           <p className="page-sub">Let's make today count.</p>
         </div>
-        <div className="quick-actions" role="group" aria-label="Quick actions">
-          <Button variant="primary" icon="plus" onClick={() => composer.newTask(today)}>Add task</Button>
-          <Button icon="plus" onClick={() => composer.newEvent(today)}>Add event</Button>
-          <a className="btn btn--glass" href={hrefFor("notes")}>Create note</a>
-          <a className="btn btn--glass" href={hrefFor("study")}>Start studying</a>
-          <a className="btn btn--glass" href={hrefFor("assistant")}>Ask AI</a>
-        </div>
       </header>
 
       {hasDemo && (
@@ -82,9 +85,18 @@ export function Today() {
         </div>
       )}
 
+      <Glass className="t-quick" aria-labelledby="quick-h">
+        <h2 className="section-title" id="quick-h" style={{ marginBottom: 12 }}>Quick actions</h2>
+        <div className="quick-tiles">
+          <button type="button" className="quick-tile" onClick={() => composer.newTask(today)}><IconTile icon="plus" /><span>Add task</span></button>
+          <button type="button" className="quick-tile" onClick={() => composer.newEvent(today)}><IconTile icon="planner" tone="purple" /><span>Add event</span></button>
+          <a className="quick-tile" href={hrefFor("notes")}><IconTile icon="notes" tone="teal" /><span>New note</span></a>
+        </div>
+      </Glass>
+
       <div className="today-grid">
         <div className="today-col">
-          <Glass aria-labelledby="timeline-h">
+          <Glass className="t-day" aria-labelledby="timeline-h">
             <div className="section-head">
               <h2 className="section-title" id="timeline-h">Your day</h2>
               <a className="btn btn--ghost btn--sm" href={hrefFor("planner")}>Open planner</a>
@@ -118,7 +130,7 @@ export function Today() {
             )}
           </Glass>
 
-          <Glass aria-labelledby="tasks-h">
+          <Glass className="t-tasks" aria-labelledby="tasks-h">
             <div className="section-head">
               <h2 className="section-title" id="tasks-h">Tasks for today</h2>
               <a className="btn btn--ghost btn--sm" href={hrefFor("tasks")}>All tasks</a>
@@ -136,7 +148,7 @@ export function Today() {
         </div>
 
         <div className="today-col today-col--side">
-          <Glass tone="strong" aria-labelledby="brief-h">
+          <Glass className="t-brief" tone="strong" aria-labelledby="brief-h">
             <div className="briefing">
               <h2 className="eyebrow" id="brief-h">Your day at a glance</h2>
               <p>{summary}</p>
@@ -144,7 +156,7 @@ export function Today() {
             </div>
           </Glass>
 
-          <Glass aria-labelledby="progress-h">
+          <Glass className="t-progress" aria-labelledby="progress-h">
             <h2 className="section-title" id="progress-h" style={{ marginBottom: 12 }}>Progress</h2>
             {totalToday === 0 ? (
               <p className="page-sub">Progress appears once you have tasks due today.</p>
@@ -155,11 +167,12 @@ export function Today() {
                   <strong>{doneToday} of {totalToday}</strong>
                   <span className="page-sub">tasks due today done</span>
                 </div>
+                <div className="progress-bars"><BarChart data={week} label="Tasks completed in the last 7 days" unit="tasks" /></div>
               </div>
             )}
           </Glass>
 
-          <Glass aria-labelledby="upcoming-h">
+          <Glass className="t-upcoming" aria-labelledby="upcoming-h">
             <h2 className="section-title" id="upcoming-h" style={{ marginBottom: 8 }}>Upcoming · next 7 days</h2>
             {upcoming.length + upcomingTasks.length === 0 ? (
               <p className="page-sub">Nothing coming up this week.</p>

@@ -18,6 +18,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     ...NAV.filter((n) => (PRIMARY as readonly string[]).includes(n.route)).sort((x, y) => PRIMARY.indexOf(x.route as never) - PRIMARY.indexOf(y.route as never)),
     { route: "more" as const, label: "More", icon: "more" as const },
   ];
+  const cur = NAV.find((n) => n.route === route);
+  const headTitle = cur ? (cur.route === "assistant" ? "AI Assistant" : cur.label) : route === "search" ? "Search" : route === "settings" ? "Settings" : "More";
+  const headIcon = cur ? cur.icon : route === "search" ? "search" : route === "settings" ? "settings" : "more";
   const moreActive = !PRIMARY.some((p) => p === route);
   const links = () =>
     bottom.map((n) => (
@@ -64,6 +67,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Glass>
 
       <main id="main" className="main" tabIndex={-1}>
+        <div className="m-head" data-route={route}>
+          <span className="m-tile" aria-hidden="true"><Icon name={route === "today" ? "assistant" : headIcon} /></span>
+          <span className="m-title">{route === "today" ? BRAND.name : headTitle}</span>
+          <a className="m-round" href={hrefFor(route === "search" ? "settings" : "search")} aria-label={route === "search" ? "Settings" : "Search"}>
+            <Icon name={route === "search" ? "settings" : "search"} />
+          </a>
+        </div>
         {storageError && <div className="banner banner--error" role="alert" style={{ marginBottom: 16 }}>{storageError}</div>}
         {children}
       </main>

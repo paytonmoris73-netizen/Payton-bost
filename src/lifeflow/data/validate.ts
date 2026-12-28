@@ -37,7 +37,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fallback;
 
 export function defaultSettings(): Settings {
-  return { name: "", theme: "system", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false, speakReplies: false, voiceRate: 1, voiceURI: "", sounds: false, haptics: false };
+  return { name: "", theme: "dark", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false, speakReplies: false, voiceRate: 1, voiceURI: "", sounds: false, haptics: false };
 }
 
 export function emptyData(): AppData {

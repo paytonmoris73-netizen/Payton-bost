@@ -8,6 +8,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { SelectField, TextArea, TextField } from "../ui/Field";
 import { Glass } from "../ui/Glass";
 import { Icon } from "../ui/Icon";
+import { IconTile } from "../ui/IconTile";
 import { PageHead } from "../ui/PageHead";
 
 interface Draft { id: string | null; title: string; body: string; folder: string; tags: string; subject: Subject | ""; pinned: boolean }
@@ -67,16 +68,21 @@ export function Notes() {
           <div className="task-toolbar-row" style={{ marginBottom: 12 }}>
             <div className="field search"><label className="sr-only" htmlFor="note-q">Search notes</label>
               <input id="note-q" className="input" type="search" placeholder="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-            <div className="field"><label className="sr-only" htmlFor="note-f">Filter by folder</label>
-              <select id="note-f" className="input" value={folder} onChange={(e) => setFolder(e.target.value)}>
-                <option value="all">All folders</option><option value="none">No folder</option>
-                {folders.map((f) => <option key={f} value={f}>{f}</option>)}
-              </select></div>
             <div className="field"><label className="sr-only" htmlFor="note-t">Filter by tag</label>
               <select id="note-t" className="input" value={tag} onChange={(e) => setTag(e.target.value)}>
                 <option value="all">All tags</option>{tags.map((t) => <option key={t} value={t}>#{t}</option>)}
               </select></div>
           </div>
+          <ul className="folder-list" aria-label="Folders">
+            {([["all", "All notes", notes.length], ...folders.map((f) => [f, f, notes.filter((n) => n.folder === f).length] as const), ...(notes.some((n) => !n.folder) && folders.length ? [["none", "No folder", notes.filter((n) => !n.folder).length] as const] : [])] as const).map(([key, label, count], i) => (
+              <li key={key}>
+                <button type="button" aria-pressed={folder === key} onClick={() => setFolder(key)}>
+                  <IconTile icon="folder" tone={(["blue", "purple", "orange", "green", "pink", "teal"] as const)[i % 6]} />
+                  <span>{label}</span><b>{count}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
           {visible.length === 0 ? (
             <EmptyState title={notes.length === 0 ? "No notes yet" : "No matching notes"}
               actions={notes.length === 0 ? <Button variant="primary" icon="plus" onClick={() => setDraft(blank())}>Write your first note</Button> : undefined}>
@@ -87,7 +93,7 @@ export function Notes() {
               {visible.map((n) => (
                 <li key={n.id}>
                   <button className="note-item" aria-current={draft?.id === n.id} onClick={() => { setDraft(toDraft(n)); setError(null); }}>
-                    <span className="task-title">{n.pinned && <Icon name="pin" width={14} height={14} aria-label="Pinned" role="img" />} {n.title}</span>
+                    <span className="task-title"><IconTile icon="notes" tone="blue" /> {n.pinned && <Icon name="pin" width={14} height={14} aria-label="Pinned" role="img" />} {n.title}</span>
                     <span className="note-snippet">{n.body.slice(0, 90) || "No text"}</span>
                     <span className="task-meta">
                       {n.folder && <span className="chip">{n.folder}</span>}

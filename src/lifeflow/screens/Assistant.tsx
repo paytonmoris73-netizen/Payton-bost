@@ -213,6 +213,12 @@ export function Assistant() {
                 {mode === "learn" && <p>Pick a topic, then choose how you'd like to learn it.</p>}
                 {mode === "myday" && <p>This sends your events, open tasks and homework titles to the assistant, then summarises them.</p>}
                 {mode === "talk" && <p>Pick a prompt or write your own.{ready ? "" : " Suggestions fill the box; sending needs the setup above."}</p>}
+                {mode === "talk" && (
+                  <div className="orb-wrap">
+                    <button type="button" className="mic-orb" aria-label="Start a voice conversation" disabled={!ready || !micOk} onClick={() => setVoiceOpen(true)}><Icon name="mic" width={34} height={34} /></button>
+                    <span className="field-hint">{!ready ? "Voice needs the assistant to be set up." : micOk ? "Tap to talk" : "Voice isn't supported in this browser."}</span>
+                  </div>
+                )}
                 <div className="actions-row">
                   {mode === "myday" && <Button variant="primary" disabled={!ready || busy} onClick={() => void send("Give me a short briefing for today.", { forceContext: true })}>Brief me on my day</Button>}
                   {SUGGESTIONS[mode].map((s) => <Button key={s} size="sm" onClick={() => { setInput(s); box.current?.focus(); }}>{s}</Button>)}

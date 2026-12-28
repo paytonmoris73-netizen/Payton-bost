@@ -2,7 +2,7 @@ import { authHeaders } from "../data/supabase/client";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { actions, newId, nowIso, useData } from "../data/store";
 import { SUBJECTS, type Homework as HW, type HomeworkStatus, type Subject } from "../data/types";
-import { formatDate } from "../lib/dates";
+import { addDays, formatDate } from "../lib/dates";
 import { setAssistantPrefill } from "../lib/handoff";
 import { hrefFor, useRouteParam } from "../lib/route";
 import { useNow } from "../lib/useNow";
@@ -12,6 +12,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { SelectField, TextArea, TextField } from "../ui/Field";
 import { Glass } from "../ui/Glass";
 import { Icon } from "../ui/Icon";
+import { IconTile } from "../ui/IconTile";
 import { PageHead } from "../ui/PageHead";
 
 const STATUS_LABEL: Record<HomeworkStatus, string> = { todo: "To do", doing: "In progress", done: "Done" };
@@ -23,13 +24,22 @@ const blank = (): Draft => ({ id: null, title: "", subject: "Mathematics", class
 const toDraft = (h: HW): Draft => ({ id: h.id, title: h.title, subject: h.subject, className: h.className, dueDate: h.dueDate ?? "", status: h.status, details: h.details, workspace: h.workspace, attachments: h.attachments, taskId: h.taskId });
 const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
+const TONES: Record<string, "blue" | "green" | "purple" | "orange" | "pink" | "teal"> = {
+  Mathematics: "pink", Science: "teal", English: "purple", History: "orange", Languages: "green",
+};
+function dueWords(date: string, today: string) {
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  return formatDate(date, { weekday: "short", month: "short", day: "numeric" });
+}
+
 export function Homework() {
   const { homework, tasks, settings } = useData();
   const { today } = useNow(settings.timeZone);
   const param = useRouteParam();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [subject, setSubject] = useState<Subject | "all">("all");
-  const [status, setStatus] = useState<HomeworkStatus | "open" | "all">("open");
+  const [status, setStatus] = useState<HomeworkStatus | "open" | "all">("all");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -78,16 +88,16 @@ export function Homework() {
       <PageHead eyebrow="Homework" title="Your assignments" sub={`${homework.filter((h) => h.status !== "done").length} open`}
         actions={<Button variant="primary" icon="plus" onClick={() => { setDraft(blank()); setError(null); }}>Add assignment</Button>} />
       <div className="split" data-editing={draft !== null}>
-        <Glass className="split-list" pad="sm">
-          <div className="task-toolbar-row" style={{ marginBottom: 12 }}>
-            <div className="field"><label className="sr-only" htmlFor="hw-s">Subject</label>
-              <select id="hw-s" className="input" value={subject} onChange={(e) => setSubject(e.target.value as Subject | "all")}>
-                <option value="all">All subjects</option>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
-            <div className="field"><label className="sr-only" htmlFor="hw-st">Status</label>
-              <select id="hw-st" className="input" value={status} onChange={(e) => setStatus(e.target.value as HomeworkStatus | "open" | "all")}>
-                <option value="open">Open</option><option value="all">Everything</option>
-                {(Object.keys(STATUS_LABEL) as HomeworkStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select></div>
+        <div className="split-list stack">
+        <Glass pad="sm">
+          <div className="segmented" role="group" aria-label="Show assignments" style={{ marginBottom: 12 }}>
+            {([["all", "All"], ["open", "Pending"], ["done", "Completed"]] as const).map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={status === v} onClick={() => setStatus(v)}>{l}</button>
+            ))}
           </div>
+          <div className="field" style={{ marginBottom: 12 }}><label className="sr-only" htmlFor="hw-s">Subject</label>
+            <select id="hw-s" className="input" value={subject} onChange={(e) => setSubject(e.target.value as Subject | "all")}>
+              <option value="all">All subjects</option>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
           {visible.length === 0 ? (
             <EmptyState title={homework.length === 0 ? "No assignments yet" : "Nothing here"}
               actions={homework.length === 0 ? <Button variant="primary" icon="plus" onClick={() => setDraft(blank())}>Add an assignment</Button> : undefined}>
@@ -97,19 +107,30 @@ export function Homework() {
             <ul className="task-list">
               {visible.map((h) => (
                 <li key={h.id}>
-                  <button className="note-item" aria-current={draft?.id === h.id} onClick={() => { setDraft(toDraft(h)); setError(null); }}>
-                    <span className="task-title">{h.title}</span>
-                    <span className="task-meta">
-                      <span className="chip">{h.subject}</span><span className="chip">{STATUS_LABEL[h.status]}</span>
-                      {h.dueDate && <span className={h.status !== "done" && h.dueDate < today ? "overdue" : undefined}>{h.status !== "done" && h.dueDate < today ? "Overdue · " : "Due "}{formatDate(h.dueDate, { month: "short", day: "numeric" })}</span>}
-                      {h.demo && <span className="chip chip--demo">Demo</span>}
+                  <button className="note-item hw-row" aria-current={draft?.id === h.id} onClick={() => { setDraft(toDraft(h)); setError(null); }}>
+                    <IconTile icon="homework" tone={TONES[h.subject] ?? "blue"} />
+                    <span className="hw-body">
+                      <span className="task-title">{h.title}</span>
+                      <span className="task-meta">
+                        {h.dueDate && <span className={h.status !== "done" && h.dueDate < today ? "overdue" : undefined}>{h.status === "done" ? "Done" : h.dueDate < today ? "Overdue · " : "Due "}{h.status === "done" ? "" : dueWords(h.dueDate, today)}</span>}
+                        <span className="chip">{h.subject}</span>
+                        {h.demo && <span className="chip chip--demo">Demo</span>}
+                      </span>
                     </span>
+                    {h.status !== "done" && h.dueDate && h.dueDate <= today ? <span className="hw-flag" aria-label="Due today or overdue">!</span> : <Icon name="chevronRight" className="hw-chev" />}
                   </button>
                 </li>
               ))}
             </ul>
           )}
         </Glass>
+        <Glass className="split-scan" tone="strong">
+          <span className="scan-ic"><Icon name="camera" width={30} height={30} /></span>
+          <h2 className="section-title">Scan homework</h2>
+          <p className="page-sub">Take a photo or upload your assignment, then read its text with the assistant when it is set up.</p>
+          <Button variant="primary" onClick={() => { setDraft(blank()); setError(null); }}>Scan now</Button>
+        </Glass>
+        </div>
 
         <Glass className="split-detail">
           {!draft ? <EmptyState title="Select or add an assignment">Its details, your working space and files open here.</EmptyState> : (

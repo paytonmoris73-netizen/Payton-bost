@@ -7,6 +7,7 @@ import { useNow } from "../lib/useNow";
 import { BarChart } from "../ui/BarChart";
 import { EmptyState } from "../ui/EmptyState";
 import { Glass } from "../ui/Glass";
+import { IconTile } from "../ui/IconTile";
 import { PageHead } from "../ui/PageHead";
 import { ProgressRing } from "../ui/ProgressRing";
 
@@ -38,6 +39,10 @@ export function Insights() {
   }, [tasks, habits, sessions, homework, settings.timeZone, settings.weekStartsOn, today]);
 
   const activeGoals = goals.filter((g) => !g.completed);
+  const goalAvg = (() => {
+    const ps = activeGoals.map((g) => goalProgress(g, tasks)).filter((x): x is NonNullable<typeof x> => x !== null && x.total > 0);
+    return ps.length ? ps.reduce((n, p) => n + p.pct, 0) / ps.length : null;
+  })();
   const hasActivity = tasks.length + habits.length + sessions.length + goals.length + homework.length > 0;
 
   if (!hasActivity) {
@@ -45,7 +50,7 @@ export function Insights() {
       <div className="page">
         <PageHead eyebrow="Insights" title="Your activity" />
         <Glass><EmptyState title="Nothing to show yet" actions={<a className="btn btn--primary" href={hrefFor("tasks")}>Add a task</a>}>
-          Insights are calculated only from what you do in the app: tasks you finish, habits you tick, study sessions and goal progress. Use LifeFlow for a bit and they will appear here.
+          Insights are calculated only from what you do in the app: tasks you finish, habits you tick, study sessions and goal progress. Use NovaLife for a bit and they will appear here.
         </EmptyState></Glass>
       </div>
     );
@@ -54,29 +59,29 @@ export function Insights() {
   return (
     <div className="page">
       <PageHead eyebrow="Insights" title="Your activity" sub="Last 7 days, calculated from your own data." />
-      <div className="card-grid">
-        <Glass aria-labelledby="i-tasks">
-          <h2 className="section-title" id="i-tasks">Tasks completed</h2>
-          <p className="page-sub" style={{ marginBottom: 8 }}>{stats.completedWeek} in the last 7 days</p>
-          <BarChart data={stats.completedBy} label="Tasks completed per day" unit="tasks" />
+      <div className="stat-tiles">
+        <Glass className="stat" aria-label="Tasks completed">
+          <IconTile icon="tasks" tone="green" />
+          <div><span className="stat-l">Tasks completed</span><strong className="stat-n">{stats.completedWeek}</strong><span className="stat-s">last 7 days</span></div>
+          <div className="stat-chart"><BarChart data={stats.completedBy} label="Tasks completed per day" unit="tasks" /></div>
         </Glass>
-
+        <Glass className="stat" aria-label="Study sessions">
+          <IconTile icon="study" tone="purple" />
+          <div><span className="stat-l">Study sessions</span><strong className="stat-n">{stats.weekSessions}</strong><span className="stat-s">{stats.answered > 0 ? `${Math.round((stats.correct / stats.answered) * 100)}% right` : "last 7 days"}</span></div>
+        </Glass>
+        <Glass className="stat" aria-label="Goal progress">
+          <IconTile icon="goals" tone="orange" />
+          <div><span className="stat-l">Goal progress</span><strong className="stat-n">{goalAvg === null ? "–" : `${Math.round(goalAvg * 100)}%`}</strong><span className="stat-s">{activeGoals.length} active {activeGoals.length === 1 ? "goal" : "goals"}</span></div>
+          {goalAvg !== null && <ProgressRing value={goalAvg} size={64} label={`Average goal progress ${Math.round(goalAvg * 100)} percent`} />}
+        </Glass>
+      </div>
+      <div className="card-grid">
         <Glass aria-labelledby="i-habits">
           <h2 className="section-title" id="i-habits" style={{ marginBottom: 8 }}>Habits this week</h2>
           {stats.due === 0 ? <p className="page-sub">No habits are due yet this week.</p> : (
             <div className="progress-wrap">
               <ProgressRing value={stats.done / stats.due} label={`${stats.done} of ${stats.due} habit check-ins done`} />
               <div className="progress-text"><strong>{stats.done} of {stats.due}</strong><span className="page-sub">planned check-ins done so far</span></div>
-            </div>
-          )}
-        </Glass>
-
-        <Glass aria-labelledby="i-study">
-          <h2 className="section-title" id="i-study" style={{ marginBottom: 8 }}>Study</h2>
-          {stats.weekSessions === 0 ? <p className="page-sub">No study sessions in the last 7 days.</p> : (
-            <div className="progress-text">
-              <strong>{stats.weekSessions} {stats.weekSessions === 1 ? "session" : "sessions"}</strong>
-              <span className="page-sub">{stats.answered > 0 ? `${stats.correct} of ${stats.answered} answers or cards right (${Math.round((stats.correct / stats.answered) * 100)}%)` : ""}</span>
             </div>
           )}
         </Glass>

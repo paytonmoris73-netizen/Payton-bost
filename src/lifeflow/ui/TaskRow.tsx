@@ -35,6 +35,7 @@ export const TaskRow = memo(function TaskRow({ task, today, onOpen }: { task: Ta
           {task.demo && <span className="chip chip--demo">Demo</span>}
         </div>
       </button>
+      <Icon name="star" className="prio-star" data-p={task.priority} aria-hidden="true" />
     </li>
   );
 });

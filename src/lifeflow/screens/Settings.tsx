@@ -83,7 +83,7 @@ export function Settings() {
             <label className="check"><input type="checkbox" checked={settings.speakReplies} onChange={(e) => actions.updateSettings({ speakReplies: e.target.checked })} /> Read assistant replies aloud automatically</label>
             <label className="check"><input type="checkbox" checked={settings.sounds} onChange={(e) => actions.updateSettings({ sounds: e.target.checked })} /> Soft sound when you complete something</label>
             <label className="check"><input type="checkbox" checked={settings.haptics} onChange={(e) => actions.updateSettings({ haptics: e.target.checked })} /> Gentle vibration on supported phones</label>
-            <p className="field-hint">Uses your browser's built-in speech. Voice choice and speed are in the voice conversation window. Microphone access is only requested when you press Start listening, and LifeFlow never records or keeps audio.</p>
+            <p className="field-hint">Uses your browser's built-in speech. Voice choice and speed are in the voice conversation window. Microphone access is only requested when you press Start listening, and NovaLife never records or keeps audio.</p>
           </Glass>
 
           <Glass aria-labelledby="data-h">

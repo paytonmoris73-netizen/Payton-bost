@@ -40,49 +40,51 @@ export function buildDemoData(today: string): {
   const id = () => crypto.randomUUID();
   const card = (front: string, back: string) => ({ id: id(), front, back });
   const q = (prompt: string, options: string[], answer: number) => ({ id: id(), prompt, options, answer });
+  const note = (title: string, folder: string, body: string, pinned = false): Note => ({
+    id: id(), title, folder, subject: "", tags: [], pinned, createdAt: now, updatedAt: now, demo: true, body,
+  });
   return {
     tasks: [
-      task({ title: "Finish science lab write-up", category: "school", priority: "high", dueDate: addDays(today, 1) }),
-      task({ title: "Reply to project feedback", category: "work", priority: "medium", dueDate: today }),
-      task({ title: "Read chapter 4", category: "school", priority: "low", dueDate: today }),
-      task({ title: "Book dentist appointment", category: "personal", priority: "medium", dueDate: addDays(today, 3) }),
-      task({ title: "Hand in expense report", category: "work", priority: "high", dueDate: addDays(today, -1) }),
-      task({ title: "Water the plants", category: "personal", priority: "low", dueDate: today, repeat: "weekly" }),
+      task({ title: "Finish Science Homework", category: "school", priority: "high", dueDate: today, done: true, completedAt: now }),
+      task({ title: "Study for Spanish Test", category: "school", priority: "high", dueDate: today }),
+      task({ title: "Clean Room", category: "personal", priority: "low", dueDate: addDays(today, 1) }),
+      task({ title: "Plan for Weekend", category: "personal", priority: "low", dueDate: addDays(today, 5) }),
+      task({ title: "Reply to project feedback", category: "work", priority: "medium", dueDate: addDays(today, 2) }),
     ],
     events: [
-      event({ title: "Morning run", date: today, start: 7 * 60, end: 7 * 60 + 45, category: "personal", repeat: "daily" }),
-      event({ title: "Mathematics class", date: today, start: 9 * 60 + 30, end: 10 * 60 + 30, category: "school", location: "Room 204" }),
-      event({ title: "Study session: chemistry", date: today, start: 14 * 60, end: 15 * 60 + 30, category: "school" }),
-      event({ title: "Project sync", date: today, start: 16 * 60, end: 16 * 60 + 30, category: "work", location: "Video call" }),
-      event({ title: "Dinner with family", date: addDays(today, 1), start: 18 * 60 + 30, end: 20 * 60, category: "personal" }),
+      event({ title: "Math Class", date: today, start: 10 * 60, end: 11 * 60, category: "school", location: "Room 101" }),
+      event({ title: "Lunch Break", date: today, start: 12 * 60, end: 12 * 60 + 45, category: "personal" }),
+      event({ title: "Study Session", date: today, start: 13 * 60, end: 15 * 60, category: "projects", location: "Library" }),
+      event({ title: "Workout", date: today, start: 18 * 60, end: 19 * 60, category: "work", location: "Gym" }),
       event({ title: "History exam", date: addDays(today, 4), start: 10 * 60, end: 12 * 60, category: "school", description: "Chapters 1 to 6." }),
-      event({ title: "Team planning day", date: addDays(today, 6), allDay: true, category: "work" }),
     ],
     notes: [
-      { id: id(), title: "Chemistry: reaction types", folder: "School", subject: "Science", tags: ["chemistry", "revision"], pinned: true, createdAt: now, updatedAt: now, demo: true,
-        body: "Five common reaction types:\n\n- Synthesis: A + B -> AB\n- Decomposition: AB -> A + B\n- Single replacement\n- Double replacement\n- Combustion" },
-      { id: id(), title: "Ideas for the weekend", folder: "", subject: "", tags: ["personal"], pinned: false, createdAt: now, updatedAt: now, demo: true,
-        body: "Long walk, cook something new, call grandparents." },
+      note("Math Formulas", "School", "Important formulas for algebra:\n\n- Quadratic formula\n- Difference of squares\n- Slope of a line", true),
+      note("Study Tips", "School", "Best ways to study: short sessions, active recall, regular breaks."),
+      note("Weekend plans", "Personal", "Long walk, cook something new."),
+      note("Project ideas", "Ideas", "A small garden planner."),
     ],
     goals: [
-      { id: id(), title: "Read 12 books this year", description: "One a month, mixed fiction and non-fiction.", targetDate: addDays(today, 180), completed: false, createdAt: now, demo: true, taskIds: [],
-        milestones: [{ id: id(), title: "Finish book 1", done: true }, { id: id(), title: "Finish book 3", done: false }, { id: id(), title: "Finish book 6", done: false }] },
+      { id: id(), title: "Get an A in Math", description: "Steady practice until the exam.", targetDate: addDays(today, 60), completed: false, createdAt: now, demo: true, taskIds: [],
+        milestones: [{ id: id(), title: "Study for test", done: true }, { id: id(), title: "Complete practice problems", done: true }, { id: id(), title: "Review key concepts", done: true }, { id: id(), title: "Take the final exam", done: false }] },
     ],
     habits: [
-      { id: id(), title: "Morning stretch", group: "morning", days: [0, 1, 2, 3, 4, 5, 6], paused: false, completions: [today, addDays(today, -1)], createdAt: now, demo: true },
-      { id: id(), title: "Read for 20 minutes", group: "evening", days: [1, 2, 3, 4, 5], paused: false, completions: [], createdAt: now, demo: true },
+      { id: id(), title: "Morning Routine", group: "morning", days: [0, 1, 2, 3, 4, 5, 6], paused: false, completions: [today, addDays(today, -1)], createdAt: now, demo: true },
+      { id: id(), title: "Evening Routine", group: "evening", days: [0, 1, 2, 3, 4, 5, 6], paused: false, completions: [addDays(today, -1)], createdAt: now, demo: true },
+      { id: id(), title: "Read 20 min", group: "anytime", days: [0, 1, 2, 3, 4, 5, 6], paused: false, completions: [today, addDays(today, -1), addDays(today, -2), addDays(today, -3), addDays(today, -4), addDays(today, -5), addDays(today, -6)], createdAt: now, demo: true },
     ],
     decks: [
-      { id: id(), title: "Spanish: greetings", subject: "Languages", createdAt: now, demo: true,
-        cards: [card("Hola", "Hello"), card("Buenos días", "Good morning"), card("¿Cómo estás?", "How are you?"), card("Gracias", "Thank you")] },
+      { id: id(), title: "Algebra Review", subject: "Mathematics", createdAt: now, demo: true,
+        cards: [card("x^2 - y^2", "(x - y)(x + y)"), card("Slope formula", "(y2 - y1) / (x2 - x1)"), card("Quadratic formula", "x = (-b ± √(b² - 4ac)) / 2a")] },
     ],
     quizzes: [
-      { id: id(), title: "Geography basics", subject: "Geography", createdAt: now, demo: true,
-        questions: [q("Which is the longest river in South America?", ["Amazon", "Orinoco", "Paraná"], 0), q("What is the capital of Australia?", ["Sydney", "Canberra", "Melbourne"], 1)] },
+      { id: id(), title: "Algebra quiz", subject: "Mathematics", createdAt: now, demo: true,
+        questions: [q("What is 3x + 2x?", ["5x", "6x", "5x²"], 0), q("Solve x + 4 = 9", ["x = 4", "x = 5", "x = 13"], 1)] },
     ],
     homework: [
-      { id: id(), title: "Algebra worksheet 5", subject: "Mathematics", className: "Maths 9B", dueDate: addDays(today, 2), status: "doing", details: "Questions 1 to 12.",
-        workspace: "Stuck on question 7: factorising x^2 + 5x + 6.", attachments: [], taskId: null, createdAt: now, demo: true },
+      { id: id(), title: "Math Worksheet", subject: "Mathematics", className: "Math", dueDate: today, status: "doing", details: "Questions 1 to 12.", workspace: "", attachments: [], taskId: null, createdAt: now, demo: true },
+      { id: id(), title: "Science Project", subject: "Science", className: "Science", dueDate: addDays(today, 1), status: "todo", details: "", workspace: "", attachments: [], taskId: null, createdAt: now, demo: true },
+      { id: id(), title: "English Essay", subject: "English", className: "English", dueDate: addDays(today, 4), status: "todo", details: "", workspace: "", attachments: [], taskId: null, createdAt: now, demo: true },
     ],
   };
 }

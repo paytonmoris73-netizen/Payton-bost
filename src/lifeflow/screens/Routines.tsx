@@ -7,6 +7,7 @@ import { habitWeek } from "../lib/progress";
 import { useRouteParam } from "../lib/route";
 import { useNow } from "../lib/useNow";
 import { Button } from "../ui/Button";
+import { IconTile } from "../ui/IconTile";
 import { ConfirmButton } from "../ui/ConfirmButton";
 import { Dialog } from "../ui/Dialog";
 import { EmptyState } from "../ui/EmptyState";
@@ -38,11 +39,17 @@ export function Routines() {
   const doneToday = active.filter((h) => h.completions.includes(today) && h.days.includes(new Date(today + "T00:00:00Z").getUTCDay())).length;
   const dueToday = active.filter((h) => h.days.includes(new Date(today + "T00:00:00Z").getUTCDay())).length;
 
+  const [tab, setTab] = useState<"routines" | "habits">("routines");
   return (
     <div className="page">
       <PageHead eyebrow="Routines" title="Habits that fit your week"
         sub={dueToday > 0 ? `${doneToday} of ${dueToday} planned for today done. Missing a day is fine: just pick it up again.` : "Nothing planned for today."}
         actions={<Button variant="primary" icon="plus" onClick={() => setEditing("new")}>New habit</Button>} />
+
+      <div className="segmented" role="tablist" aria-label="Routines or habits">
+        <button type="button" role="tab" aria-selected={tab === "routines"} onClick={() => setTab("routines")}>My routines</button>
+        <button type="button" role="tab" aria-selected={tab === "habits"} onClick={() => setTab("habits")}>Habits</button>
+      </div>
 
       {habits.length === 0 ? (
         <Glass>
@@ -51,7 +58,7 @@ export function Routines() {
           </EmptyState>
         </Glass>
       ) : (
-        HABIT_GROUPS.map((g) => {
+        HABIT_GROUPS.filter((g) => (tab === "routines" ? g !== "anytime" : g === "anytime")).map((g) => {
           const list = habits.filter((h) => h.group === g);
           if (list.length === 0) return null;
           return (
@@ -63,13 +70,19 @@ export function Routines() {
                   return (
                     <Glass key={h.id} tone="strong" pad="sm" as="article" aria-label={h.title} style={h.paused ? { opacity: 0.7 } : undefined}>
                       <div className="habit-head">
-                        <div style={{ minWidth: 0 }}>
+                        <IconTile icon={g === "morning" ? "today" : g === "evening" ? "moon" : "tasks"} tone={g === "morning" ? "orange" : g === "evening" ? "purple" : "green"} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <strong>{h.title}</strong>
                           <p className="page-sub">
                             {h.paused ? "Paused" : w.due > 0 ? `This week: ${w.done} of ${w.due} so far` : "Nothing due yet this week"}
                             {h.demo && <> · <span className="chip chip--demo">Demo</span></>}
                           </p>
                         </div>
+                        {(() => {
+                          const td = w.days.find((d) => d.date === today);
+                          const can = !!td && td.scheduled && !h.paused;
+                          return <button type="button" role="switch" className="switch" aria-checked={!!td?.done} disabled={!can} aria-label={`${h.title}: done today`} onClick={() => td && toggle(h, today)}><span /></button>;
+                        })()}
                         <div className="actions-row">
                           <Button size="sm" icon="edit" onClick={() => setEditing(h)}>Edit</Button>
                           <Button size="sm" onClick={() => actions.save("habits", { ...h, paused: !h.paused })}>{h.paused ? "Resume" : "Pause"}</Button>
