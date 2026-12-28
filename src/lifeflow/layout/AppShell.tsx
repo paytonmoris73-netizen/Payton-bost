@@ -13,7 +13,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const storageError = useStorageError();
   const collapsed = settings.sidebarCollapsed;
 
-  const PRIMARY = ["today", "planner", "tasks", "assistant"] as const;
+  const PRIMARY = ["today", "planner", "assistant", "study"] as const;
   const bottom = [
     ...NAV.filter((n) => (PRIMARY as readonly string[]).includes(n.route)).sort((x, y) => PRIMARY.indexOf(x.route as never) - PRIMARY.indexOf(y.route as never)),
     { route: "more" as const, label: "More", icon: "more" as const },
@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     bottom.map((n) => (
       <a key={n.route} href={hrefFor(n.route)} aria-current={(n.route === "more" ? moreActive : route === n.route) ? "page" : undefined}>
         <Icon name={n.icon} />
-        <span className="nav-label">{n.label}</span>
+        <span className="nav-label">{n.route === "assistant" ? "AI" : n.label}</span>
       </a>
     ));
 

@@ -1,0 +1,85 @@
+/*
+ * Flat theme. Loaded last. Replaces the glass-and-sunset look with plain solid
+ * surfaces, hairline borders, system fonts and a single accent colour, so every
+ * screen follows the tokens above without changing any component.
+ */
+:root {
+  --font-body: system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-body);
+  --text-2xl: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-lg: 1.0625rem;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --glass-blur: 0px;
+  --glass-saturate: 1;
+  --bottom-nav-h: 56px;
+}
+:root, :root[data-theme="light"] {
+  --sky-top: #f2f2f7; --sky-mid: #f2f2f7; --sky-low: #f2f2f7;
+  --text: #16181d; --text-soft: #4b5160; --text-faint: #636a78;
+  --accent: #2456d6; --accent-hover: #1c46b3; --accent-soft: rgba(36, 86, 214, 0.1); --on-accent: #fff;
+  --secondary: #2456d6; --secondary-soft: rgba(36, 86, 214, 0.08);
+  --glass-bg: #ffffff; --glass-bg-strong: #ffffff; --glass-bg-subtle: #eceef3;
+  --glass-border: #e1e4ea; --glass-edge: #e1e4ea; --glass-highlight: transparent;
+  --shadow-sm: none; --shadow-md: 0 1px 2px rgba(20, 24, 40, 0.06); --shadow-lg: 0 8px 28px rgba(20, 24, 40, 0.18);
+  --focus: #2456d6;
+}
+:root[data-theme="dark"] {
+  --sky-top: #0e1013; --sky-mid: #0e1013; --sky-low: #0e1013;
+  --text: #f1f2f5; --text-soft: #b4b9c6; --text-faint: #8e95a5;
+  --accent: #7aa2ff; --accent-hover: #9bb9ff; --accent-soft: rgba(122, 162, 255, 0.14); --on-accent: #0b1020;
+  --secondary: #7aa2ff; --secondary-soft: rgba(122, 162, 255, 0.12);
+  --glass-bg: #181b21; --glass-bg-strong: #181b21; --glass-bg-subtle: #22262e;
+  --glass-border: #2a2e37; --glass-edge: #2a2e37; --glass-highlight: transparent;
+  --shadow-sm: none; --shadow-md: none; --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --focus: #9bb9ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --sky-top: #0e1013; --sky-mid: #0e1013; --sky-low: #0e1013;
+    --text: #f1f2f5; --text-soft: #b4b9c6; --text-faint: #8e95a5;
+    --accent: #7aa2ff; --accent-hover: #9bb9ff; --accent-soft: rgba(122, 162, 255, 0.14); --on-accent: #0b1020;
+    --secondary: #7aa2ff; --secondary-soft: rgba(122, 162, 255, 0.12);
+    --glass-bg: #181b21; --glass-bg-strong: #181b21; --glass-bg-subtle: #22262e;
+    --glass-border: #2a2e37; --glass-edge: #2a2e37; --glass-highlight: transparent;
+    --shadow-sm: none; --shadow-md: none; --shadow-lg: 0 8px 28px rgba(0, 0, 0, 0.6);
+    --focus: #9bb9ff;
+  }
+}
+
+body { background: var(--sky-top); }
+.backdrop { display: none; }
+.glass, .glass--subtle, .glass--flat { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border: 1px solid var(--glass-border); }
+.glass--subtle { background: var(--glass-bg-subtle); border-color: transparent; }
+
+.page-title { font-weight: 700; letter-spacing: -0.02em; }
+.section-title, .agenda-day h3, .planner-title { font-weight: 600; }
+.brand-name { font-family: var(--font-body); font-weight: 700; }
+.briefing p, .run-text, .ring-label, .progress-text strong, .upcoming-date b, .week-col-head b { font-family: var(--font-body); }
+.briefing p { font-size: var(--text-md); }
+.eyebrow { letter-spacing: 0.04em; }
+
+.btn { box-shadow: none; }
+.btn:active { transform: none; opacity: 0.85; }
+.btn--glass { box-shadow: none; }
+button.event-card:hover { transform: none; box-shadow: none; }
+.task-row, .event-card, .note-item { box-shadow: none; }
+.nav-link[aria-current="page"] { box-shadow: none; background: var(--accent-soft); color: var(--accent); }
+.logo { border-radius: 8px; }
+
+/* Phone: docked tab bar like a native app */
+@media (max-width: 639px) {
+  .main { padding: var(--space-4) var(--space-4) calc(var(--bottom-nav-h) + var(--space-5) + env(safe-area-inset-bottom)); }
+  .bottom-nav {
+    left: 0; right: 0; bottom: 0; height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+    padding: 0 0 env(safe-area-inset-bottom); gap: 0; border-radius: 0;
+    border: 0; border-top: 1px solid var(--glass-border); background: var(--glass-bg);
+  }
+  .bottom-nav a { border-radius: 0; font-weight: 600; color: var(--text-faint); gap: 3px; }
+  .bottom-nav a[aria-current="page"] { background: none; box-shadow: none; color: var(--accent); }
+  .glass--pad { padding: var(--space-4); }
+  .page-title { font-size: 1.625rem; }
+}
+@media (max-width: 639px) { .planner-title { font-size: var(--text-lg); } }

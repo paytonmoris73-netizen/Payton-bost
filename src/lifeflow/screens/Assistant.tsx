@@ -173,7 +173,7 @@ export function Assistant() {
 
       {status.state === "loading" && <Glass><p className="page-sub">Checking the assistant…</p></Glass>}
       {status.state === "offline" && (
-        <div className="banner banner--error" role="alert"><span className="grow"><strong>The assistant server can't be reached.</strong> Start the app with <code>npm run dev</code> (it runs the API alongside the page). Your conversations are still saved here.</span></div>
+        <div className="banner banner--error" role="alert"><span className="grow"><strong>The assistant server can't be reached.</strong> The AI only works when the app is run with its server (<code>npm run dev</code>). This copy runs without one, so replies are not available. Your conversations are still saved here.</span></div>
       )}
       {status.state === "ready" && !status.configured && (
         <Glass tone="strong" aria-labelledby="setup-h">

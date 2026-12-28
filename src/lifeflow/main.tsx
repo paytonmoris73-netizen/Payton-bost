@@ -8,6 +8,7 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/layout.css";
 import "./styles/auth.css";
+import "./styles/flat.css";
 
 document.title = BRAND.documentTitle;
 startCloudSync(); // no-op unless Supabase is configured
