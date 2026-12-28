@@ -29,7 +29,7 @@
 
 /* Title row on phones: icon tile, title, round button */
 .m-head { display: none; }
-@media (max-width: 639px) {
+@media all {
   :root[data-theme="dark"] .main { padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) calc(var(--bottom-nav-h) + var(--space-6) + env(safe-area-inset-bottom)); }
   .m-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
   .m-tile {
@@ -111,7 +111,7 @@
 .progress-bars { flex: 1 1 130px; min-width: 110px; margin-left: auto; }
 .progress-bars svg text, .stat-chart svg text { display: none; }
 .progress-wrap { flex-wrap: nowrap; }
-@media (max-width: 639px) {
+@media all {
   .today-grid, .today-col { display: contents; }
   .t-day { order: 1; } .t-progress { order: 2; } .t-quick { order: 3; } .t-tasks { order: 4; } .t-brief { order: 5; } .t-upcoming { order: 6; }
   .today-head { order: 0; }
@@ -127,7 +127,7 @@
 
 /* ================= Planner ================= */
 .planner-bar { justify-content: center; }
-@media (max-width: 639px) {
+@media all {
   .planner-nav { width: 100%; justify-content: space-between; }
   .planner-title { flex: 1; text-align: center; }
   .planner-nav .btn:not(.icon-btn) { display: none; }
@@ -163,7 +163,7 @@
 /* ================= Tasks ================= */
 .prio-star { margin-left: auto; width: 20px; height: 20px; color: var(--text-faint); fill: none; flex: none; align-self: center; }
 .prio-star[data-p="high"] { color: #ffc24a; fill: #ffc24a; }
-@media (max-width: 639px) { .task-row .prio { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+@media all { .task-row .prio { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 
 /* ================= Routines ================= */
 .habit-head { align-items: center; flex-wrap: wrap; }
@@ -217,7 +217,7 @@
   .page > *, .route-enter { animation: none; }
 }
 
-@media (max-width: 639px) {
+@media all {
   .chat-main { grid-template-rows: minmax(400px, 64vh) auto; }
   .chat-scroll .empty { padding: var(--space-4) var(--space-2); gap: var(--space-2); }
 }
@@ -230,3 +230,119 @@ body { overscroll-behavior-y: none; -webkit-user-select: none; user-select: none
 input, textarea, select, .rich, .msg, .note-snippet, .editor { -webkit-user-select: text; user-select: text; }
 @media (display-mode: standalone) { .main { padding-top: calc(var(--space-3) + env(safe-area-inset-top)); } }
 .main:focus, .main:focus-visible { outline: none; }
+
+/* ================= NovaLife is a phone app: one phone-sized column at every width ================= */
+html, body { height: 100%; }
+.device { position: relative; width: 100%; max-width: 430px; height: 100dvh; margin: 0 auto; overflow: hidden; }
+.device > .shell { height: 100%; overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.device > .shell::-webkit-scrollbar { display: none; }
+.device > .bottom-nav { position: absolute; }
+@media (min-width: 520px) and (min-height: 700px) {
+  body { display: grid; place-items: center; min-height: 100dvh; }
+  /* On wide screens the app is shown as a phone: a 360px layout, enlarged 1.2x like a real device screen. */
+  .device {
+    zoom: 1.2; width: 360px; max-width: 360px; height: min(760px, calc((100dvh - 40px) / 1.2)); border-radius: 38px;
+    border: 1px solid rgba(255,255,255,0.28);
+    box-shadow: 0 0 0 7px rgba(8, 10, 30, 0.55), 0 30px 80px rgba(0, 0, 0, 0.55); isolation: isolate; background: transparent;
+  }
+}
+.dialog { max-width: 430px; }
+.dialog-scrim { justify-items: center; }
+
+/* ================= Fidelity pass: bigger type, richer sky, brighter glass ================= */
+html { font-size: 106.25%; }
+:root[data-theme="dark"] {
+  --hill-far: #3a3868; --hill-mid: #25254f; --hill-near: #14142f;
+  --glass-bg: linear-gradient(160deg, rgba(120, 128, 200, 0.34), rgba(60, 64, 120, 0.3));
+  --glass-bg-strong: rgba(72, 78, 140, 0.5);
+  --glass-border: rgba(255, 255, 255, 0.3);
+  --radius-lg: 26px; --radius-md: 18px;
+}
+:root[data-theme="dark"] .backdrop {
+  background:
+    radial-gradient(ellipse 85% 30% at 25% 10%, rgba(150, 175, 255, 0.4), transparent 70%),
+    radial-gradient(ellipse 60% 22% at 85% 24%, rgba(210, 150, 200, 0.38), transparent 70%),
+    radial-gradient(ellipse 95% 26% at 45% 58%, rgba(236, 170, 160, 0.42), transparent 70%),
+    linear-gradient(180deg, #131a47 0%, #2a2f69 32%, #5a527f 58%, #a37e8d 84%, #cba293 100%);
+}
+:root[data-theme="dark"] .backdrop svg { display: block; height: 34%; opacity: 0.95; }
+:root[data-theme="dark"] .backdrop::before { opacity: 0.15; }
+:root[data-theme="dark"] .glass {
+  background: var(--glass-bg); border: 1px solid var(--glass-border);
+  box-shadow: 0 14px 34px rgba(6, 8, 34, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+}
+.m-head { margin-bottom: var(--space-4); }
+.m-tile { width: 46px !important; height: 46px !important; border-radius: 14px !important; }
+.m-tile .icon { width: 24px; height: 24px; }
+.m-title { font-size: 1.55rem !important; font-weight: 600 !important; }
+.m-round { width: 40px !important; height: 40px !important; }
+.section-title { font-size: 1.35rem; }
+.tile { width: 42px; height: 42px; border-radius: 12px; }
+.today-head .page-title { font-size: 2.1rem !important; margin-top: var(--space-3); }
+.bottom-nav { height: 70px !important; border-radius: 30px !important; }
+.bottom-nav a { font-size: 0.75rem !important; }
+.bottom-nav a[aria-current="page"] .icon { width: 42px !important; height: 34px !important; border-radius: 14px !important; padding: 7px 10px !important; }
+.glass--pad { padding: var(--space-4) var(--space-4); }
+.page { gap: var(--space-3); }
+/* Today: compact, picture-like rows */
+.t-day .tl-item { min-height: 44px; }
+.t-day .event-card .t { font-size: 1.05rem; font-weight: 600; }
+.t-day .tl-time { font-size: 1rem; color: var(--text); }
+.t-day .event-card::before { width: 30px; height: 30px; border-radius: 9px; }
+/* compact demo banner */
+.banner--demo { padding: 6px 12px; font-size: var(--text-xs); border-radius: 14px; }
+.banner--demo .btn { min-height: 28px; font-size: var(--text-xs); }
+/* title row actions sit as slim pills */
+.page-head .quick-actions .btn { min-height: 38px; }
+.banner--demo { flex-wrap: nowrap; gap: 8px; padding: 4px 10px; }
+.banner--demo .grow { flex: 1 1 auto; font-size: 0.72rem; }
+.today-head { gap: 0; }
+.today-head .page-sub { font-size: 0.9rem; }
+.today-head .eyebrow { align-self: flex-end !important; margin-top: 4px !important; font-size: 0.8rem !important; padding: 5px 16px !important; }
+.t-day .section-head { margin-bottom: 6px; }
+.t-day .event-card { padding: 7px 0 !important; }
+.progress-bars { flex: 1 1 140px; }
+.progress-bars svg text, .stat-chart svg text { display: none; }
+.progress-wrap { gap: 12px; }
+
+/* Rows sit directly in the glass panel, divided by hairlines (no cards inside cards) */
+:root[data-theme="dark"] .glass .note-item, :root[data-theme="dark"] .glass .task-row, :root[data-theme="dark"] .glass .deck-row {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 11px 2px;
+}
+:root[data-theme="dark"] .glass .task-list { gap: 0; }
+:root[data-theme="dark"] .glass .task-list > li + li, :root[data-theme="dark"] .glass .task-list > .task-row + .task-row { border-top: 1px solid var(--glass-edge); }
+:root[data-theme="dark"] .glass .note-item[aria-current="true"] { background: var(--accent-soft); border-radius: 14px; }
+.deck-row { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; }
+.deck-thumb { width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; color: #fff; grid-row: 1 / span 2;
+  background: linear-gradient(145deg, #3a6ad8, #1d2f78); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+.deck-body { min-width: 0; }
+.deck-more { grid-column: 2 / -1; display: flex; gap: 4px; }
+.search-field { position: relative; }
+.search-field .input { padding-left: 40px; border-radius: 16px; min-height: 46px; background: rgba(255,255,255,0.1); }
+.search-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--text-soft); pointer-events: none; }
+.folder-list button { font-size: 1.05rem; min-height: 46px; }
+.folder-list button b { font-size: 1.05rem; color: var(--text); }
+.note-item .note-snippet { color: var(--text-soft); }
+
+/* Tasks / routines / goals */
+.filters summary { cursor: pointer; color: var(--text-soft); font-size: var(--text-sm); padding: 6px 2px; }
+.filters .field { margin-top: 8px; }
+.habit-more summary { cursor: pointer; color: var(--text-soft); font-size: var(--text-xs); padding: 8px 0 0; }
+.habit-head .tile { width: 52px; height: 52px; border-radius: 15px; }
+.habit-head strong { font-size: 1.1rem; }
+.goal { display: grid; gap: var(--space-3); }
+.goal-hero { display: flex; align-items: center; gap: var(--space-4); min-height: 150px; position: relative; overflow: hidden;
+  background-image: linear-gradient(90deg, rgba(40,44,100,0.55), rgba(40,44,100,0.1)), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 150' preserveAspectRatio='none'%3E%3Cpath d='M120 150L190 40l30 40 25-25 55 95z' fill='%23d9c9d6' opacity='.55'/%3E%3Cpath d='M190 40l-22 38 18-8 12 14 14-16z' fill='%23fff' opacity='.7'/%3E%3C/svg%3E");
+  background-size: cover; background-position: right bottom; }
+.goal-hero .section-title { font-size: 1.25rem; }
+:root { --ring-from: #46e08a; --ring-to: #2fcf6a; }
+.milestones { gap: 0; }
+.milestones li + li { border-top: 1px solid var(--glass-edge); }
+.milestones .check input { appearance: none; -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text-faint); display: grid; place-items: center; flex: none; background: transparent; }
+.milestones .check input:checked { background: #34c759; border-color: #34c759; }
+.milestones .check input:checked::after { content: ""; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
+.milestones .check { font-size: 1rem; }
+/* Today / tasks check circles like the picture */
+.task-check span { width: 28px; height: 28px; border-width: 2px; }
+.task-title { font-size: 1.02rem; }

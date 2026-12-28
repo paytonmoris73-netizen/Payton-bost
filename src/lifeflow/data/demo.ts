@@ -1,5 +1,5 @@
 import { addDays } from "../lib/dates";
-import type { CalendarEvent, Deck, Goal, Habit, Homework, Note, Quiz, Task } from "./types";
+import type { CalendarEvent, Deck, Goal, Habit, Homework, Note, Quiz, StudySession, Task } from "./types";
 
 /**
  * The ONLY place sample content lives. It is never loaded automatically: the user
@@ -7,7 +7,7 @@ import type { CalendarEvent, Deck, Goal, Habit, Homework, Note, Quiz, Task } fro
  * identified in the UI and removed in one click.
  */
 export function buildDemoData(today: string): {
-  tasks: Task[]; events: CalendarEvent[]; notes: Note[]; goals: Goal[]; habits: Habit[]; decks: Deck[]; quizzes: Quiz[]; homework: Homework[];
+  tasks: Task[]; events: CalendarEvent[]; notes: Note[]; goals: Goal[]; habits: Habit[]; decks: Deck[]; quizzes: Quiz[]; homework: Homework[]; sessions: StudySession[];
 } {
   const now = new Date().toISOString();
   const task = (t: Partial<Task> & Pick<Task, "title">): Task => ({
@@ -43,8 +43,25 @@ export function buildDemoData(today: string): {
   const note = (title: string, folder: string, body: string, pinned = false): Note => ({
     id: id(), title, folder, subject: "", tags: [], pinned, createdAt: now, updatedAt: now, demo: true, body,
   });
+  // Seven days of sample history so charts and rings have something to show. All flagged Demo.
+  const doneCounts = [4, 7, 5, 9, 6, 8, 3];
+  const pastDone: Task[] = doneCounts.flatMap((n, i) =>
+    Array.from({ length: n }, (_, k) => {
+      const day = addDays(today, i - 6);
+      return task({ title: `Sample task ${k + 1} (${day.slice(5)})`, category: k % 2 ? "school" : "personal", priority: "low", dueDate: day, done: true, completedAt: new Date(`${day}T${String(9 + (k % 9)).padStart(2, "0")}:30:00`).toISOString() });
+    }),
+  );
+  const sessionCounts = [1, 2, 1, 3, 2, 2, 1];
+  const sessions: StudySession[] = sessionCounts.flatMap((n, i) =>
+    Array.from({ length: n }, (_, k) => ({
+      id: id(), at: new Date(`${addDays(today, i - 6)}T${String(15 + k)}:00:00`).toISOString(), kind: (k % 2 ? "quiz" : "flashcards") as "quiz" | "flashcards",
+      title: k % 2 ? "Algebra quiz" : "Algebra Review", correct: 7 + ((i + k) % 3), total: 10, demo: true,
+    })),
+  );
   return {
+    sessions,
     tasks: [
+      ...pastDone,
       task({ title: "Finish Science Homework", category: "school", priority: "high", dueDate: today, done: true, completedAt: now }),
       task({ title: "Study for Spanish Test", category: "school", priority: "high", dueDate: today }),
       task({ title: "Clean Room", category: "personal", priority: "low", dueDate: addDays(today, 1) }),

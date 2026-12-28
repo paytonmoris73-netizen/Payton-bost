@@ -101,15 +101,16 @@ export function Study() {
             ) : (
               <ul className="task-list">
                 {decks.map((d) => (
-                  <li key={d.id} className="task-row" style={{ alignItems: "center", flexWrap: "wrap" }}>
-                    <div className="task-body" style={{ cursor: "default" }}>
+                  <li key={d.id} className="deck-row">
+                    <span className="deck-thumb" aria-hidden="true"><Icon name="study" width={30} height={30} /></span>
+                    <div className="deck-body">
                       <div className="task-title">{d.title}</div>
-                      <div className="task-meta"><span className="chip">{d.subject}</span><span>{d.cards.length} cards · {d.cards.filter((c) => isDue(c, today)).length} due · {d.cards.filter((c) => (c.box ?? 0) >= 3).length} well known</span>{d.demo && <span className="chip chip--demo">Demo</span>}</div>
+                      <div className="task-meta">{d.cards.length} cards · {d.cards.filter((c) => isDue(c, today)).length} due{d.demo && <span className="chip chip--demo">Demo</span>}</div>
                     </div>
-                    <div className="actions-row">
-                      <Button size="sm" icon="edit" onClick={() => setEditDeck(d)}>Edit</Button>
-                      <Button size="sm" variant="primary" disabled={!d.cards.some((c) => isDue(c, today))} onClick={() => setMode({ kind: "review", deck: d, all: false })}>Review due</Button>
-                      <Button size="sm" disabled={d.cards.length === 0} onClick={() => setMode({ kind: "review", deck: d, all: true })}>Practise all</Button>
+                    <Button size="sm" variant="primary" disabled={!d.cards.some((c) => isDue(c, today))} onClick={() => setMode({ kind: "review", deck: d, all: false })}>Review due</Button>
+                    <div className="deck-more">
+                      <Button size="sm" variant="ghost" icon="edit" onClick={() => setEditDeck(d)}>Edit</Button>
+                      <Button size="sm" variant="ghost" disabled={d.cards.length === 0} onClick={() => setMode({ kind: "review", deck: d, all: true })}>Practise all</Button>
                     </div>
                   </li>
                 ))}

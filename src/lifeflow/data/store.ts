@@ -176,11 +176,12 @@ export const actions = {
       decks: [...demo.decks, ...state.decks],
       quizzes: [...demo.quizzes, ...state.quizzes],
       homework: [...demo.homework, ...state.homework],
+      sessions: [...demo.sessions, ...state.sessions],
     });
   },
 
   clearDemoData() {
-    const next: AppData = { ...state, tasks: state.tasks.filter((t) => !t.demo), events: state.events.filter((e) => !e.demo) };
+    const next: AppData = { ...state, tasks: state.tasks.filter((t) => !t.demo), events: state.events.filter((e) => !e.demo), sessions: state.sessions.filter((x) => !x.demo) };
     for (const c of DEMO_COLLECTIONS) (next as unknown as Record<string, unknown>)[c] = (state[c] as { demo?: boolean }[]).filter((x) => !x.demo);
     commit(next);
   },

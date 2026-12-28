@@ -38,7 +38,7 @@ export function Homework() {
   const { today } = useNow(settings.timeZone);
   const param = useRouteParam();
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [subject, setSubject] = useState<Subject | "all">("all");
+  const [subject] = useState<Subject | "all">("all");
   const [status, setStatus] = useState<HomeworkStatus | "open" | "all">("all");
   const [error, setError] = useState<string | null>(null);
 
@@ -95,9 +95,6 @@ export function Homework() {
               <button key={v} type="button" aria-pressed={status === v} onClick={() => setStatus(v)}>{l}</button>
             ))}
           </div>
-          <div className="field" style={{ marginBottom: 12 }}><label className="sr-only" htmlFor="hw-s">Subject</label>
-            <select id="hw-s" className="input" value={subject} onChange={(e) => setSubject(e.target.value as Subject | "all")}>
-              <option value="all">All subjects</option>{SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></div>
           {visible.length === 0 ? (
             <EmptyState title={homework.length === 0 ? "No assignments yet" : "Nothing here"}
               actions={homework.length === 0 ? <Button variant="primary" icon="plus" onClick={() => setDraft(blank())}>Add an assignment</Button> : undefined}>

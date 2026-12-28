@@ -15,19 +15,27 @@ document.title = BRAND.documentTitle;
 
 /**
  * Preview builds (VITE_AUTO_DEMO=1) start with clearly labelled demo data so the
- * screens are not empty. It is flagged Demo and removable, and only loads once.
+ * screens are not empty. Only items flagged `demo` are ever replaced or removed:
+ * anything the user entered is left alone. A new DEMO_VERSION refreshes the samples once.
  */
+const DEMO_VERSION = "3";
 if (import.meta.env.VITE_AUTO_DEMO) {
   try {
-    const asked = localStorage.getItem("lifeflow:demo-offered");
-    const d = getSnapshot();
-    const empty = !d.tasks.length && !d.events.length && !d.notes.length && !d.goals.length && !d.habits.length && !d.decks.length && !d.quizzes.length && !d.homework.length;
-    if (!asked && empty) actions.loadDemoData();
-    localStorage.setItem("lifeflow:demo-offered", "1");
+    if (localStorage.getItem("lifeflow:demo-offered") !== DEMO_VERSION) {
+      const hasDemo = (d: ReturnType<typeof getSnapshot>) =>
+        [d.tasks, d.events, d.notes, d.goals, d.habits, d.decks, d.quizzes, d.homework].some((l) => (l as { demo?: boolean }[]).some((x) => x.demo));
+      const hadDemo = hasDemo(getSnapshot());
+      if (hadDemo) actions.clearDemoData();
+      const d = getSnapshot();
+      const empty = !d.tasks.length && !d.events.length && !d.notes.length && !d.goals.length && !d.habits.length && !d.decks.length && !d.quizzes.length && !d.homework.length;
+      if (empty || hadDemo) actions.loadDemoData();
+      localStorage.setItem("lifeflow:demo-offered", DEMO_VERSION);
+    }
   } catch {
     /* storage unavailable: the user can still press Load demo data */
   }
 }
+
 startCloudSync(); // no-op unless Supabase is configured
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

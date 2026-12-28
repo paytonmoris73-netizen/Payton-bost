@@ -96,6 +96,7 @@ export function Tasks() {
             <label className="sr-only" htmlFor="task-search">Search tasks</label>
             <input id="task-search" className="input" type="search" placeholder="Search tasks" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
+          <details className="filters"><summary>Filters</summary>
           <div className="field">
             <label className="sr-only" htmlFor="task-cat">Category</label>
             <select id="task-cat" className="input" value={category} onChange={(e) => setCategory(e.target.value as Category | "all")}>
@@ -110,6 +111,7 @@ export function Tasks() {
               {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
             </select>
           </div>
+          </details>
         </div>
       </Glass>
 
@@ -138,7 +140,7 @@ export function Tasks() {
           )}
         </Glass>
       ) : (
-        <div>
+        <Glass pad="sm">
           {groups.map((g) => (
             <section key={g.title || "list"} aria-label={g.title || "Tasks"}>
               {g.title && <h2 className="eyebrow task-group-title">{g.title} · {g.items.length}</h2>}
@@ -147,7 +149,7 @@ export function Tasks() {
               </ul>
             </section>
           ))}
-        </div>
+        </Glass>
       )}
       <span className="sr-only" aria-live="polite">{visible.length} tasks shown</span>
     </div>

@@ -157,6 +157,7 @@ export interface StudySession {
   title: string;
   correct: number;
   total: number;
+  demo?: boolean;
 }
 
 export type HomeworkStatus = "todo" | "doing" | "done";

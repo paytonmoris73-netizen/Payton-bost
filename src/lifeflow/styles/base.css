@@ -145,7 +145,7 @@ textarea.input { padding: var(--space-3); min-height: 88px; resize: vertical; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .dialog-actions { display: flex; gap: var(--space-3); justify-content: flex-end; margin-top: var(--space-5); flex-wrap: wrap; }
 .dialog-actions .spacer { margin-right: auto; }
-@media (max-width: 639px) {
+@media all {
   .dialog-scrim { align-items: end; padding: 0; }
   .dialog { width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; max-height: 92dvh; padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
   .form-grid { grid-template-columns: 1fr; }
@@ -174,7 +174,7 @@ textarea.input { padding: var(--space-3); min-height: 88px; resize: vertical; }
 }
 
 .dialog--full { width: min(900px, 100%); min-height: min(640px, calc(100dvh - 2 * var(--space-4))); display: flex; flex-direction: column; }
-@media (max-width: 639px) { .dialog--full { min-height: 92dvh; } }
+@media all { .dialog--full { min-height: 92dvh; } }
 
 .skel { border-radius: var(--radius-md); background: linear-gradient(90deg, var(--glass-bg-subtle), var(--glass-bg), var(--glass-bg-subtle)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }

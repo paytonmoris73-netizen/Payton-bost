@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ));
 
   return (
+    <div className="device">
     <div className="shell" data-collapsed={collapsed}>
       <a className="skip-link" href="#main">Skip to content</a>
       <Glass as="aside" className="sidebar" pad="none" aria-label="Sidebar">
@@ -78,7 +79,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <Glass as="nav" className="bottom-nav" pad="none" aria-label="Main">{links()}</Glass>
+    </div>
+    <Glass as="nav" className="bottom-nav" pad="none" aria-label="Main">{links()}</Glass>
     </div>
   );
 }

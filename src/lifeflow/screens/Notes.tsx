@@ -66,12 +66,13 @@ export function Notes() {
       <div className="split" data-editing={draft !== null}>
         <Glass className="split-list" pad="sm">
           <div className="task-toolbar-row" style={{ marginBottom: 12 }}>
-            <div className="field search"><label className="sr-only" htmlFor="note-q">Search notes</label>
-              <input id="note-q" className="input" type="search" placeholder="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-            <div className="field"><label className="sr-only" htmlFor="note-t">Filter by tag</label>
+            <div className="field search search-field"><label className="sr-only" htmlFor="note-q">Search notes</label>
+              <Icon name="search" className="search-ic" />
+              <input id="note-q" className="input" type="search" placeholder="Search notes…" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+            {tags.length > 0 && <div className="field"><label className="sr-only" htmlFor="note-t">Filter by tag</label>
               <select id="note-t" className="input" value={tag} onChange={(e) => setTag(e.target.value)}>
                 <option value="all">All tags</option>{tags.map((t) => <option key={t} value={t}>#{t}</option>)}
-              </select></div>
+              </select></div>}
           </div>
           <ul className="folder-list" aria-label="Folders">
             {([["all", "All notes", notes.length], ...folders.map((f) => [f, f, notes.filter((n) => n.folder === f).length] as const), ...(notes.some((n) => !n.folder) && folders.length ? [["none", "No folder", notes.filter((n) => !n.folder).length] as const] : [])] as const).map(([key, label, count], i) => (

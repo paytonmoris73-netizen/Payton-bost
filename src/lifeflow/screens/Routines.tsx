@@ -83,11 +83,13 @@ export function Routines() {
                           const can = !!td && td.scheduled && !h.paused;
                           return <button type="button" role="switch" className="switch" aria-checked={!!td?.done} disabled={!can} aria-label={`${h.title}: done today`} onClick={() => td && toggle(h, today)}><span /></button>;
                         })()}
+                      </div>
+                      <details className="habit-more">
+                        <summary>Week, edit and pause</summary>
                         <div className="actions-row">
                           <Button size="sm" icon="edit" onClick={() => setEditing(h)}>Edit</Button>
                           <Button size="sm" onClick={() => actions.save("habits", { ...h, paused: !h.paused })}>{h.paused ? "Resume" : "Pause"}</Button>
                         </div>
-                      </div>
                       <div className="habit-week" role="group" aria-label={`${h.title}, this week`}>
                         {w.days.map((d) => (
                           <button key={d.date} className="habit-day" aria-pressed={d.done} disabled={!d.scheduled || d.future || h.paused} data-today={d.date === today}
@@ -98,6 +100,7 @@ export function Routines() {
                           </button>
                         ))}
                       </div>
+                      </details>
                     </Glass>
                   );
                 })}

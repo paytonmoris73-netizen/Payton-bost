@@ -68,7 +68,7 @@ export function Today() {
       <header className="today-head">
         <div>
           <p className="eyebrow">
-            {formatDate(today, { weekday: "long", month: "long", day: "numeric" })} · {formatMinutes(minutes, settings.hour12)}
+            {formatDate(today, { weekday: "short", month: "short", day: "numeric" })}
           </p>
           <h1 className="page-title">
             {greetingFor(minutes)}
@@ -80,7 +80,7 @@ export function Today() {
 
       {hasDemo && (
         <div className="banner banner--demo" role="status">
-          <span className="grow"><strong>Demo mode.</strong> You are looking at sample data, not your own plans.</span>
+          <span className="grow"><strong>Demo mode:</strong> sample data, not your plans.</span>
           <Button size="sm" onClick={() => actions.clearDemoData()}>Remove demo data</Button>
         </div>
       )}
@@ -99,7 +99,7 @@ export function Today() {
           <Glass className="t-day" aria-labelledby="timeline-h">
             <div className="section-head">
               <h2 className="section-title" id="timeline-h">Your day</h2>
-              <a className="btn btn--ghost btn--sm" href={hrefFor("planner")}>Open planner</a>
+              <a className="btn btn--ghost btn--sm" href={hrefFor("planner")}>View Calendar →</a>
             </div>
             {todays.length === 0 ? (
               <EmptyState

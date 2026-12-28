@@ -201,7 +201,7 @@ function parseSession(v: unknown): StudySession | null {
   const title = str(v.title, 200);
   if (!id || title === null) return null;
   const total = Math.max(0, Math.floor(num(v.total)));
-  return { id, at: iso(v.at), kind: v.kind === "quiz" ? "quiz" : "flashcards", title, total, correct: Math.min(total, Math.max(0, Math.floor(num(v.correct)))) };
+  return { id, at: iso(v.at), kind: v.kind === "quiz" ? "quiz" : "flashcards", title, total, correct: Math.min(total, Math.max(0, Math.floor(num(v.correct)))), ...(v.demo === true ? { demo: true } : {}) };
 }
 
 function parseHomework(v: unknown): Homework | null {

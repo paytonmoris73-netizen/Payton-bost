@@ -50,36 +50,40 @@ export function Goals() {
           {shown.map((g) => {
             const p = goalProgress(g, tasks);
             return (
-              <Glass key={g.id} as="article" aria-label={g.title}>
-                <div className="progress-wrap">
-                  {p ? <ProgressRing value={p.pct} size={72} label={`${p.done} of ${p.total} done`} /> : <div style={{ width: 72 }} />}
+              <div key={g.id} className="goal" role="group" aria-label={g.title}>
+                <Glass className="goal-hero" as="article" aria-label={`${g.title} progress`}>
+                  {p ? <ProgressRing value={p.pct} size={104} label={`${p.done} of ${p.total} done`} /> : <div style={{ width: 104 }} />}
                   <div style={{ minWidth: 0 }}>
                     <h2 className="section-title">{g.title}</h2>
-                    <p className="page-sub">
+                    <p className="page-sub">{p ? `${Math.round(p.pct * 100)}% complete` : "No progress yet"}</p>
+                    <p className="field-hint">
                       {g.targetDate ? `Target ${formatDate(g.targetDate, { month: "short", day: "numeric", year: "numeric" })}` : "No target date"}
                       {g.demo && <> · <span className="chip chip--demo">Demo</span></>}
                     </p>
                   </div>
-                </div>
-                {g.description && <p style={{ margin: "12px 0" }}>{g.description}</p>}
-                {g.milestones.length > 0 && (
-                  <ul className="mini-list" style={{ margin: "12px 0" }}>
-                    {g.milestones.map((m) => (
-                      <li key={m.id}>
-                        <label className="check">
-                          <input type="checkbox" checked={m.done} onChange={() => actions.save("goals", { ...g, milestones: g.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
-                          <span style={m.done ? { textDecoration: "line-through", color: "var(--text-faint)" } : undefined}>{m.title}</span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!p && <p className="field-hint">Add milestones or link tasks to see progress.</p>}
-                <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 12 }}>
-                  <Button size="sm" icon="edit" onClick={() => setEditing(g)}>Edit</Button>
-                  <Button size="sm" onClick={() => actions.save("goals", { ...g, completed: !g.completed })}>{g.completed ? "Reopen" : "Mark complete"}</Button>
-                </div>
-              </Glass>
+                </Glass>
+                <Glass aria-label={`${g.title} milestones`}>
+                  {g.description && <p className="page-sub" style={{ marginBottom: 8 }}>{g.description}</p>}
+                  <h3 className="section-title" style={{ marginBottom: 6 }}>Milestones</h3>
+                  {g.milestones.length > 0 && (
+                    <ul className="mini-list milestones">
+                      {g.milestones.map((m) => (
+                        <li key={m.id}>
+                          <label className="check">
+                            <input type="checkbox" checked={m.done} onChange={() => actions.save("goals", { ...g, milestones: g.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)) })} />
+                            <span>{m.title}</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {!p && <p className="field-hint">Add milestones or link tasks to see progress.</p>}
+                  <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 12 }}>
+                    <Button size="sm" icon="edit" onClick={() => setEditing(g)}>Edit</Button>
+                    <Button size="sm" onClick={() => actions.save("goals", { ...g, completed: !g.completed })}>{g.completed ? "Reopen" : "Mark complete"}</Button>
+                  </div>
+                </Glass>
+              </div>
             );
           })}
         </div>
