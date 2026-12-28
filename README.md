@@ -84,3 +84,15 @@ src/
 - No authentication, database, or multi-user support — this is a single-player local
   tool. Add those if you deploy it somewhere shared.
 - The Anthropic API key is only ever used server-side; it's never sent to the browser.
+
+## LifeFlow (second app in this repo)
+
+LifeFlow is an AI-powered "life operating system" (name is provisional). It lives beside BunnyX
+as a second Vite entry so BunnyX is untouched: `lifeflow.html` + `src/lifeflow/`.
+
+- Dev: `npm run dev`, then open http://localhost:5173/lifeflow.html
+- Build: `npm run build` (both apps; LifeFlow is served at `/lifeflow.html` in production)
+- Rebrand: `src/lifeflow/brand.ts` (name), `src/lifeflow/ui/Logo.tsx` (mark), `src/lifeflow/styles/tokens.css` (all colours, type, spacing, radii, motion)
+- Data: one store, `src/lifeflow/data/store.ts`, persisted to `localStorage` (`lifeflow:v1`), validated on load. Screens never touch storage directly, so a server-backed store can replace it.
+- Demo data: only in `data/demo.ts`, never loaded automatically, every item flagged and labelled "Demo".
+- Phase 1 screens: Today, Planner (day/week/month/agenda), Tasks, Settings. No sign-in, sync, notifications or AI yet; the UI says so rather than faking them.
