@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SYSTEM_PROMPT } from "./systemPrompt.js";
+import { assertAuthConfigured, requireUser } from "./auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8787;
@@ -16,6 +17,11 @@ interface ChatTurn {
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
+
+// Everything under /api/lifeflow requires a signed-in user (or local dev mode, which is logged loudly).
+// Mounted before any LifeFlow router so those routes are protected automatically.
+assertAuthConfigured();
+app.use("/api/lifeflow", requireUser);
 
 app.get("/api/config", (_req, res) => {
   res.json({ model: MODEL, hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY) });
