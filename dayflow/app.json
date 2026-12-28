@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "DAYFLOW",
+    "slug": "dayflow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dayflow.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#06070B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.dayflow.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      "expo-notifications"
+    ],
+    "scheme": "dayflow",
+    "backgroundColor": "#06070B"
+  }
+}
