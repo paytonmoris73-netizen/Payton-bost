@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { actions, getSnapshot, newId, nowIso, useData } from "../data/store";
 import { addDays } from "../lib/dates";
 import { useNow } from "../lib/useNow";
+import { feedback } from "../lib/feedback";
 import { SUBJECTS, type Deck, type Quiz, type Subject } from "../data/types";
 import { useRouteParam } from "../lib/route";
 import { Button } from "../ui/Button";
@@ -17,6 +18,9 @@ type Mode = { kind: "list" } | { kind: "review"; deck: Deck; all: boolean } | { 
 
 /** Leitner spaced repetition: days until next review for each box. */
 const BOX_DAYS = [1, 1, 3, 7, 14];
+/** Questions answered wrongly before, worst first. */
+const weakQuestions = (q: Quiz) =>
+  q.questions.filter((x) => (x.missed ?? 0) > 0 && (x.missed ?? 0) / (x.seen || 1) > 0.3).sort((a, b) => (b.missed ?? 0) / (b.seen || 1) - (a.missed ?? 0) / (a.seen || 1)).slice(0, 10);
 const isDue = (c: Deck["cards"][number], today: string) => !c.due || c.due <= today;
 
 const shuffle = <T,>(a: T[]) => {
@@ -96,6 +100,7 @@ export function Study() {
                     </div>
                     <div className="actions-row">
                       <Button size="sm" icon="edit" onClick={() => setEditQuiz(q)}>Edit</Button>
+                      {weakQuestions(q).length > 0 && <Button size="sm" onClick={() => setMode({ kind: "quiz", quiz: { ...q, title: `${q.title} (weak spots)`, questions: weakQuestions(q) } })}>Practise {weakQuestions(q).length} weak {weakQuestions(q).length === 1 ? "spot" : "spots"}</Button>}
                       <Button size="sm" variant="primary" disabled={q.questions.length === 0} onClick={() => setMode({ kind: "quiz", quiz: q })}>Start</Button>
                     </div>
                   </li>
@@ -186,16 +191,28 @@ function QuizRun({ quiz, onExit }: { quiz: Quiz; onExit: () => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const [checked, setChecked] = useState(false);
   const [correct, setCorrect] = useState(0);
+  const [results, setResults] = useState<Record<string, boolean>>({});
   const total = quiz.questions.length;
   const done = i >= total;
 
   useEffect(() => {
-    if (done) actions.save("sessions", { id: newId(), at: nowIso(), kind: "quiz", title: quiz.title, correct, total });
+    if (done) {
+      actions.save("sessions", { id: newId(), at: nowIso(), kind: "quiz", title: quiz.title, correct, total });
+      // Remember which questions were missed so weak spots can be practised later. Read the latest quiz so edits aren't overwritten.
+      const latest = getSnapshot().quizzes.find((x) => x.id === quiz.id);
+      if (latest) actions.save("quizzes", { ...latest, questions: latest.questions.map((qq) => (qq.id in results ? { ...qq, seen: (qq.seen ?? 0) + 1, missed: (qq.missed ?? 0) + (results[qq.id] ? 0 : 1) } : qq)) });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
   const q = quiz.questions[i];
-  const check = () => { if (picked === null) return; setChecked(true); if (picked === q.answer) setCorrect((c) => c + 1); };
+  const check = () => {
+    if (picked === null) return;
+    const right = picked === q.answer;
+    setChecked(true);
+    setResults((r) => ({ ...r, [q.id]: right }));
+    if (right) { setCorrect((c) => c + 1); feedback("success"); }
+  };
   const next = () => { setPicked(null); setChecked(false); setI((n) => n + 1); };
 
   return (

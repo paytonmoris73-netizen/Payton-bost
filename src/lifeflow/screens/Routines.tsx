@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { actions, newId, nowIso, useData } from "../data/store";
 import { HABIT_GROUPS, type Habit, type HabitGroup } from "../data/types";
 import { formatDate } from "../lib/dates";
+import { feedback } from "../lib/feedback";
 import { habitWeek } from "../lib/progress";
 import { useRouteParam } from "../lib/route";
 import { useNow } from "../lib/useNow";
@@ -28,8 +29,10 @@ export function Routines() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [param]);
 
-  const toggle = (h: Habit, date: string) =>
+  const toggle = (h: Habit, date: string) => {
+    if (!h.completions.includes(date)) feedback("success");
     actions.save("habits", { ...h, completions: h.completions.includes(date) ? h.completions.filter((d) => d !== date) : [...h.completions, date] });
+  };
 
   const active = habits.filter((h) => !h.paused);
   const doneToday = active.filter((h) => h.completions.includes(today) && h.days.includes(new Date(today + "T00:00:00Z").getUTCDay())).length;

@@ -125,7 +125,7 @@ export function Homework() {
                 <TextArea className="span-2" label="My workspace: questions and working" value={draft.workspace} onChange={(e) => set("workspace", e.target.value)} rows={6}
                   hint="Write what you're stuck on, or your working. Explanations from the assistant should help you understand, not just give answers." />
               </div>
-              <Uploader files={draft.attachments} onChange={(f) => set("attachments", f)} />
+              <Uploader files={draft.attachments} onChange={(f) => set("attachments", f)} onAppend={(t) => set("workspace", (draft.workspace ? draft.workspace + "\n\n" : "") + t)} />
               <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 16 }}>
                 {linkedTask ? <a className="btn btn--glass btn--sm" href={hrefFor("tasks")}>Linked task: {linkedTask.done ? "done" : "open"}</a>
                   : <Button size="sm" onClick={makeTask}>Create a task for this</Button>}
@@ -154,7 +154,40 @@ export function Homework() {
 }
 
 /* ---------- Upload: drag and drop, progress, preview, clear errors ---------- */
-function Uploader({ files, onChange }: { files: HW["attachments"]; onChange: (f: HW["attachments"]) => void }) {
+/** Shrinks a photo so it uploads quickly and stays well under the server limit. */
+async function toJpegBase64(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+function Uploader({ files, onChange, onAppend }: { files: HW["attachments"]; onChange: (f: HW["attachments"]) => void; onAppend: (text: string) => void }) {
+  const picked = useRef<Map<string, File>>(new Map());
+  const [reading, setReading] = useState<string | null>(null);
+  const [found, setFound] = useState<{ key: string; name: string; text: string } | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+
+  const readWithAi = async (key: string, name: string) => {
+    const f = picked.current.get(key);
+    if (!f) return;
+    setReading(key); setReadError(null);
+    try {
+      const data = await toJpegBase64(f);
+      const res = await fetch("/api/lifeflow/ai/read-image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data, mediaType: "image/jpeg" }) });
+      const j = (await res.json().catch(() => null)) as { text?: string; error?: string } | null;
+      if (!res.ok || !j?.text) throw new Error(j?.error ?? "The image could not be read.");
+      setFound({ key, name, text: j.text });
+    } catch (e) {
+      setReadError(e instanceof Error ? e.message : "The image could not be read.");
+    } finally {
+      setReading(null);
+    }
+  };
+
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -178,6 +211,7 @@ function Uploader({ files, onChange }: { files: HW["attachments"]; onChange: (f:
       r.onerror = () => { setProgress((p) => { const { [key]: _, ...rest } = p; return rest; }); setErrors((x) => [...x, `${f.name}: could not be read.`]); onChange(files.filter((a) => `${a.name}:${a.size}` !== key)); };
       r.readAsArrayBuffer(f);
       if (f.type.startsWith("image/")) { const u = URL.createObjectURL(f); urls.current.push(u); setPreviews((p) => ({ ...p, [key]: u })); }
+      picked.current.set(key, f);
       accepted.push({ name: f.name, size: f.size, type: f.type });
     });
     setErrors(errs);
@@ -198,6 +232,18 @@ function Uploader({ files, onChange }: { files: HW["attachments"]; onChange: (f:
       </div>
       <p className="field-hint" style={{ marginTop: 4 }}>Only each file's name and size are saved in this version. File contents are not stored, and are not read by an AI yet.</p>
       {errors.map((e) => <p key={e} className="field-error" role="alert">{e}</p>)}
+      <p className="field-hint">"Read with AI" sends that one image to the AI provider you set up on the server, only when you press it. The image is not stored.</p>
+      {readError && <p className="field-error" role="alert">{readError}</p>}
+      {found && (
+        <div className="proposal glass glass--strong glass--pad-sm" role="group" aria-label={`Text found in ${found.name}`}>
+          <p className="field-label">Text found in {found.name} (AI-read, may contain mistakes: check it)</p>
+          <textarea className="input" rows={6} value={found.text} onChange={(e) => setFound({ ...found, text: e.target.value })} aria-label="Text found in the image" />
+          <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 8 }}>
+            <Button variant="primary" size="sm" onClick={() => { onAppend(found.text); setFound(null); }}>Add to my workspace</Button>
+            <Button size="sm" variant="ghost" onClick={() => setFound(null)}>Discard</Button>
+          </div>
+        </div>
+      )}
       {files.length > 0 && (
         <ul className="mini-list" style={{ marginTop: 8 }}>
           {files.map((f) => {
@@ -207,6 +253,7 @@ function Uploader({ files, onChange }: { files: HW["attachments"]; onChange: (f:
                 {previews[key] ? <img src={previews[key]} alt={`Preview of ${f.name}`} className="thumb" /> : <Icon name="homework" />}
                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name} <small className="field-hint">{fmtSize(f.size)}{!previews[key] && f.type.startsWith("image/") ? " · preview not kept" : ""}</small></span>
                 {key in progress && <progress value={progress[key]} max={1} aria-label={`Reading ${f.name}`} />}
+                {previews[key] && picked.current.has(key) && <Button size="sm" disabled={reading !== null} aria-label={`Read text in ${f.name} with AI`} onClick={() => void readWithAi(key, f.name)}>{reading === key ? "Reading…" : "Read with AI"}</Button>}
                 <Button size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => onChange(files.filter((x) => `${x.name}:${x.size}` !== key))}>Remove</Button>
               </li>
             );

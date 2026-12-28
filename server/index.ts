@@ -16,8 +16,9 @@ interface ChatTurn {
 }
 
 const app = express();
+// LifeFlow accepts larger bodies (photos); mount before the 2mb parser used by BunnyX.
+app.use("/api/lifeflow", express.json({ limit: "8mb" }), lifeflowRouter);
 app.use(express.json({ limit: "2mb" }));
-app.use("/api/lifeflow", lifeflowRouter);
 
 app.get("/api/config", (_req, res) => {
   res.json({ model: MODEL, hasApiKey: Boolean(process.env.ANTHROPIC_API_KEY) });

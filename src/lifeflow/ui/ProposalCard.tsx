@@ -2,10 +2,13 @@ import { useMemo, useState } from "react";
 import { actions, getSnapshot as snapshot, newId, nowIso, useData } from "../data/store";
 import type { PlanItem, Proposal } from "../data/types";
 import { formatDate, formatMinutes, inputToMinutes, minutesToInput, occurrencesBetween } from "../lib/dates";
+import { feedback } from "../lib/feedback";
 import { Button } from "./Button";
 import { Glass } from "./Glass";
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
+const fmt = (x: { date: string; start: number; end: number; allDay: boolean }, hour12: boolean) =>
+  `${formatDate(x.date, { weekday: "short", month: "short", day: "numeric" })}${x.allDay ? ", all day" : `, ${formatMinutes(x.start, hour12)}–${formatMinutes(x.end, hour12)}`}`;
 
 /** Applies an accepted proposal to the real data. Skips exact duplicates so double-clicks or retries never double-create. */
 export function applyProposal(p: Proposal): { created: number; skipped: number } {
@@ -22,6 +25,20 @@ export function applyProposal(p: Proposal): { created: number; skipped: number }
       }
       created++;
     }
+  } else if (p.kind === "changes") {
+    for (const c of p.changes) {
+      const ev = snapshot().events.find((e) => e.id === c.eventId);
+      // Only act if the event still exists exactly as it was when the change was proposed.
+      if (!ev || ev.date !== c.from.date || ev.start !== c.from.start || ev.end !== c.from.end) { skipped++; continue; }
+      if (c.action === "delete") actions.deleteEvent(ev.id);
+      else if (c.to) actions.updateEvent(ev.id, { date: c.to.date, start: c.to.start, end: c.to.end });
+      created++;
+    }
+  } else if (p.kind === "lesson") {
+    const body = [p.summary, ...p.sections.map((x) => `${x.heading}\n${x.body}`), ...(p.practice.length ? [`Practice questions\n${p.practice.map((q, i) => `${i + 1}. ${q}`).join("\n")}`] : [])].filter(Boolean).join("\n\n");
+    const now = nowIso();
+    actions.save("notes", { id: newId(), title: p.title, body, folder: "Lessons", tags: ["lesson"], subject: p.subject, pinned: false, createdAt: now, updatedAt: now });
+    created = 1;
   } else if (p.kind === "deck") {
     actions.save("decks", { id: newId(), title: p.title, subject: p.subject, cards: p.cards.map((c) => ({ id: newId(), ...c })), createdAt: nowIso() });
     created = 1;
@@ -61,12 +78,17 @@ export function ProposalCard({ proposal, onResolve, onAskAnother, disabled }: {
   const upd = (id: string, patch: Partial<PlanItem>) =>
     setDraft((d) => (d.kind === "plan" ? { ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) } : d));
 
-  const count = draft.kind === "plan" ? draft.items.length : draft.kind === "deck" ? draft.cards.length : draft.questions.length;
-  const label = draft.kind === "plan" ? "Suggested plan" : draft.kind === "deck" ? "Suggested flashcards" : "Suggested quiz";
+  const count = draft.kind === "plan" ? draft.items.length : draft.kind === "changes" ? draft.changes.length : draft.kind === "lesson" ? draft.sections.length : draft.kind === "deck" ? draft.cards.length : draft.questions.length;
+  const label = { plan: "Suggested plan", changes: "Suggested changes to existing events", lesson: "Suggested lesson", deck: "Suggested flashcards", quiz: "Suggested quiz" }[draft.kind];
+  const hasDelete = draft.kind === "changes" && draft.changes.some((c) => c.action === "delete");
+  const [confirming, setConfirming] = useState(false);
 
   const accept = () => {
     const r = applyProposal(draft);
-    const note = draft.kind === "plan" ? `Added ${r.created} ${r.created === 1 ? "item" : "items"}${r.skipped ? `, skipped ${r.skipped} that already existed` : ""}.` : "Saved to Study.";
+    feedback("success");
+    const note = draft.kind === "plan" ? `Added ${r.created} ${r.created === 1 ? "item" : "items"}${r.skipped ? `, skipped ${r.skipped} that already existed` : ""}.`
+      : draft.kind === "changes" ? `Applied ${r.created} ${r.created === 1 ? "change" : "changes"}${r.skipped ? `, skipped ${r.skipped} because the event had changed or was gone` : ""}.`
+      : draft.kind === "lesson" ? "Saved to Notes, in the Lessons folder." : "Saved to Study.";
     setResult(note);
     onResolve("accepted", draft, note);
   };
@@ -109,6 +131,31 @@ export function ProposalCard({ proposal, onResolve, onAskAnother, disabled }: {
         </ul>
       )}
 
+      {draft.kind === "changes" && (
+        <>
+          {draft.summary && <p className="page-sub" style={{ marginBottom: 8 }}>{draft.summary}</p>}
+          <ul className="mini-list">
+            {draft.changes.map((c) => (
+              <li key={c.id} className="plan-row" data-del={c.action === "delete" ? true : undefined}>
+                <span className={c.action === "delete" ? "chip chip--danger" : "chip"}>{c.action === "delete" ? "Delete" : "Move"}</span>
+                <span><strong>{c.title}</strong>: {fmt(c.from, settings.hour12)}{c.to ? <> → <strong>{fmt({ ...c.to, allDay: c.from.allDay }, settings.hour12)}</strong></> : " (will be removed)"}</span>
+                {c.recurring && <span className="field-error">Repeating event: this affects the whole series.</span>}
+                {pending && <Button size="sm" variant="ghost" aria-label={`Leave ${c.title} unchanged`} onClick={() => setDraft((d) => (d.kind === "changes" ? { ...d, changes: d.changes.filter((x) => x.id !== c.id) } : d))}>Leave unchanged</Button>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {draft.kind === "lesson" && (
+        <>
+          <p><strong>{draft.title}</strong> · {draft.subject}</p>
+          {draft.summary && <p className="page-sub">{draft.summary}</p>}
+          <ul className="mini-list">{draft.sections.map((x, i) => <li key={i}><strong>{x.heading}</strong><p style={{ whiteSpace: "pre-wrap" }}>{x.body}</p></li>)}</ul>
+          {draft.practice.length > 0 && <><p className="eyebrow" style={{ marginTop: 8 }}>Practice questions</p><ol style={{ paddingLeft: 20 }}>{draft.practice.map((q, i) => <li key={i}>{q}</li>)}</ol></>}
+        </>
+      )}
+
       {draft.kind === "deck" && (
         <>
           <p><strong>{draft.title}</strong> · {draft.subject}</p>
@@ -137,7 +184,17 @@ export function ProposalCard({ proposal, onResolve, onAskAnother, disabled }: {
 
       {pending ? (
         <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 12 }}>
-          <Button variant="primary" disabled={count === 0 || disabled} onClick={accept}>{draft.kind === "plan" ? `Add ${count} to my planner` : "Save to Study"}</Button>
+          {draft.kind === "changes" ? (
+            confirming ? (
+              <>
+                <p className="field-error" role="alert" style={{ flexBasis: "100%" }}>{hasDelete ? "This will delete existing events and cannot be undone." : "This will change existing events."} Apply {count} {count === 1 ? "change" : "changes"}?</p>
+                <Button variant={hasDelete ? "danger" : "primary"} disabled={count === 0 || disabled} onClick={accept}>Yes, apply</Button>
+                <Button onClick={() => setConfirming(false)}>Go back</Button>
+              </>
+            ) : <Button variant="primary" disabled={count === 0 || disabled} onClick={() => setConfirming(true)}>Review and apply {count}</Button>
+          ) : (
+            <Button variant="primary" disabled={count === 0 || disabled} onClick={accept}>{draft.kind === "plan" ? `Add ${count} to my planner` : draft.kind === "lesson" ? "Save as a note" : "Save to Study"}</Button>
+          )}
           {onAskAnother && draft.kind === "plan" && <Button onClick={onAskAnother} disabled={disabled}>Suggest another</Button>}
           <Button variant="ghost" onClick={() => onResolve("dismissed", draft)}>Dismiss</Button>
         </div>

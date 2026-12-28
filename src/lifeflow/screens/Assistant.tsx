@@ -36,6 +36,7 @@ const LEARN_STYLES: { label: string; prefix: string }[] = [
   { label: "Quick review", prefix: "Give me a quick review of: " },
   { label: "Test my knowledge", prefix: "Test my knowledge with a few questions, one at a time, about: " },
   { label: "Visual explanation", prefix: "Explain this with a simple text diagram or table: " },
+  { label: "Full lesson", prefix: "Teach me a short structured lesson I can save as a note, on: " },
 ];
 
 type Status = { state: "loading" } | { state: "offline" } | { state: "ready"; configured: boolean; provider: string; model: string };
@@ -86,7 +87,7 @@ export function Assistant() {
     const hw = homework.filter((h) => h.status !== "done").slice(0, 20);
     return [
       `Today is ${formatDate(today, { weekday: "long", year: "numeric", month: "long", day: "numeric" })} (${today}, time zone ${settings.timeZone}).`,
-      "Events, next 7 days:", ...(evs.length ? evs.map((o) => `- ${o.date} ${o.event.allDay ? "all day" : `${formatMinutes(o.event.start, false)}-${formatMinutes(o.event.end, false)}`} ${o.event.title}`) : ["- none"]),
+      "Events, next 7 days:", ...(evs.length ? evs.map((o) => `- [id:${o.event.id}] ${o.date} ${o.event.allDay ? "all day" : `${formatMinutes(o.event.start, false)}-${formatMinutes(o.event.end, false)}`} ${o.event.title}${o.event.repeat !== "none" ? " (repeats)" : ""}`) : ["- none"]),
       "Open tasks:", ...(open.length ? open.map((t) => `- ${t.title}${t.dueDate ? ` (due ${t.dueDate})` : ""}, ${t.priority} priority`) : ["- none"]),
       "Open homework:", ...(hw.length ? hw.map((h) => `- ${h.title} [${h.subject}]${h.dueDate ? ` (due ${h.dueDate})` : ""}`) : ["- none"]),
     ].join("\n");

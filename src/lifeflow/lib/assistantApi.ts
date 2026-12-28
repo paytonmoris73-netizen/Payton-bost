@@ -1,5 +1,5 @@
-import { newId } from "../data/store";
-import { CATEGORIES, SUBJECTS, type AssistantMode, type Category, type PlanItem, type Proposal, type Subject } from "../data/types";
+import { getSnapshot, newId } from "../data/store";
+import { CATEGORIES, SUBJECTS, type AssistantMode, type Category, type EventChange, type PlanItem, type Proposal, type Subject } from "../data/types";
 import { inputToMinutes, isDateString } from "./dates";
 
 export interface ChatResult { text: string; proposals: Proposal[]; error: string | null }
@@ -33,6 +33,31 @@ export function toProposal(name: string, input: unknown): Proposal | null {
       } else items.push({ id: newId(), kind, title, date: i.date, start: 0, end: 0, category });
     }
     return items.length ? { ...base, kind: "plan", summary: s(input.summary, 2000), items } : null;
+  }
+  if (name === "propose_event_changes") {
+    const events = getSnapshot().events;
+    const changes: EventChange[] = [];
+    for (const c of (Array.isArray(input.changes) ? input.changes : []).slice(0, 10)) {
+      if (!isRec(c)) continue;
+      const ev = events.find((e) => e.id === c.eventId);
+      if (!ev) continue; // The model must only touch events that really exist.
+      const from = { date: ev.date, start: ev.start, end: ev.end, allDay: ev.allDay };
+      const recurring = ev.repeat !== "none";
+      if (c.action === "delete") { changes.push({ id: newId(), eventId: ev.id, title: ev.title, action: "delete", recurring, from }); continue; }
+      const st = inputToMinutes(s(c.start, 5)), en = inputToMinutes(s(c.end, 5));
+      const date = isDateString(c.date) ? c.date : ev.date;
+      const start = st ?? ev.start;
+      const end = en ?? (st !== null ? Math.min(1440, st + (ev.end - ev.start)) : ev.end);
+      if (end <= start || (date === ev.date && start === ev.start && end === ev.end)) continue;
+      changes.push({ id: newId(), eventId: ev.id, title: ev.title, action: "move", recurring, from, to: { date, start, end } });
+    }
+    return changes.length ? { ...base, kind: "changes", summary: s(input.summary, 2000), changes } : null;
+  }
+  if (name === "propose_lesson") {
+    const sections = (Array.isArray(input.sections) ? input.sections : []).slice(0, 8).flatMap((x) =>
+      isRec(x) && s(x.heading, 200) && s(x.body, 6000) ? [{ heading: s(x.heading, 200), body: s(x.body, 6000) }] : []);
+    const practice = (Array.isArray(input.practice) ? input.practice : []).filter((p): p is string => typeof p === "string" && p.trim() !== "").map((p) => p.trim().slice(0, 500)).slice(0, 8);
+    return sections.length ? { ...base, kind: "lesson", title: s(input.title, 200) || "Lesson", subject: subject(input.subject), summary: s(input.summary, 2000), sections, practice } : null;
   }
   if (name === "propose_flashcards") {
     const cards = (Array.isArray(input.cards) ? input.cards : []).slice(0, 40).flatMap((c) =>

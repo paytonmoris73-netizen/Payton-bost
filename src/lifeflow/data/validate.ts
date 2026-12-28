@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type ChatMessage,
   type Conversation,
+  type EventChange,
   type Deck,
   type Goal,
   type Habit,
@@ -36,7 +37,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fallback;
 
 export function defaultSettings(): Settings {
-  return { name: "", theme: "system", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false, speakReplies: false, voiceRate: 1, voiceURI: "" };
+  return { name: "", theme: "system", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false, speakReplies: false, voiceRate: 1, voiceURI: "", sounds: false, haptics: false };
 }
 
 export function emptyData(): AppData {
@@ -104,6 +105,8 @@ function parseSettings(v: unknown): Settings {
     speakReplies: v.speakReplies === true,
     voiceRate: typeof v.voiceRate === "number" && v.voiceRate >= 0.5 && v.voiceRate <= 2 ? v.voiceRate : 1,
     voiceURI: str(v.voiceURI, 300) ?? "",
+    sounds: v.sounds === true,
+    haptics: v.haptics === true,
   };
 }
 
@@ -183,8 +186,11 @@ function parseQuiz(v: unknown): Quiz | null {
     const qid = str(q.id, 100), prompt = str(q.prompt, 2000);
     const options = strList(q.options, 500);
     const answer = num(q.answer, -1);
-    return qid && prompt?.trim() && options.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < options.length
-      ? [{ id: qid, prompt, options, answer }] : [];
+    if (!(qid && prompt?.trim() && options.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < options.length)) return [];
+    const out: Quiz["questions"][number] = { id: qid, prompt, options, answer };
+    if (num(q.seen) > 0) out.seen = Math.floor(num(q.seen));
+    if (num(q.missed) > 0) out.missed = Math.floor(num(q.missed));
+    return [out];
   });
   return demo<Quiz>({ id, title, subject: subj(v.subject), questions, createdAt: iso(v.createdAt) }, v);
 }
@@ -228,6 +234,23 @@ export function parseProposal(v: unknown): Proposal | null {
       return [{ id: iid, kind, title, date: i.date, start, end, category: oneOf<Category>(CATEGORIES, i.category, "other") } as PlanItem];
     });
     return { id, status, kind: "plan", summary: str(v.summary, 2000) ?? "", items };
+  }
+  if (v.kind === "changes") {
+    const changes = arr(v.changes).flatMap((c): EventChange[] => {
+      if (!isRec(c)) return [];
+      const cid = str(c.id, 100), eventId = str(c.eventId, 100), title = str(c.title, 300);
+      if (!cid || !eventId || !title || !isRec(c.from) || !isDateString(c.from.date)) return [];
+      const from = { date: c.from.date, start: num(c.from.start), end: num(c.from.end, 60), allDay: c.from.allDay === true };
+      const to = isRec(c.to) && isDateString(c.to.date) ? { date: c.to.date, start: num(c.to.start), end: num(c.to.end, 60) } : undefined;
+      const action = c.action === "delete" ? "delete" : "move";
+      if (action === "move" && !to) return [];
+      return [{ id: cid, eventId, title, action, recurring: c.recurring === true, from, ...(to ? { to } : {}) }];
+    });
+    return { id, status, kind: "changes", summary: str(v.summary, 2000) ?? "", changes };
+  }
+  if (v.kind === "lesson") {
+    const sections = arr(v.sections).flatMap((x) => (isRec(x) && str(x.heading, 200)?.trim() && str(x.body, 6000)?.trim() ? [{ heading: x.heading as string, body: x.body as string }] : []));
+    return { id, status, kind: "lesson", title: str(v.title, 200) ?? "Lesson", subject: subj(v.subject), summary: str(v.summary, 2000) ?? "", sections, practice: strList(v.practice, 500).slice(0, 12) };
   }
   if (v.kind === "deck") {
     const cards = arr(v.cards).flatMap((c) => (isRec(c) && str(c.front, 2000)?.trim() && str(c.back, 2000)?.trim() ? [{ front: c.front as string, back: c.back as string }] : []));

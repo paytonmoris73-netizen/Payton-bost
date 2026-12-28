@@ -56,6 +56,9 @@ export interface Settings {
   speakReplies: boolean;
   voiceRate: number;
   voiceURI: string;
+  /** Optional feedback. Both default to off. */
+  sounds: boolean;
+  haptics: boolean;
 }
 
 export const SUBJECTS = ["Mathematics", "Science", "English", "History", "Geography", "Languages", "Other"] as const;
@@ -132,6 +135,9 @@ export interface QuizQuestion {
   prompt: string;
   options: string[];
   answer: number;
+  /** How often this question was answered, and how often wrongly. Drives "practise weak spots". */
+  seen?: number;
+  missed?: number;
 }
 
 export interface Quiz {
@@ -183,8 +189,21 @@ export interface PlanItem {
   category: Category;
 }
 
+/** A suggested change to an EXISTING event. Applied only after the user confirms, and only if the event is unchanged since. */
+export interface EventChange {
+  id: string;
+  eventId: string;
+  title: string;
+  action: "move" | "delete";
+  recurring: boolean;
+  from: { date: DateString; start: number; end: number; allDay: boolean };
+  to?: { date: DateString; start: number; end: number };
+}
+
 export type Proposal = { id: string; status: "pending" | "accepted" | "dismissed" } & (
   | { kind: "plan"; summary: string; items: PlanItem[] }
+  | { kind: "changes"; summary: string; changes: EventChange[] }
+  | { kind: "lesson"; title: string; subject: Subject; summary: string; sections: { heading: string; body: string }[]; practice: string[] }
   | { kind: "deck"; title: string; subject: Subject; cards: { front: string; back: string }[] }
   | { kind: "quiz"; title: string; subject: Subject; questions: { prompt: string; options: string[]; answer: number }[] }
 );
