@@ -1,13 +1,17 @@
-<!-- Compiles every script without the Unity Editor. UnityEngine types are real 2021.3 signatures;
-     editor, URP and XR Hands types are hand written stubs, so only Unity can confirm those. -->
+<!-- Compiles every script without opening Unity. With -p:UnityManaged=<Editor/Data/Managed> it uses a real
+     install's engine and editor libraries; otherwise NuGet engine signatures and editor stubs.
+     URP and XR Hands are always stubbed. -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework><LangVersion>9</LangVersion>
+    <TargetFramework>netstandard2.1</TargetFramework><LangVersion>9</LangVersion>
     <DefineConstants>$(DefineConstants);WILD_XR_HANDS</DefineConstants>
+    <DefineConstants Condition="'$(UnityManaged)' != ''">$(DefineConstants);UNITY_REAL</DefineConstants>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" Condition="'$(UnityManaged)' == ''" />
+    <Reference Include="$(UnityManaged)/UnityEngine/*.dll" Condition="'$(UnityManaged)' != ''" />
+    <Compile Include="Stubs.Editor.cs" Condition="'$(UnityManaged)' == ''" />
     <Compile Include="Stubs.cs" />
     <Compile Include="../../Assets/ProjectWild/**/*.cs" />
   </ItemGroup>

@@ -2,7 +2,8 @@
 
 1. **Install** Unity 6.3 LTS through Unity Hub, with *Android Build Support*, *OpenJDK* and *Android SDK & NDK*.
 2. **Open** the `ProjectWild` folder. If Unity asks to change editor version or reports a package version that
-   does not exist, accept the version it offers. The pins in `Packages/manifest.json` are unverified.
+   does not exist, accept the version it offers. The XR package pins exist in Unity's registry; the URP pin follows
+   the editor version.
 3. **Generate:** *Project Wild > Build Everything*. It sets URP, IL2CPP, ARM64, Vulkan, linear colour and
    writes everything under `Assets/ProjectWild/Generated`.
 4. **Manual XR setup** (once, *Edit > Project Settings*):
@@ -28,4 +29,10 @@ dotnet run -c Release --project Tools/CoreTests
 
 ```bash
 dotnet build Tools/TypeCheck
+```
+
+With a Unity 6 install, point it at the real libraries:
+
+```bash
+dotnet build Tools/TypeCheck -p:UnityManaged=/path/to/Editor/Data/Managed
 ```

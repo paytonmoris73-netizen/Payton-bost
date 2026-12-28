@@ -11,8 +11,10 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
 | What | How it was checked |
 |---|---|
 | Movement engine, match rules, network snapshot, launch arcs | 53 automated tests run outside Unity, against analytic box worlds (not PhysX) |
-| All other C# | Compiles against real UnityEngine 2021.3 signatures; editor, URP and XR Hands calls only against hand-written stubs |
-| Shaders, generated scenes and prefabs, XR setup, Unity 6 API compatibility, package versions | **Not checked** |
+| All other C# | Compiles with 0 errors against the engine and editor libraries of Unity 6000.0.27f1 |
+| URP and XR Hands calls | Compile against stubs; names compared by reading URP (bundled with 6000.0.27f1) and XR Hands 1.7.3 source |
+| Package versions for XR Hands, OpenXR, XR Management | Exist in Unity's registry; not resolved in an editor |
+| Shaders, running the builder, generated scenes and prefabs, XR setup, the 6000.3 editor itself | **Not checked** |
 
 ## Quick start
 
