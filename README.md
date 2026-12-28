@@ -84,3 +84,28 @@ src/
 - No authentication, database, or multi-user support — this is a single-player local
   tool. Add those if you deploy it somewhere shared.
 - The Anthropic API key is only ever used server-side; it's never sent to the browser.
+
+## LifeFlow (second app in this repo)
+
+LifeFlow is an AI-powered "life operating system" (name is provisional). It lives beside BunnyX
+as a second Vite entry so BunnyX is untouched: `lifeflow.html` + `src/lifeflow/`.
+
+- Dev: `npm run dev`, then open http://localhost:5173/lifeflow.html
+- Build: `npm run build` (both apps; LifeFlow is served at `/lifeflow.html` in production)
+- Rebrand: `src/lifeflow/brand.ts` (name), `src/lifeflow/ui/Logo.tsx` (mark), `src/lifeflow/styles/tokens.css` (all colours, type, spacing, radii, motion)
+- Data: one store, `src/lifeflow/data/store.ts`, persisted to `localStorage` (`lifeflow:v1`), validated on load. Screens never touch storage directly, so a server-backed store can replace it.
+- Demo data: only in `data/demo.ts`, never loaded automatically, every item flagged and labelled "Demo".
+- Phase 1 screens: Today, Planner (day/week/month/agenda), Tasks, Settings. No sign-in, sync, notifications or AI yet; the UI says so rather than faking them.
+
+### LifeFlow phase 2
+Added: Assistant, Homework, Study (flashcards, quizzes), Notes, Routines, Goals, Insights, global Search and a mobile "More" screen.
+
+- Assistant: the browser calls `/api/lifeflow/ai/*` on the Express server, which uses a replaceable provider (`server/ai/`). The API key stays in the server's `.env`; with no key the screen shows a setup state and sending is disabled. Sharing schedule/tasks with the assistant is opt-in per conversation. It cannot change your data yet (no tool calling).
+- Insights are computed only from stored data. Homework uploads store file name and size only.
+- Local storage remains the data layer behind `data/store.ts`; cloud storage and sign-in are owned by a separate thread.
+
+### LifeFlow phase 3
+- Assistant modes: Talk, Plan, Learn, My Day. Plan/Learn use server-side tools that only PROPOSE: the client validates every field, shows an editable preview (with conflict warnings against real events) and saves nothing until you accept. Accepting is duplicate-safe.
+- Voice: browser speech recognition and synthesis (no audio is recorded or stored by LifeFlow; real mic level drives the waveform). Unsupported browsers get a clear message and the text alternative.
+- Study: Leitner spaced repetition for flashcards (due dates, "well known" counts).
+- Screens other than Today load lazily with skeletons; route changes are announced to screen readers.

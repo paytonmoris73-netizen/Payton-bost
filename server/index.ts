@@ -4,6 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SYSTEM_PROMPT } from "./systemPrompt.js";
+import { assertAuthConfigured, requireUser } from "./auth.js";
+import { lifeflowRouter } from "./lifeflow.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 8787;
@@ -15,6 +17,11 @@ interface ChatTurn {
 }
 
 const app = express();
+// Everything under /api/lifeflow requires a signed-in user (or local dev mode, which is logged loudly).
+// Order matters: sign-in check first, then the larger 8mb parser LifeFlow needs for photos,
+// then the router. All of it is mounted before the 2mb parser used by BunnyX.
+assertAuthConfigured();
+app.use("/api/lifeflow", requireUser, express.json({ limit: "8mb" }), lifeflowRouter);
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/api/config", (_req, res) => {
