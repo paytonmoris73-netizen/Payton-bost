@@ -12,6 +12,8 @@ import {
   type Habit,
   type Homework,
   type Note,
+  type PlanItem,
+  type Proposal,
   type Quiz,
   type StudySession,
   SUBJECTS,
@@ -34,7 +36,7 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fallback;
 
 export function defaultSettings(): Settings {
-  return { name: "", theme: "system", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false };
+  return { name: "", theme: "system", timeZone: browserTimeZone(), weekStartsOn: 1, hour12: true, sidebarCollapsed: false, speakReplies: false, voiceRate: 1, voiceURI: "" };
 }
 
 export function emptyData(): AppData {
@@ -99,6 +101,9 @@ function parseSettings(v: unknown): Settings {
     weekStartsOn: v.weekStartsOn === 0 ? 0 : 1,
     hour12: v.hour12 !== false,
     sidebarCollapsed: v.sidebarCollapsed === true,
+    speakReplies: v.speakReplies === true,
+    voiceRate: typeof v.voiceRate === "number" && v.voiceRate >= 0.5 && v.voiceRate <= 2 ? v.voiceRate : 1,
+    voiceURI: str(v.voiceURI, 300) ?? "",
   };
 }
 
@@ -159,7 +164,11 @@ function parseDeck(v: unknown): Deck | null {
   const cards = arr(v.cards).flatMap((c) => {
     if (!isRec(c)) return [];
     const cid = str(c.id, 100), f = str(c.front, 2000), b = str(c.back, 2000);
-    return cid && f?.trim() && b?.trim() ? [{ id: cid, front: f, back: b }] : [];
+    if (!(cid && f?.trim() && b?.trim())) return [];
+    const card: Deck["cards"][number] = { id: cid, front: f, back: b };
+    if (typeof c.box === "number" && c.box >= 0 && c.box <= 4) card.box = Math.floor(c.box);
+    if (isDateString(c.due)) card.due = c.due;
+    return [card];
   });
   return demo<Deck>({ id, title, subject: subj(v.subject), cards, createdAt: iso(v.createdAt) }, v);
 }
@@ -203,6 +212,39 @@ function parseHomework(v: unknown): Homework | null {
   }, v);
 }
 
+export function parseProposal(v: unknown): Proposal | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  if (!id) return null;
+  const status = oneOf<Proposal["status"]>(["pending", "accepted", "dismissed"], v.status, "pending");
+  if (v.kind === "plan") {
+    const items = arr(v.items).flatMap((i) => {
+      if (!isRec(i)) return [];
+      const iid = str(i.id, 100), title = str(i.title, 300);
+      if (!iid || !title?.trim() || !isDateString(i.date)) return [];
+      const kind = i.kind === "task" ? "task" : "event";
+      const start = typeof i.start === "number" && i.start >= 0 && i.start < 1440 ? Math.floor(i.start) : 540;
+      const end = typeof i.end === "number" && i.end > start && i.end <= 1440 ? Math.floor(i.end) : Math.min(start + 60, 1440);
+      return [{ id: iid, kind, title, date: i.date, start, end, category: oneOf<Category>(CATEGORIES, i.category, "other") } as PlanItem];
+    });
+    return { id, status, kind: "plan", summary: str(v.summary, 2000) ?? "", items };
+  }
+  if (v.kind === "deck") {
+    const cards = arr(v.cards).flatMap((c) => (isRec(c) && str(c.front, 2000)?.trim() && str(c.back, 2000)?.trim() ? [{ front: c.front as string, back: c.back as string }] : []));
+    return { id, status, kind: "deck", title: str(v.title, 200) ?? "Deck", subject: subj(v.subject), cards };
+  }
+  if (v.kind === "quiz") {
+    const questions = arr(v.questions).flatMap((q) => {
+      if (!isRec(q)) return [];
+      const options = strList(q.options, 500);
+      const answer = num(q.answer, -1);
+      return str(q.prompt, 2000)?.trim() && options.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < options.length ? [{ prompt: q.prompt as string, options, answer }] : [];
+    });
+    return { id, status, kind: "quiz", title: str(v.title, 200) ?? "Quiz", subject: subj(v.subject), questions };
+  }
+  return null;
+}
+
 function parseConversation(v: unknown): Conversation | null {
   if (!isRec(v)) return null;
   const id = str(v.id, 100);
@@ -211,7 +253,8 @@ function parseConversation(v: unknown): Conversation | null {
     if (!isRec(m)) return [];
     const mid = str(m.id, 100), content = str(m.content, 50_000);
     if (!mid || content === null || (m.role !== "user" && m.role !== "assistant")) return [];
-    return [{ id: mid, role: m.role, content, at: iso(m.at), ...(m.error === true ? { error: true } : {}) }];
+    const proposal = parseProposal(m.proposal);
+    return [{ id: mid, role: m.role, content, at: iso(m.at), ...(m.error === true ? { error: true } : {}), ...(proposal ? { proposal } : {}) }];
   });
   return { id, title: str(v.title, 120) ?? "Conversation", messages, createdAt: iso(v.createdAt), updatedAt: iso(v.updatedAt) };
 }

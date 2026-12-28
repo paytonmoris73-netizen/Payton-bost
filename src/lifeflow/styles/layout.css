@@ -271,3 +271,25 @@ progress { width: 80px; accent-color: var(--accent); }
 .rich code, code { font-family: ui-monospace, monospace; font-size: 0.9em; background: var(--glass-bg-subtle); padding: 1px 5px; border-radius: 5px; }
 
 .rich ul { list-style: disc; } .rich ol { list-style: decimal; }
+
+.proposal { margin-top: var(--space-2); }
+.plan-row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; padding: var(--space-2); border-left: 4px solid var(--cat, var(--cat-other)); border-radius: var(--radius-sm); background: var(--glass-bg-subtle); }
+.plan-row .input { width: auto; flex: 1 1 130px; min-width: 0; }
+.plan-row .input[type="time"], .plan-row .input[type="date"] { flex: 0 1 140px; }
+
+/* ---------- Voice ---------- */
+.voice { display: grid; gap: var(--space-4); flex: 1; align-content: start; }
+.voice-state { display: flex; align-items: center; gap: var(--space-2); font-weight: 700; }
+.voice-state .dot { background: var(--text-faint); }
+.voice-state .dot[data-state="listening"] { background: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
+.voice-state .dot[data-state="speaking"] { background: var(--success); animation: pulse 1.2s ease-in-out infinite; }
+.voice-state .dot[data-state="error"] { background: var(--danger); }
+.voice-note { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--secondary-soft); font-size: var(--text-sm); }
+.wave { height: 84px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.wave span { width: 6px; border-radius: 3px; background: var(--accent); opacity: 0.35; transition: height 80ms linear; min-height: 4px; }
+.wave[data-live="true"] span { opacity: 1; }
+.voice-text { display: grid; gap: var(--space-3); min-height: 60px; overflow-wrap: anywhere; }
+.voice-settings { border: 1px solid var(--glass-edge); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin: 0; }
+@keyframes pulse { 50% { transform: scale(1.5); opacity: 0.6; } }
+.learn-tools { display: grid; gap: var(--space-2); }
+.check[data-attention] { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 0 var(--space-2); }

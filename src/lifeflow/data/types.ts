@@ -52,6 +52,10 @@ export interface Settings {
   weekStartsOn: 0 | 1;
   hour12: boolean;
   sidebarCollapsed: boolean;
+  /** Read assistant replies aloud automatically (browser speech synthesis). */
+  speakReplies: boolean;
+  voiceRate: number;
+  voiceURI: string;
 }
 
 export const SUBJECTS = ["Mathematics", "Science", "English", "History", "Geography", "Languages", "Other"] as const;
@@ -108,6 +112,10 @@ export interface Flashcard {
   id: string;
   front: string;
   back: string;
+  /** Spaced-repetition box 0 to 4 (Leitner). Absent = never reviewed. */
+  box?: number;
+  /** Next review date. Absent = due now. */
+  due?: DateString;
 }
 
 export interface Deck {
@@ -163,12 +171,33 @@ export interface Homework {
   demo?: boolean;
 }
 
+/** One suggested calendar event or task from the assistant. Nothing is saved until the user accepts. */
+export interface PlanItem {
+  id: string;
+  kind: "event" | "task";
+  title: string;
+  date: DateString;
+  /** Minutes after midnight. Unused for tasks. */
+  start: number;
+  end: number;
+  category: Category;
+}
+
+export type Proposal = { id: string; status: "pending" | "accepted" | "dismissed" } & (
+  | { kind: "plan"; summary: string; items: PlanItem[] }
+  | { kind: "deck"; title: string; subject: Subject; cards: { front: string; back: string }[] }
+  | { kind: "quiz"; title: string; subject: Subject; questions: { prompt: string; options: string[]; answer: number }[] }
+);
+
+export type AssistantMode = "talk" | "plan" | "learn" | "myday";
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   at: string;
   error?: boolean;
+  proposal?: Proposal;
 }
 
 export interface Conversation {

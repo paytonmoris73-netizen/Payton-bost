@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { getProvider } from "./ai/index.js";
 import type { ChatTurn } from "./ai/provider.js";
+import { MODE_PROMPT, MODE_TOOLS, TOOLS, type Mode } from "./ai/tools.js";
 
 export const lifeflowRouter = Router();
 
@@ -11,7 +12,7 @@ const MAX_CONTEXT = 6_000;
 const SYSTEM = `You are the assistant inside LifeFlow, a personal planner for schedules, tasks, notes, study and homework.
 - Be clear, calm and concise. Prefer short paragraphs and simple lists.
 - For schoolwork, teach: explain the idea step by step and check understanding. Do not just hand over final answers to graded work.
-- You cannot change the user's tasks, events or notes. If a change would help, suggest it in words; the user makes it themselves.
+- You cannot change the user's data directly. You may only PROPOSE changes with the provided tools; the user reviews and accepts them. Never claim something was saved or changed.
 - Only use the "User context" below for facts about the user's plans. If it is missing or does not cover the question, say you do not have that information. Never invent events, deadlines or tasks.
 - If you are unsure, say so.`;
 
@@ -42,7 +43,8 @@ lifeflowRouter.post("/ai/chat", async (req, res) => {
     return;
   }
 
-  const body = req.body as { messages?: unknown; context?: unknown };
+  const body = req.body as { messages?: unknown; context?: unknown; mode?: unknown };
+  const mode: Mode = body.mode === "plan" || body.mode === "learn" || body.mode === "myday" ? body.mode : "talk";
   const raw = Array.isArray(body.messages) ? body.messages : [];
   const messages: ChatTurn[] = [];
   for (const m of raw.slice(-MAX_MESSAGES)) {
@@ -59,7 +61,8 @@ lifeflowRouter.post("/ai/chat", async (req, res) => {
   while (messages.length && messages[0].role !== "user") messages.shift();
 
   const context = typeof body.context === "string" ? body.context.slice(0, MAX_CONTEXT) : "";
-  const system = context ? `${SYSTEM}\n\nUser context (shared by the user for this conversation):\n${context}` : SYSTEM;
+  const base = `${SYSTEM}\n\n${MODE_PROMPT[mode]}`;
+  const system = context ? `${base}\n\nUser context (shared by the user for this conversation):\n${context}` : base;
 
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
   const send = (payload: Record<string, unknown>) => res.write(`data: ${JSON.stringify(payload)}\n\n`);
@@ -69,7 +72,12 @@ lifeflowRouter.post("/ai/chat", async (req, res) => {
   });
 
   try {
-    await provider.stream({ system, messages, signal: abort.signal, onText: (text) => send({ type: "delta", text }) });
+    await provider.stream({
+      system, messages, signal: abort.signal,
+      tools: MODE_TOOLS[mode].map((n) => TOOLS[n]),
+      onText: (text) => send({ type: "delta", text }),
+      onToolUse: (name, input) => send({ type: "proposal", name, input }),
+    });
     send({ type: "done" });
   } catch (err) {
     if (!abort.signal.aborted) {

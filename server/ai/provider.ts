@@ -11,11 +11,20 @@ export interface ChatTurn {
   content: string;
 }
 
+/** A tool the model may call. Tools only PROPOSE changes: the client shows a preview and the user must accept. */
+export interface ToolDef {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; properties: Record<string, unknown>; required: string[] };
+}
+
 export interface StreamOptions {
   system: string;
   messages: ChatTurn[];
   signal: AbortSignal;
   onText: (delta: string) => void;
+  tools?: ToolDef[];
+  onToolUse?: (name: string, input: unknown) => void;
 }
 
 export interface AiProvider {

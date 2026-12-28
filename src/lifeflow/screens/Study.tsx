@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { actions, newId, nowIso, useData } from "../data/store";
+import { actions, getSnapshot, newId, nowIso, useData } from "../data/store";
+import { addDays } from "../lib/dates";
+import { useNow } from "../lib/useNow";
 import { SUBJECTS, type Deck, type Quiz, type Subject } from "../data/types";
 import { useRouteParam } from "../lib/route";
 import { Button } from "../ui/Button";
@@ -11,7 +13,11 @@ import { Glass } from "../ui/Glass";
 import { PageHead } from "../ui/PageHead";
 import { ProgressRing } from "../ui/ProgressRing";
 
-type Mode = { kind: "list" } | { kind: "review"; deck: Deck } | { kind: "quiz"; quiz: Quiz };
+type Mode = { kind: "list" } | { kind: "review"; deck: Deck; all: boolean } | { kind: "quiz"; quiz: Quiz };
+
+/** Leitner spaced repetition: days until next review for each box. */
+const BOX_DAYS = [1, 1, 3, 7, 14];
+const isDue = (c: Deck["cards"][number], today: string) => !c.due || c.due <= today;
 
 const shuffle = <T,>(a: T[]) => {
   const b = [...a];
@@ -20,7 +26,8 @@ const shuffle = <T,>(a: T[]) => {
 };
 
 export function Study() {
-  const { decks, quizzes, sessions } = useData();
+  const { decks, quizzes, sessions, settings } = useData();
+  const { today } = useNow(settings.timeZone);
   const param = useRouteParam();
   const [mode, setMode] = useState<Mode>({ kind: "list" });
   const [editDeck, setEditDeck] = useState<Deck | "new" | null>(null);
@@ -37,7 +44,7 @@ export function Study() {
   const cardCount = useMemo(() => decks.reduce((n, d) => n + d.cards.length, 0), [decks]);
   const recent = useMemo(() => [...sessions].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5), [sessions]);
 
-  if (mode.kind === "review") return <Review deck={mode.deck} onExit={() => setMode({ kind: "list" })} />;
+  if (mode.kind === "review") return <Review deck={mode.deck} all={mode.all} today={today} onExit={() => setMode({ kind: "list" })} />;
   if (mode.kind === "quiz") return <QuizRun quiz={mode.quiz} onExit={() => setMode({ kind: "list" })} />;
 
   return (
@@ -60,11 +67,12 @@ export function Study() {
                   <li key={d.id} className="task-row" style={{ alignItems: "center", flexWrap: "wrap" }}>
                     <div className="task-body" style={{ cursor: "default" }}>
                       <div className="task-title">{d.title}</div>
-                      <div className="task-meta"><span className="chip">{d.subject}</span><span>{d.cards.length} cards</span>{d.demo && <span className="chip chip--demo">Demo</span>}</div>
+                      <div className="task-meta"><span className="chip">{d.subject}</span><span>{d.cards.length} cards · {d.cards.filter((c) => isDue(c, today)).length} due · {d.cards.filter((c) => (c.box ?? 0) >= 3).length} well known</span>{d.demo && <span className="chip chip--demo">Demo</span>}</div>
                     </div>
                     <div className="actions-row">
                       <Button size="sm" icon="edit" onClick={() => setEditDeck(d)}>Edit</Button>
-                      <Button size="sm" variant="primary" disabled={d.cards.length === 0} onClick={() => setMode({ kind: "review", deck: d })}>Review</Button>
+                      <Button size="sm" variant="primary" disabled={!d.cards.some((c) => isDue(c, today))} onClick={() => setMode({ kind: "review", deck: d, all: false })}>Review due</Button>
+                      <Button size="sm" disabled={d.cards.length === 0} onClick={() => setMode({ kind: "review", deck: d, all: true })}>Practise all</Button>
                     </div>
                   </li>
                 ))}
@@ -120,30 +128,43 @@ export function Study() {
 }
 
 /* ---------- Flashcard review ---------- */
-function Review({ deck, onExit }: { deck: Deck; onExit: () => void }) {
-  const [order] = useState(() => shuffle(deck.cards));
+function Review({ deck, all, today, onExit }: { deck: Deck; all: boolean; today: string; onExit: () => void }) {
+  const [order] = useState(() => shuffle(all ? deck.cards : deck.cards.filter((c) => isDue(c, today))));
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [known, setKnown] = useState(0);
   const done = i >= order.length;
 
   useEffect(() => {
-    if (done) actions.save("sessions", { id: newId(), at: nowIso(), kind: "flashcards", title: deck.title, correct: known, total: order.length });
+    if (done && order.length > 0) actions.save("sessions", { id: newId(), at: nowIso(), kind: "flashcards", title: deck.title, correct: known, total: order.length });
     // Record once when the run finishes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
-  const answer = (got: boolean) => { if (got) setKnown((k) => k + 1); setFlipped(false); setI((n) => n + 1); };
+  const answer = (got: boolean) => {
+    const card = order[i];
+    // Read the latest deck so edits made elsewhere are never overwritten.
+    const latest = getSnapshot().decks.find((d) => d.id === deck.id);
+    if (latest) {
+      const box = got ? Math.min(4, (card.box ?? 0) + 1) : 0;
+      actions.save("decks", { ...latest, cards: latest.cards.map((c) => (c.id === card.id ? { ...c, box, due: addDays(today, BOX_DAYS[box]) } : c)) });
+    }
+    if (got) setKnown((k) => k + 1);
+    setFlipped(false);
+    setI((n) => n + 1);
+  };
 
   return (
     <div className="page">
-      <PageHead eyebrow="Flashcards" title={deck.title} sub={done ? "Session complete" : `Card ${i + 1} of ${order.length}`} actions={<Button onClick={onExit}>Back to study</Button>} />
+      <PageHead eyebrow={all ? "Practise all" : "Review due cards"} title={deck.title} sub={done ? "Session complete" : `Card ${i + 1} of ${order.length}`} actions={<Button onClick={onExit}>Back to study</Button>} />
       <Glass className="run-card" aria-live="polite">
         {done ? (
-          <div className="progress-wrap" style={{ justifyContent: "center" }}>
-            <ProgressRing value={order.length ? known / order.length : 0} label={`${known} of ${order.length} known`} />
-            <div className="progress-text"><strong>{known} of {order.length}</strong><span className="page-sub">cards you knew</span></div>
-          </div>
+          <>
+            <div className="progress-wrap" style={{ justifyContent: "center" }}>
+              <ProgressRing value={order.length ? known / order.length : 0} label={`${known} of ${order.length} known`} />
+              <div className="progress-text"><strong>{known} of {order.length}</strong><span className="page-sub">cards you knew. Cards you missed come back tomorrow; ones you knew come back later.</span></div>
+            </div>
+          </>
         ) : (
           <>
             <p className="eyebrow">{flipped ? "Answer" : "Question"}</p>

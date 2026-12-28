@@ -54,6 +54,7 @@ if (typeof window !== "undefined") {
   });
 }
 
+export const getSnapshot = () => state;
 export const useData = () => useSyncExternalStore(subscribe, () => state);
 export const useStorageError = () => useSyncExternalStore(subscribe, () => storageError);
 

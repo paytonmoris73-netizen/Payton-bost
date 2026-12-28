@@ -129,10 +129,17 @@ export function Homework() {
               <div className="actions-row" style={{ justifyContent: "flex-start", marginTop: 16 }}>
                 {linkedTask ? <a className="btn btn--glass btn--sm" href={hrefFor("tasks")}>Linked task: {linkedTask.done ? "done" : "open"}</a>
                   : <Button size="sm" onClick={makeTask}>Create a task for this</Button>}
-                <a className="btn btn--glass btn--sm" href={hrefFor("assistant")}
-                  onClick={() => setAssistantPrefill(`Help me understand this ${draft.subject} homework. Please explain the ideas step by step rather than just giving the answer.\n\nAssignment: ${draft.title}\n${draft.details}\n\nWhere I'm stuck:\n${draft.workspace}`)}>
-                  <Icon name="assistant" />Ask the assistant
-                </a>
+                {([
+                  ["Ask the assistant", "Help me understand this {s} homework. Please explain the ideas step by step rather than just giving the answer."],
+                  ["Give me a hint", "Give me a hint for where I'm stuck on this {s} homework, without giving the full answer. Then ask me what I think the next step is."],
+                  ["Check my work", "Check my working below. Tell me what is right, point out any mistakes, and explain why, without rewriting the whole thing for me."],
+                  ["Explain differently", "I didn't follow the usual explanation. Explain the idea another way, with a simple everyday example."],
+                ] as const).map(([label, ask]) => (
+                  <a key={label} className="btn btn--glass btn--sm" href={hrefFor("assistant")}
+                    onClick={() => setAssistantPrefill(`${ask.replace("{s}", draft.subject)}\n\nAssignment: ${draft.title}\n${draft.details}\n\nMy workspace:\n${draft.workspace}`, "learn")}>
+                    <Icon name="assistant" />{label}
+                  </a>
+                ))}
               </div>
               <div className="dialog-actions">
                 {draft.id && <ConfirmButton className="spacer" label="Delete" onConfirm={() => { actions.remove("homework", draft.id as string); setDraft(null); }} />}

@@ -10,14 +10,15 @@ export const anthropicProvider: AiProvider = {
   isConfigured() {
     return Boolean(process.env.ANTHROPIC_API_KEY);
   },
-  async stream({ system, messages, signal, onText }: StreamOptions) {
+  async stream({ system, messages, signal, onText, tools, onToolUse }: StreamOptions) {
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const stream = client.messages.stream({ model: this.model, max_tokens: 2048, system, messages });
+    const stream = client.messages.stream({ model: this.model, max_tokens: 4096, system, messages, ...(tools?.length ? { tools } : {}) });
     const abort = () => stream.controller.abort();
     signal.addEventListener("abort", abort);
     stream.on("text", onText);
     try {
-      await stream.finalMessage();
+      const final = await stream.finalMessage();
+      for (const block of final.content) if (block.type === "tool_use") onToolUse?.(block.name, block.input);
     } finally {
       signal.removeEventListener("abort", abort);
     }
