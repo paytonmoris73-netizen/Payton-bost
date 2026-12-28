@@ -1,18 +1,11 @@
 import type { ReactNode } from "react";
 import { BRAND } from "../brand";
 import { actions, useData, useStorageError } from "../data/store";
-import { hrefFor, useRoute, type Route } from "../lib/route";
+import { NAV, hrefFor, useRoute } from "../lib/route";
 import { IconButton } from "../ui/Button";
 import { Glass } from "../ui/Glass";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { Logo } from "../ui/Logo";
-
-const NAV: { route: Route; label: string; icon: IconName }[] = [
-  { route: "today", label: "Today", icon: "today" },
-  { route: "planner", label: "Planner", icon: "planner" },
-  { route: "tasks", label: "Tasks", icon: "tasks" },
-  { route: "settings", label: "Settings", icon: "settings" },
-];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const route = useRoute();
@@ -20,9 +13,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const storageError = useStorageError();
   const collapsed = settings.sidebarCollapsed;
 
-  const links = (cls?: string) =>
-    NAV.map((n) => (
-      <a key={n.route} href={hrefFor(n.route)} aria-current={route === n.route ? "page" : undefined} title={n.label} className={cls}>
+  const PRIMARY = ["today", "planner", "tasks", "assistant"] as const;
+  const bottom = [
+    ...NAV.filter((n) => (PRIMARY as readonly string[]).includes(n.route)).sort((x, y) => PRIMARY.indexOf(x.route as never) - PRIMARY.indexOf(y.route as never)),
+    { route: "more" as const, label: "More", icon: "more" as const },
+  ];
+  const moreActive = !PRIMARY.some((p) => p === route);
+  const links = () =>
+    bottom.map((n) => (
+      <a key={n.route} href={hrefFor(n.route)} aria-current={(n.route === "more" ? moreActive : route === n.route) ? "page" : undefined}>
         <Icon name={n.icon} />
         <span className="nav-label">{n.label}</span>
       </a>
@@ -37,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="brand-name">{BRAND.name}</span>
         </a>
         <nav className="nav" aria-label="Main">
-          {NAV.slice(0, 3).map((n) => (
+          {NAV.map((n) => (
             <a key={n.route} className="nav-link" href={hrefFor(n.route)} aria-current={route === n.route ? "page" : undefined} title={n.label}>
               <Icon name={n.icon} />
               <span className="nav-label">{n.label}</span>
@@ -45,6 +44,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <a className="nav-link" href={hrefFor("search")} aria-current={route === "search" ? "page" : undefined} title="Search">
+            <Icon name="search" />
+            <span className="nav-label">Search</span>
+          </a>
           <a className="nav-link" href={hrefFor("settings")} aria-current={route === "settings" ? "page" : undefined} title="Settings">
             <Icon name="settings" />
             <span className="nav-label">Settings</span>

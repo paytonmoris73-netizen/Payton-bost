@@ -96,3 +96,10 @@ as a second Vite entry so BunnyX is untouched: `lifeflow.html` + `src/lifeflow/`
 - Data: one store, `src/lifeflow/data/store.ts`, persisted to `localStorage` (`lifeflow:v1`), validated on load. Screens never touch storage directly, so a server-backed store can replace it.
 - Demo data: only in `data/demo.ts`, never loaded automatically, every item flagged and labelled "Demo".
 - Phase 1 screens: Today, Planner (day/week/month/agenda), Tasks, Settings. No sign-in, sync, notifications or AI yet; the UI says so rather than faking them.
+
+### LifeFlow phase 2
+Added: Assistant, Homework, Study (flashcards, quizzes), Notes, Routines, Goals, Insights, global Search and a mobile "More" screen.
+
+- Assistant: the browser calls `/api/lifeflow/ai/*` on the Express server, which uses a replaceable provider (`server/ai/`). The API key stays in the server's `.env`; with no key the screen shows a setup state and sending is disabled. Sharing schedule/tasks with the assistant is opt-in per conversation. It cannot change your data yet (no tool calling).
+- Insights are computed only from stored data. Homework uploads store file name and size only.
+- Local storage remains the data layer behind `data/store.ts`; cloud storage and sign-in are owned by a separate thread.

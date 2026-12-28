@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { addDays, addMonths, todayIn } from "../lib/dates";
 import { buildDemoData } from "./demo";
 import { emptyData, parseAppData } from "./validate";
-import type { AppData, CalendarEvent, EventInput, Settings, Task, TaskInput } from "./types";
+import type { AppData, CalendarEvent, Collection, EventInput, Settings, Task, TaskInput } from "./types";
 
 /**
  * The single data layer for every screen. State lives in memory, is persisted to
@@ -57,7 +57,11 @@ if (typeof window !== "undefined") {
 export const useData = () => useSyncExternalStore(subscribe, () => state);
 export const useStorageError = () => useSyncExternalStore(subscribe, () => storageError);
 
-const newId = () => crypto.randomUUID();
+export const newId = () => crypto.randomUUID();
+export const nowIso = () => new Date().toISOString();
+
+const DEMO_COLLECTIONS: Collection[] = ["notes", "goals", "habits", "decks", "quizzes", "homework"];
+type Item = { id: string };
 
 function nextDue(task: Task): string | null {
   if (!task.dueDate) return null;
@@ -133,18 +137,43 @@ export const actions = {
     commit({ ...state, settings: { ...state.settings, ...patch } });
   },
 
+  /** Insert or replace an item in a collection by id. */
+  save<C extends Collection>(collection: C, item: AppData[C][number]) {
+    const list = state[collection] as Item[];
+    const exists = list.some((x) => x.id === item.id);
+    const next = exists ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
+    commit({ ...state, [collection]: next } as AppData);
+  },
+
+  remove(collection: Collection, id: string) {
+    commit({ ...state, [collection]: (state[collection] as Item[]).filter((x) => x.id !== id) } as AppData);
+  },
+
   /** Adds clearly flagged sample items, dated relative to today. Only runs on explicit request. */
   loadDemoData() {
     const demo = buildDemoData(todayIn(state.settings.timeZone));
-    commit({ ...state, tasks: [...demo.tasks, ...state.tasks], events: [...state.events, ...demo.events] });
+    commit({
+      ...state,
+      tasks: [...demo.tasks, ...state.tasks],
+      events: [...state.events, ...demo.events],
+      notes: [...demo.notes, ...state.notes],
+      goals: [...demo.goals, ...state.goals],
+      habits: [...demo.habits, ...state.habits],
+      decks: [...demo.decks, ...state.decks],
+      quizzes: [...demo.quizzes, ...state.quizzes],
+      homework: [...demo.homework, ...state.homework],
+    });
   },
 
   clearDemoData() {
-    commit({ ...state, tasks: state.tasks.filter((t) => !t.demo), events: state.events.filter((e) => !e.demo) });
+    const next: AppData = { ...state, tasks: state.tasks.filter((t) => !t.demo), events: state.events.filter((e) => !e.demo) };
+    for (const c of DEMO_COLLECTIONS) (next as unknown as Record<string, unknown>)[c] = (state[c] as { demo?: boolean }[]).filter((x) => !x.demo);
+    commit(next);
   },
 
-  /** Deletes all tasks and events but keeps settings. */
+  /** Deletes everything the user created but keeps settings. */
   deleteAllContent() {
-    commit({ ...state, tasks: [], events: [] });
+    const e = emptyData();
+    commit({ ...e, settings: state.settings });
   },
 };

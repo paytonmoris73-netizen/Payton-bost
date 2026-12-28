@@ -5,6 +5,20 @@ import {
   REPEATS,
   type AppData,
   type CalendarEvent,
+  type ChatMessage,
+  type Conversation,
+  type Deck,
+  type Goal,
+  type Habit,
+  type Homework,
+  type Note,
+  type Quiz,
+  type StudySession,
+  SUBJECTS,
+  HABIT_GROUPS,
+  type Subject,
+  type HabitGroup,
+  type HomeworkStatus,
   type Category,
   type Priority,
   type Repeat,
@@ -24,7 +38,7 @@ export function defaultSettings(): Settings {
 }
 
 export function emptyData(): AppData {
-  return { version: 1, tasks: [], events: [], settings: defaultSettings() };
+  return { version: 1, tasks: [], events: [], notes: [], goals: [], habits: [], decks: [], quizzes: [], sessions: [], homework: [], conversations: [], settings: defaultSettings() };
 }
 
 function parseTask(v: unknown): Task | null {
@@ -88,6 +102,122 @@ function parseSettings(v: unknown): Settings {
   };
 }
 
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const strList = (v: unknown, max = 60) => arr(v).filter((x): x is string => typeof x === "string").map((x) => x.slice(0, max));
+const subj = (v: unknown): Subject => oneOf<Subject>(SUBJECTS, v, "Other");
+const iso = (v: unknown) => str(v, 40) ?? new Date().toISOString();
+const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+function demo<T extends { demo?: boolean }>(o: NoInfer<T>, v: Rec): T {
+  return v.demo === true ? { ...o, demo: true } : o;
+}
+
+function parseNote(v: unknown): Note | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  if (!id) return null;
+  return demo<Note>({
+    id, title: str(v.title, 300) ?? "", body: str(v.body, 100_000) ?? "", folder: str(v.folder, 80) ?? "",
+    tags: strList(v.tags), subject: v.subject === "" ? "" : subj(v.subject), pinned: v.pinned === true,
+    createdAt: iso(v.createdAt), updatedAt: iso(v.updatedAt),
+  }, v);
+}
+
+function parseGoal(v: unknown): Goal | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 300);
+  if (!id || !title?.trim()) return null;
+  const milestones = arr(v.milestones).flatMap((m) => {
+    if (!isRec(m)) return [];
+    const mid = str(m.id, 100);
+    const mt = str(m.title, 300);
+    return mid && mt?.trim() ? [{ id: mid, title: mt, done: m.done === true }] : [];
+  });
+  return demo<Goal>({
+    id, title, description: str(v.description) ?? "", targetDate: isDateString(v.targetDate) ? v.targetDate : null,
+    milestones, taskIds: strList(v.taskIds, 100), completed: v.completed === true, createdAt: iso(v.createdAt),
+  }, v);
+}
+
+function parseHabit(v: unknown): Habit | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 200);
+  if (!id || !title?.trim()) return null;
+  const days = arr(v.days).filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) <= 6);
+  return demo<Habit>({
+    id, title, group: oneOf<HabitGroup>(HABIT_GROUPS, v.group, "anytime"), days: days.length ? [...new Set(days)] : [0, 1, 2, 3, 4, 5, 6],
+    paused: v.paused === true, completions: arr(v.completions).filter(isDateString), createdAt: iso(v.createdAt),
+  }, v);
+}
+
+function parseDeck(v: unknown): Deck | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 200);
+  if (!id || !title?.trim()) return null;
+  const cards = arr(v.cards).flatMap((c) => {
+    if (!isRec(c)) return [];
+    const cid = str(c.id, 100), f = str(c.front, 2000), b = str(c.back, 2000);
+    return cid && f?.trim() && b?.trim() ? [{ id: cid, front: f, back: b }] : [];
+  });
+  return demo<Deck>({ id, title, subject: subj(v.subject), cards, createdAt: iso(v.createdAt) }, v);
+}
+
+function parseQuiz(v: unknown): Quiz | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 200);
+  if (!id || !title?.trim()) return null;
+  const questions = arr(v.questions).flatMap((q) => {
+    if (!isRec(q)) return [];
+    const qid = str(q.id, 100), prompt = str(q.prompt, 2000);
+    const options = strList(q.options, 500);
+    const answer = num(q.answer, -1);
+    return qid && prompt?.trim() && options.length >= 2 && Number.isInteger(answer) && answer >= 0 && answer < options.length
+      ? [{ id: qid, prompt, options, answer }] : [];
+  });
+  return demo<Quiz>({ id, title, subject: subj(v.subject), questions, createdAt: iso(v.createdAt) }, v);
+}
+
+function parseSession(v: unknown): StudySession | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 200);
+  if (!id || title === null) return null;
+  const total = Math.max(0, Math.floor(num(v.total)));
+  return { id, at: iso(v.at), kind: v.kind === "quiz" ? "quiz" : "flashcards", title, total, correct: Math.min(total, Math.max(0, Math.floor(num(v.correct)))) };
+}
+
+function parseHomework(v: unknown): Homework | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  const title = str(v.title, 300);
+  if (!id || !title?.trim()) return null;
+  const attachments = arr(v.attachments).flatMap((a) =>
+    isRec(a) && typeof a.name === "string" ? [{ name: a.name.slice(0, 200), size: num(a.size), type: str(a.type, 100) ?? "" }] : []);
+  return demo<Homework>({
+    id, title, subject: subj(v.subject), className: str(v.className, 100) ?? "", dueDate: isDateString(v.dueDate) ? v.dueDate : null,
+    status: oneOf<HomeworkStatus>(["todo", "doing", "done"], v.status, "todo"), details: str(v.details) ?? "", workspace: str(v.workspace, 100_000) ?? "",
+    attachments, taskId: str(v.taskId, 100), createdAt: iso(v.createdAt),
+  }, v);
+}
+
+function parseConversation(v: unknown): Conversation | null {
+  if (!isRec(v)) return null;
+  const id = str(v.id, 100);
+  if (!id) return null;
+  const messages = arr(v.messages).flatMap((m): ChatMessage[] => {
+    if (!isRec(m)) return [];
+    const mid = str(m.id, 100), content = str(m.content, 50_000);
+    if (!mid || content === null || (m.role !== "user" && m.role !== "assistant")) return [];
+    return [{ id: mid, role: m.role, content, at: iso(m.at), ...(m.error === true ? { error: true } : {}) }];
+  });
+  return { id, title: str(v.title, 120) ?? "Conversation", messages, createdAt: iso(v.createdAt), updatedAt: iso(v.updatedAt) };
+}
+
+const list = <T,>(v: unknown, f: (x: unknown) => T | null): T[] => arr(v).map(f).filter((x): x is T => x !== null);
+
 /** Parses untrusted stored JSON into a well-formed AppData, dropping invalid records. */
 export function parseAppData(raw: unknown): AppData {
   if (!isRec(raw)) return emptyData();
@@ -95,6 +225,14 @@ export function parseAppData(raw: unknown): AppData {
     version: 1,
     tasks: Array.isArray(raw.tasks) ? raw.tasks.map(parseTask).filter((t): t is Task => t !== null) : [],
     events: Array.isArray(raw.events) ? raw.events.map(parseEvent).filter((e): e is CalendarEvent => e !== null) : [],
+    notes: list(raw.notes, parseNote),
+    goals: list(raw.goals, parseGoal),
+    habits: list(raw.habits, parseHabit),
+    decks: list(raw.decks, parseDeck),
+    quizzes: list(raw.quizzes, parseQuiz),
+    sessions: list(raw.sessions, parseSession),
+    homework: list(raw.homework, parseHomework),
+    conversations: list(raw.conversations, parseConversation),
     settings: parseSettings(raw.settings),
   };
 }

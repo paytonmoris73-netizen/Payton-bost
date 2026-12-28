@@ -4,6 +4,7 @@ interface GlassProps extends HTMLAttributes<HTMLElement> {
   as?: ElementType;
   tone?: "default" | "strong" | "subtle";
   pad?: "none" | "sm" | "md";
+  href?: string;
   children?: ReactNode;
 }
 

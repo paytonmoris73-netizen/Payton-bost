@@ -110,7 +110,7 @@ export function Settings() {
           <Glass aria-labelledby="soon-h">
             <h2 className="section-title" id="soon-h" style={{ marginBottom: 8 }}>Not available yet</h2>
             <p className="page-sub">
-              Sign-in, calendar sync, notifications and the AI assistant are not part of this version. They will only appear here once they actually work.
+              Sign-in, cloud sync, calendar sync, notifications, voice and AI reading of uploaded files are not part of this version. They will only appear here once they actually work. The assistant needs an API key on the server: see the Assistant screen.
             </p>
           </Glass>
         </div>
