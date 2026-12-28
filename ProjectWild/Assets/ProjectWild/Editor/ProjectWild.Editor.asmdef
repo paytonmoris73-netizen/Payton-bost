@@ -1,0 +1,6 @@
+{
+  "name": "ProjectWild.Editor",
+  "rootNamespace": "ProjectWild.EditorTools",
+  "references": ["ProjectWild.Core", "ProjectWild.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"]
+}

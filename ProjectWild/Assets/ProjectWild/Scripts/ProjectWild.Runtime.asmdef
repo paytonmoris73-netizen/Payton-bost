@@ -1,0 +1,9 @@
+{
+  "name": "ProjectWild.Runtime",
+  "rootNamespace": "ProjectWild",
+  "references": ["ProjectWild.Core", "Unity.XR.Hands"],
+  "autoReferenced": true,
+  "versionDefines": [
+    { "name": "com.unity.xr.hands", "expression": "1.3.0", "define": "WILD_XR_HANDS" }
+  ]
+}

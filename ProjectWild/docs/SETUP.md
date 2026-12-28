@@ -1,0 +1,31 @@
+# Setup and Quest build
+
+1. **Install** Unity 6.3 LTS through Unity Hub, with *Android Build Support*, *OpenJDK* and *Android SDK & NDK*.
+2. **Open** the `ProjectWild` folder. If Unity asks to change editor version or reports a package version that
+   does not exist, accept the version it offers. The pins in `Packages/manifest.json` are unverified.
+3. **Generate:** *Project Wild > Build Everything*. It sets URP, IL2CPP, ARM64, Vulkan, linear colour and
+   writes everything under `Assets/ProjectWild/Generated`.
+4. **Manual XR setup** (once, *Edit > Project Settings*):
+   - *XR Plug-in Management*, Android tab: tick **OpenXR**.
+   - *OpenXR*, Android tab: enable **Meta Quest Support**; add the **Oculus Touch Controller Profile**;
+     for hand tracking enable **Hand Tracking Subsystem** and the **Meta Hand Tracking Aim** feature.
+   - *OpenXR*: render mode **Single Pass Instanced**.
+   - Run *Project Validation* and apply its fixes.
+5. **Headset:** turn on Developer Mode (Meta Horizon phone app), connect USB, accept the debugging prompt.
+6. **Build:** *Project Wild > Build APK > Movement Lab* (or Lost Jungle). The file lands in `Builds/`.
+
+```bash
+adb install -r Builds/ProjectWild-MovementLab.apk
+```
+
+The app appears under *Unknown Sources* on the headset.
+
+## Checks without Unity (.NET 8 SDK)
+
+```bash
+dotnet run -c Release --project Tools/CoreTests
+```
+
+```bash
+dotnet build Tools/TypeCheck
+```

@@ -1,0 +1,63 @@
+# PROJECT WILD
+
+Arm-powered VR tag for Meta Quest, starring the WILDS. Unity 6.3 LTS, URP, OpenXR.
+
+## Status, read this first
+
+**This project has never been opened in the Unity Editor or run on a headset.** It was written in a
+cloud container without Unity. Nothing here counts as "working in VR" until you run the checklist in
+[docs/TESTING.md](docs/TESTING.md).
+
+| What | How it was checked |
+|---|---|
+| Movement engine, match rules, network snapshot, launch arcs | 53 automated tests run outside Unity, against analytic box worlds (not PhysX) |
+| All other C# | Compiles against real UnityEngine 2021.3 signatures; editor, URP and XR Hands calls only against hand-written stubs |
+| Shaders, generated scenes and prefabs, XR setup, Unity 6 API compatibility, package versions | **Not checked** |
+
+## Quick start
+
+1. Open this folder (`ProjectWild/`) in Unity 6.3 LTS with Android Build Support.
+2. Menu **Project Wild > Build Everything**. This generates materials, creatures, the player prefab and both maps.
+3. Enable OpenXR for Android and build: [docs/SETUP.md](docs/SETUP.md).
+
+## Implemented (code complete, awaiting in-headset testing)
+
+- Tracked head, controllers, and optical hand tracking (fist = grip)
+- Arm locomotion with momentum, friction, speed limits, collision and no-tunnelling hands
+- Climbing, wall bouncing, vine swinging, jumping (arms or physical), slide surfaces, launch pads
+- Tracking glitch and recovery protection; respawn with fade
+- Snap or smooth turning, sensitivity, speed vignette, recenter, play area outline, poke-button menus
+- MOSS, EMBER, BUBBLE, ZIP: procedural models with distinct silhouettes, idle animation, expression presets
+- Lost Jungle map and a Movement Lab with two timed routes
+- Tag and infection rules, compact 46 byte player snapshot, remote avatar interpolation
+
+There is no joystick locomotion. The right stick only turns. A button jump exists but is **off** by default.
+
+## Not implemented
+
+- **Multiplayer.** No networking library, rooms, voice or matchmaking. See [docs/NETWORKING.md](docs/NETWORKING.md).
+- Tag and infection in a live match (rules exist and are tested, nothing drives them yet)
+- In-game creature customization (bodies and colours are editable assets only); expressions have no gameplay triggers
+- Audio, music, particles
+- Realtime or baked shadows, textures, animated water. The look is flat-shaded vertex colour, a first pass
+  that is well short of the concept art
+- Selecting a 90/120 Hz display rate; Meta XR SDK features (only OpenXR is used)
+- PC VR build, STORM and VOID, Frostfall, Neon City, Volcanic Island
+
+## Known limitations
+
+- Performance on Quest is unmeasured. The design aims at 72 FPS; only a device profile can confirm it.
+- With hand tracking there is no menu button or stick: open settings from the spawn board; no turning.
+- Climbing anchors to fixed world points, so moving platforms cannot be climbed.
+- The body is a capsule under the head. Legs and arms of the model do not collide.
+- Fast hand motion can leave camera view, where Quest hand tracking loses it. Controllers are recommended.
+
+## Layout
+
+```
+Assets/ProjectWild/Scripts/Core      movement engine, rules, snapshot (no scene objects)
+Assets/ProjectWild/Scripts/...       Player, World, Creatures, Game, UI, Net
+Assets/ProjectWild/Editor            generators for every asset and scene
+Assets/ProjectWild/Shaders
+Tools/CoreTests, Tools/TypeCheck     checks that run with only the .NET 8 SDK
+```

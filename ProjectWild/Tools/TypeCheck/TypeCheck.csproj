@@ -1,0 +1,14 @@
+<!-- Compiles every script without the Unity Editor. UnityEngine types are real 2021.3 signatures;
+     editor, URP and XR Hands types are hand written stubs, so only Unity can confirm those. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework><LangVersion>9</LangVersion>
+    <DefineConstants>$(DefineConstants);WILD_XR_HANDS</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+    <Compile Include="Stubs.cs" />
+    <Compile Include="../../Assets/ProjectWild/**/*.cs" />
+  </ItemGroup>
+</Project>
