@@ -1,3 +1,4 @@
+import { AccountCard } from "../auth/AccountCard";
 import { useMemo, useState } from "react";
 import { actions, useData } from "../data/store";
 import type { ThemeChoice } from "../data/types";
@@ -32,6 +33,7 @@ export function Settings() {
 
       <div className="settings-grid">
         <div className="settings-stack">
+          <AccountCard />
           <Glass aria-labelledby="profile-h">
             <h2 className="section-title" id="profile-h" style={{ marginBottom: 12 }}>Profile</h2>
             <TextField
@@ -39,7 +41,7 @@ export function Settings() {
               value={settings.name}
               maxLength={80}
               autoComplete="given-name"
-              hint="Used for your greeting. Stored only in this browser."
+              hint="Used for your greeting. Saved with your account, or only in this browser in local mode."
               onChange={(e) => actions.updateSettings({ name: e.target.value })}
             />
           </Glass>

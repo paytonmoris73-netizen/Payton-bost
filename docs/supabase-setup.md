@@ -28,7 +28,7 @@ LifeFlow runs in two modes:
 
 ## Known limits
 
-- No sign-in screen yet; the helpers are in `data/supabase/client.ts`. Until it exists, cloud mode cannot be used end to end.
+- The sign-in screen (email, Google, forgot password) is in `src/lifeflow/auth/`. It shows only when Supabase is configured; otherwise Settings → Account says plainly that this is local development mode. Checked in a browser against an unreachable Supabase URL (screen renders, failure shows an error), never against a real project.
 - Sync is last-write-wins per record. Two devices editing the same record at once can overwrite each other. No live updates between devices yet.
 - Conversations are one record each, so a very long chat is capped at 1 MB.
 - Not tested against a real Supabase project: only the migration and row-level security were run, on a scratch Postgres.

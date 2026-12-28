@@ -30,3 +30,6 @@ export async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
   return data.session ? { Authorization: `Bearer ${data.session.access_token}` } : {};
 }
+
+export const sendPasswordReset = (email: string) =>
+  supabase!.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
