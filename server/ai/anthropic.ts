@@ -23,4 +23,12 @@ export const anthropicProvider: AiProvider = {
       signal.removeEventListener("abort", abort);
     }
   },
+  async readImage({ data, mediaType, instruction, signal }) {
+    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const res = await client.messages.create(
+      { model: this.model, max_tokens: 2048, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: mediaType, data } }, { type: "text", text: instruction }] }] },
+      { signal },
+    );
+    return res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
+  },
 };

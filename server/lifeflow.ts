@@ -88,3 +88,37 @@ lifeflowRouter.post("/ai/chat", async (req, res) => {
     res.end();
   }
 });
+
+/** Reads text from an image the user chose to send. Images are processed in memory and never stored. */
+lifeflowRouter.post("/ai/read-image", async (req, res) => {
+  const provider = getProvider();
+  if (!provider.isConfigured() || !provider.readImage) {
+    res.status(503).json({ error: "Reading images needs the assistant to be set up with an API key on the server." });
+    return;
+  }
+  if (limited(req.ip ?? "unknown")) {
+    res.status(429).json({ error: "Too many requests. Please wait a minute and try again." });
+    return;
+  }
+  const { data, mediaType } = (req.body ?? {}) as { data?: unknown; mediaType?: unknown };
+  const types = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+  const type = types.find((t) => t === mediaType);
+  if (typeof data !== "string" || !type || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 7_000_000) {
+    res.status(400).json({ error: "Send a JPEG, PNG, WebP or GIF image under about 5 MB." });
+    return;
+  }
+  const abort = new AbortController();
+  res.on("close", () => { if (!res.writableEnded) abort.abort(); });
+  try {
+    const text = await provider.readImage({
+      data, mediaType: type, signal: abort.signal,
+      instruction: "This is a photo of schoolwork. Transcribe the text and questions exactly as written, keeping question numbers. Do not solve anything or add commentary. If something is unreadable, write [unclear].",
+    });
+    res.json({ text });
+  } catch (err) {
+    if (!abort.signal.aborted) {
+      console.error("LifeFlow image error:", err instanceof Error ? err.message : err);
+      res.status(502).json({ error: "The image could not be read. Please try again." });
+    }
+  }
+});

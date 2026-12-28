@@ -34,4 +34,6 @@ export interface AiProvider {
   /** True when server-side credentials for this provider are present. Never exposes the key itself. */
   isConfigured(): boolean;
   stream(opts: StreamOptions): Promise<void>;
+  /** Reads an image (e.g. a photo of homework) and returns the text/answer. Optional: providers without vision omit it. */
+  readImage?(opts: { data: string; mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; instruction: string; signal: AbortSignal }): Promise<string>;
 }

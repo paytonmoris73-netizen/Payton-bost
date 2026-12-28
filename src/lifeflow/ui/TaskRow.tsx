@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { feedback } from "../lib/feedback";
 import { actions } from "../data/store";
 import type { Task } from "../data/types";
 import { formatDate } from "../lib/dates";
@@ -14,7 +15,7 @@ export const TaskRow = memo(function TaskRow({ task, today, onOpen }: { task: Ta
         className="task-check"
         aria-pressed={task.done}
         aria-label={`${task.done ? "Mark not done" : "Mark done"}: ${task.title}`}
-        onClick={() => actions.toggleTask(task.id)}
+        onClick={() => { if (!task.done) feedback("success"); actions.toggleTask(task.id); }}
       >
         <span><Icon name="check" width={14} height={14} strokeWidth={3} /></span>
       </button>
