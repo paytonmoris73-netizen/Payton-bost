@@ -13,11 +13,15 @@
    - *OpenXR*: render mode **Single Pass Instanced**.
    - Run *Project Validation* and apply its fixes.
 5. **Headset:** turn on Developer Mode (Meta Horizon phone app), connect USB, accept the debugging prompt.
-6. **Build:** *Project Wild > Build APK > Movement Lab* (or Lost Jungle). The file lands in `Builds/`.
+6. **Build:** *Project Wild > Build APK > Game (lobby and all maps)* for the whole game: it starts in the
+   Winter Lodge lobby, and the kiosks load the maps. (The per-map items under *Build APK* build one scene
+   on its own, for quick testing.) The file lands in `Builds/`.
 
 ```bash
-adb install -r Builds/ProjectWild-MovementLab.apk
+adb install -r Builds/ProjectWild.apk
 ```
+
+To allow the voice-reactive faces, accept the microphone prompt the first time the game runs on the headset.
 
 The app appears under *Unknown Sources* on the headset.
 
