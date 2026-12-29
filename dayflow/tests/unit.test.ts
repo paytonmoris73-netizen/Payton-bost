@@ -200,6 +200,9 @@ test('weather: parses the service response and rejects bad data', () => {
   const url = forecastUrl('https://api.open-meteo.com', undefined, { name: 'X', latitude: 1, longitude: 2, auto: false }, 'celsius');
   assert.match(url, /latitude=1\.000&longitude=2\.000/);
   assert.ok(!url.includes('apikey'));
+  const one = (isDay: number) => parseForecast({ current: { time: '2026-01-01T00:00', temperature_2m: 1, apparent_temperature: 1, weather_code: 0, is_day: isDay },
+    hourly: { time: ['2026-01-01T00:00'], temperature_2m: [1], weather_code: [0], is_day: [isDay] }, daily: { time: [] } }, 'X', 'celsius', 0).hours[0];
+  assert.deepEqual([one(0).isDay, one(1).isDay], [false, true]);
 });
 
 test('preferences: stored widget order is kept and new widgets appear', () => {

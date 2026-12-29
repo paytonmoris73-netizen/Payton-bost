@@ -65,7 +65,7 @@ function Live() {
             {weather.hours.map((h) => (
               <View key={h.time} style={{ alignItems: 'center', gap: 4 }}>
                 <Text style={text.caption}>{formatTime(h.time.slice(11)).replace(':00', '')}</Text>
-                <Icon name={condition(h.code).icon as IconName} />
+                <Icon name={condition(h.code, h.isDay).icon as IconName} />
                 <Text style={[type.label, { color: colors.text }]}>{Math.round(h.temp)}°</Text>
                 <Text style={text.caption}>{h.rain ?? '–'}%</Text>
               </View>
