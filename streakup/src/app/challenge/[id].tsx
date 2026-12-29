@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Bookmark, Send, SearchX, Sun, Trash2 } from 'lucide-react-native';
+import { Bookmark, Send, SearchX, Sun, Trash2 } from '@/components/icons';
 import { View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
 import { CategoryTile, Meta } from '@/components/ChallengeCard';
@@ -58,14 +58,14 @@ export default function ChallengeDetail() {
           {times ? `You’ve completed this ${times} ${times === 1 ? 'time' : 'times'}.` : 'You haven’t tried this one yet.'}
         </Text>
       </View>
-      <Glass strong tint={category.tint}>
+      <Glass strong>
         <MissionControls key={challenge.id} challenge={challenge} />
       </Glass>
       <Section title="Three ways to do it">
         <Glass style={{ gap: space.md }}>
           {LEVELS.map((l) => (
             <View key={l.id} style={{ gap: 2 }}>
-              <Text variant="label" tone="violet">{l.label} · {challenge.levels[l.id].minutes} min</Text>
+              <Text variant="label" tone="dim">{l.label} · {challenge.levels[l.id].minutes} min</Text>
               <Text>{challenge.levels[l.id].mission}</Text>
             </View>
           ))}

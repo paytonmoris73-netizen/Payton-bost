@@ -55,4 +55,4 @@ export const monthGrid = (year: number, month: number): (string | null)[] => {
 };
 
 export const greeting = (hour: number) =>
-  hour < 5 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';

@@ -8,7 +8,7 @@ import { Text } from '@/components/Text';
 import { validateProfile, type FieldErrors, type ProfileDraft } from '@/domain/validation';
 import { useStore } from '@/store';
 import { toast } from '@/store/ui';
-import { AVATAR_GRADIENTS, color, space } from '@/theme';
+import { AVATAR_COLORS, color, space } from '@/theme';
 
 export default function EditProfile() {
   const profile = useStore((s) => s.profile);
@@ -36,7 +36,7 @@ export default function EditProfile() {
         <Avatar name={draft.displayName} tone={tone} size={96} />
         <Text variant="caption">Your initials avatar</Text>
         <View style={{ flexDirection: 'row', gap: space.md }}>
-          {AVATAR_GRADIENTS.map(([a], i) => (
+          {AVATAR_COLORS.map((a, i) => (
             <Touch key={i} onPress={() => setTone(i)} accessibilityLabel={`Avatar colour ${i + 1}`} accessibilityState={{ selected: tone === i }} aria-selected={tone === i} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: a, borderWidth: 3, borderColor: tone === i ? color.text : 'transparent' }} />
           ))}
         </View>

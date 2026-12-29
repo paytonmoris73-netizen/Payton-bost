@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, Settings2 } from 'lucide-react-native';
+import { Bell, Settings2 } from '@/components/icons';
 import { useEffect } from 'react';
 import { Button } from '@/components/Button';
 import { EmptyState, Row } from '@/components/Controls';

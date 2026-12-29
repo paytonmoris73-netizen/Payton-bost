@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, Compass, Moon, Plus, Send, Sparkles } from 'lucide-react-native';
+import { Bell, Compass, Moon, Plus, Send, Sparkles } from '@/components/icons';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Mark } from '@/components/Brand';
@@ -60,7 +60,7 @@ export default function Today() {
         {mine.length ? (
           mine.map((c) => <ChallengeCard key={c.id} challenge={c} done={todays.some((t) => t.challengeId === c.id)} />)
         ) : (
-          <EmptyState icon={Sparkles} title="Room for more" message="Challenges you start or create appear here." action={<Button small variant="secondary" label="Find a challenge" onPress={() => router.push('/explore')} />} />
+          <EmptyState icon={Sparkles} title="No active challenges" message="Challenges you start or create appear here." action={<Button small variant="secondary" label="Find a challenge" onPress={() => router.push('/explore')} />} />
         )}
       </Section>
       <View style={styles.actions}>
@@ -77,11 +77,11 @@ export default function Today() {
         <Glass style={{ gap: space.sm }}>
           {todays.length ? (
             <>
-              <Text variant="heading">{todays.length} {todays.length === 1 ? 'mission' : 'missions'}, {todays.reduce((n, c) => n + c.minutes, 0)} minutes well spent</Text>
+              <Text variant="heading">{todays.length} {todays.length === 1 ? 'mission' : 'missions'} · {todays.reduce((n, c) => n + c.minutes, 0)} minutes</Text>
               {todays.map((c) => <Text key={c.id} variant="caption">{c.title} · {c.level}</Text>)}
             </>
           ) : (
-            <Text>Nothing logged yet today. Whenever you’re ready, a quick one counts.</Text>
+            <Text>Nothing completed yet today.</Text>
           )}
         </Glass>
       </Section>

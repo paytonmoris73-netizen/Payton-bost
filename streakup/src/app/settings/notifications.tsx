@@ -1,4 +1,4 @@
-import { Bell, Moon } from 'lucide-react-native';
+import { Bell, Moon } from '@/components/icons';
 import { View } from 'react-native';
 import { Chip, Notice, Toggle } from '@/components/Controls';
 import { Glass } from '@/components/Glass';

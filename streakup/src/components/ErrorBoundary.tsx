@@ -1,4 +1,4 @@
-import { TriangleAlert } from 'lucide-react-native';
+import { TriangleAlert } from '@/components/icons';
 import { View } from 'react-native';
 import { color, space } from '@/theme';
 import { Button } from './Button';

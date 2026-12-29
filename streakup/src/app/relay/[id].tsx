@@ -1,12 +1,11 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Ticket } from 'lucide-react-native';
+import { Ticket } from '@/components/icons';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/Controls';
 import { MissionControls } from '@/components/DailyDropCard';
 import { Glass } from '@/components/Glass';
 import { Header, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
-import { categoryById } from '@/data/categories';
 import { LIBRARY } from '@/data/challenges';
 import { useStore } from '@/store';
 import { space } from '@/theme';
@@ -24,10 +23,10 @@ export default function RelayInvite() {
       <Header title="Challenge Relay" back />
       {challenge ? (
         <>
-          <Text variant="overline" tone="violet">Someone passed you a challenge</Text>
+          <Text variant="overline" tone="dim">Someone passed you a challenge</Text>
           <Text variant="display">{challenge.title}</Text>
           <Text>{challenge.description}</Text>
-          <Glass strong tint={categoryById(challenge.category).tint} style={{ gap: space.md }}>
+          <Glass strong style={{ gap: space.md }}>
             <MissionControls challenge={challenge} />
           </Glass>
           <Button variant="secondary" label="Go to Today" onPress={() => router.replace('/today')} />

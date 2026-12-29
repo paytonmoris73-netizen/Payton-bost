@@ -1,4 +1,4 @@
-import { BookOpen, Crosshair, Footprints, HeartHandshake, House, Inbox, Palette } from 'lucide-react-native';
+import { BookOpen, Crosshair, Footprints, HeartHandshake, House, Inbox, Palette } from '@/components/icons';
 import type { CategoryId } from '@/domain/types';
 
 export const CATEGORY_ICONS: Record<CategoryId, typeof BookOpen> = {

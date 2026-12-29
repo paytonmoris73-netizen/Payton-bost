@@ -66,7 +66,7 @@ test('explore: search, empty state, save, weekly join, relay', async ({ page }) 
   await see(page, 'Saved for later');
   await press(page, 'Challenge Relay');
   await see(page, 'Relay code SU-CR-STORY');
-  await tab(page, 'Glacier');
+  await tab(page, 'Slate');
 });
 
 test('create validates, previews and saves a private challenge', async ({ page }) => {
@@ -140,6 +140,6 @@ test('a relay link opened before onboarding lands on the challenge afterwards', 
   await press(page, 'Not now');
   await page.getByLabel('Year of birth').fill('1990');
   await press(page, 'Continue');
-  await press(page, 'Surprise me');
+  await press(page, 'Choose for me');
   await see(page, 'Someone passed you a challenge');
 });

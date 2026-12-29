@@ -6,12 +6,12 @@
     "scheme": "streakup",
     "orientation": "default",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0A0B0F",
+    "backgroundColor": "#0B0C0F",
     "icon": "./assets/icon.png",
     "ios": { "bundleIdentifier": "app.streakup.mobile", "supportsTablet": true },
     "android": {
       "package": "app.streakup.mobile",
-      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#141225" }
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#17181D" }
     },
     "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
     "plugins": [

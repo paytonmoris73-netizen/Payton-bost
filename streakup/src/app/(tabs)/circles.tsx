@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, Info, Lock, Users } from 'lucide-react-native';
+import { ChevronRight, Info, Lock, Users } from '@/components/icons';
 import { useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { Button, Touch } from '@/components/Button';

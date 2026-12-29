@@ -10,11 +10,11 @@ export const Background = memo(function Background() {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id="violet" cx="92%" cy="6%" r="62%">
-            <Stop offset="0" stopColor="#7056E8" stopOpacity="0.34" />
+            <Stop offset="0" stopColor="#7056E8" stopOpacity="0.13" />
             <Stop offset="1" stopColor="#7056E8" stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="ice" cx="0%" cy="48%" r="55%">
-            <Stop offset="0" stopColor="#3D8FCB" stopOpacity="0.2" />
+            <Stop offset="0" stopColor="#3D8FCB" stopOpacity="0.08" />
             <Stop offset="1" stopColor="#3D8FCB" stopOpacity="0" />
           </RadialGradient>
         </Defs>

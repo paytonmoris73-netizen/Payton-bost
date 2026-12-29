@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Compass } from 'lucide-react-native';
+import { Compass } from '@/components/icons';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/Controls';
 import { Header, Screen } from '@/components/Screen';

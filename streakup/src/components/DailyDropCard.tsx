@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { Check, CircleCheck, Play } from 'lucide-react-native';
+import { Check, CircleCheck, Play } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { categoryById, LEVELS } from '@/data/categories';
+import { LEVELS } from '@/data/categories';
 import type { Challenge, Level } from '@/domain/types';
 import { useStore } from '@/store';
 import { useToday } from '@/store/hooks';
@@ -50,7 +50,7 @@ export function MissionControls({ challenge }: { challenge: Challenge }) {
         }}
       />
       <Animated.View key={level} entering={FadeIn.duration(220)} style={styles.mission}>
-        <Text variant="overline" tone="faint">Your mission · {mission.minutes} min</Text>
+        <Text variant="overline">Your mission · {mission.minutes} min</Text>
         <Text variant="heading" style={{ fontSize: 18, lineHeight: 26 }}>{mission.mission}</Text>
       </Animated.View>
       {done ? (
@@ -72,12 +72,11 @@ export function MissionControls({ challenge }: { challenge: Challenge }) {
 }
 
 export function DailyDropCard({ challenge }: { challenge: Challenge }) {
-  const category = categoryById(challenge.category);
   return (
-    <Glass blur strong tint={category.tint} style={styles.card}>
+    <Glass blur strong style={styles.card}>
       <View style={styles.head}>
         <View style={{ flex: 1, gap: space.sm }}>
-          <Text variant="overline" tone="violet">The Daily Drop</Text>
+          <Text variant="overline" tone="dim">The Daily Drop</Text>
           <Text variant="display">{challenge.title}</Text>
         </View>
         <CategoryTile category={challenge.category} size={56} />
@@ -91,7 +90,7 @@ export function DailyDropCard({ challenge }: { challenge: Challenge }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, padding: 20, borderColor: 'rgba(185,166,255,0.28)', boxShadow: '0px 18px 48px rgba(60,40,150,0.28)' },
+  card: { gap: space.md, padding: 20, borderColor: color.lineStrong },
   head: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   mission: { gap: 6, padding: space.lg, borderRadius: 14, backgroundColor: 'rgba(8,9,14,0.42)', borderWidth: 1, borderColor: color.line },
   done: { flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, backgroundColor: 'rgba(143,227,181,0.1)' },

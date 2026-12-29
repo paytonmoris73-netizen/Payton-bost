@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { Award, Ban, Bell, ChevronRight, CircleHelp, KeyRound, LogOut, Pencil, ShieldCheck, Sparkle } from 'lucide-react-native';
+import { Award, Ban, Bell, ChevronRight, CircleHelp, KeyRound, LogOut, Pencil, ShieldCheck, Sparkle } from '@/components/icons';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
@@ -92,7 +92,7 @@ export default function Profile() {
               ))}
             </View>
           ) : (
-            <Text>Your first badge is one mission away.</Text>
+            <Text>Complete a mission to earn your first medal.</Text>
           )}
         </Glass>
       </Section>

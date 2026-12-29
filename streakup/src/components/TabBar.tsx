@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { ChartNoAxesColumn, Compass, Sun, UserRound, Users } from 'lucide-react-native';
+import { ChartNoAxesColumn, Compass, Sun, UserRound, Users } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -53,8 +53,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
                   if (!focused && !event.defaultPrevented) navigateToTab(state.routes[index].key);
                 }}
               >
-                <Icon size={21} color={focused ? color.text : color.faint} strokeWidth={focused ? 2.4 : 1.9} />
-                <Text variant="caption" maxFontSizeMultiplier={1.1} style={{ fontSize: 10.5, color: focused ? color.text : color.faint, fontFamily: focused ? font.bold : font.medium }}>
+                <Icon size={23} color={focused ? color.text : color.faint} weight={focused ? 'fill' : 'regular'} />
+                <Text variant="caption" maxFontSizeMultiplier={1.1} style={{ fontSize: 10.5, color: focused ? color.text : color.faint, fontFamily: focused ? font.semibold : font.medium }}>
                   {tab.label}
                 </Text>
               </Touch>
@@ -68,9 +68,9 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
-  bar: { width: '100%', maxWidth: 520, borderRadius: radius.xl, borderColor: color.lineStrong, backgroundColor: 'rgba(24,25,36,0.62)', padding: 6 },
+  bar: { width: '100%', maxWidth: 520, borderRadius: radius.xl, borderColor: color.line, backgroundColor: 'rgba(22,23,27,0.72)', padding: 6 },
   row: { flexDirection: 'row' },
   item: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', gap: 3 },
   indicator: { position: 'absolute', top: 0, bottom: 0, left: 0, paddingHorizontal: 4 },
-  pill: { flex: 1, borderRadius: 16, backgroundColor: 'rgba(155,133,255,0.2)', borderWidth: 1, borderColor: 'rgba(155,133,255,0.35)' },
+  pill: { flex: 1, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.08)' },
 });

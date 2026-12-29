@@ -1,8 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Copy, Image as ImageIcon, Lock, Send } from 'lucide-react-native';
+import { Copy, ImageIcon, Lock, Send } from '@/components/icons';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
@@ -19,17 +18,13 @@ import { useChallenge } from '@/store/hooks';
 import { toast } from '@/store/ui';
 import { color, space } from '@/theme';
 
-const DESIGNS = {
-  aurora: ['#3A2A8C', '#15244A', '#0B0D14'],
-  glacier: ['#14607A', '#1B2450', '#0B0D14'],
-  ember: ['#6B2F5E', '#2A1C3F', '#0B0D14'],
-} as const;
+const DESIGNS = { graphite: '#15161A', indigo: '#1D1C33', slate: '#16242E' } as const;
 
 export default function ShareChallenge() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const challenge = useChallenge(id);
   const ageBand = useStore((s) => s.profile.ageBand);
-  const [design, setDesign] = useState<keyof typeof DESIGNS>('aurora');
+  const [design, setDesign] = useState<keyof typeof DESIGNS>('graphite');
   const card = useRef<ComponentRef<typeof View>>(null);
 
   if (ageBand === 'under13' || !challenge || challenge.custom) {
@@ -73,11 +68,10 @@ export default function ShareChallenge() {
   return (
     <Screen maxWidth={480}>
       <Header title="Challenge Relay" subtitle="Pass it on to someone you know" back />
-      <View ref={card} collapsable={false} style={styles.card}>
-        <LinearGradient colors={[...DESIGNS[design]]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: DESIGNS[design] }]}>
         <Wordmark size={15} />
         <View style={{ gap: space.sm }}>
-          <Text variant="overline" tone="ice">{categoryById(challenge.category).label} · {challenge.minutes} min</Text>
+          <Text variant="overline">{categoryById(challenge.category).label} · {challenge.minutes} min</Text>
           <Text variant="display">{challenge.title}</Text>
           <Text>{challenge.levels.standard.mission}</Text>
         </View>
@@ -86,7 +80,7 @@ export default function ShareChallenge() {
           <Text variant="caption">Relay code {relayCode(challenge.id)}</Text>
         </View>
       </View>
-      <Segmented value={design} onChange={setDesign} options={[{ id: 'aurora', label: 'Aurora' }, { id: 'glacier', label: 'Glacier' }, { id: 'ember', label: 'Ember' }]} />
+      <Segmented value={design} onChange={setDesign} options={[{ id: 'graphite', label: 'Graphite' }, { id: 'indigo', label: 'Indigo' }, { id: 'slate', label: 'Slate' }]} />
       <Button icon={Send} label="Send invitation" onPress={() => void invite()} />
       {Platform.OS !== 'web' ? <Button variant="secondary" icon={ImageIcon} label="Share card as image" onPress={() => void shareImage()} /> : null}
       <Button variant="secondary" icon={Copy} label="Copy invitation" onPress={() => void copy()} />
@@ -97,6 +91,6 @@ export default function ShareChallenge() {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 24, overflow: 'hidden', padding: 24, gap: 36, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.bg },
+  card: { borderRadius: 24, overflow: 'hidden', padding: 24, gap: 36, borderWidth: 1, borderColor: color.lineStrong },
   footer: { borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.md, gap: 2 },
 });

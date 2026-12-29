@@ -11,20 +11,19 @@ export interface AchievementDef {
   name: string;
   requirement: string;
   target: number;
-  /** Badge artwork: polygon sides and two gradient stops. */
-  sides: number;
-  colors: [string, string];
+  /** Medal finish, roughly by how much it takes to earn. */
+  metal: 'bronze' | 'silver' | 'gold';
 }
 
 export const ACHIEVEMENTS: AchievementDef[] = [
-  { id: 'first_step', name: 'First Step', requirement: 'Complete your first mission', target: 1, sides: 3, colors: ['#B9A6FF', '#6C4BF4'] },
-  { id: 'three_in_a_row', name: 'Three in a Row', requirement: 'Build a three-day streak', target: 3, sides: 6, colors: ['#9BE3FF', '#3B7BF6'] },
-  { id: 'week_builder', name: 'Week Builder', requirement: 'Complete a weekly challenge', target: 1, sides: 4, colors: ['#C7F0DB', '#2E9E83'] },
-  { id: 'explorer', name: 'Explorer', requirement: 'Try four different categories', target: 4, sides: 8, colors: ['#FFD9A8', '#D9773B'] },
-  { id: 'team_player', name: 'Team Player', requirement: 'Complete a mission for a Circle challenge', target: 1, sides: 5, colors: ['#FFC2DD', '#B9478F'] },
-  { id: 'seven_strong', name: 'Seven Strong', requirement: 'Build a seven-day streak', target: 7, sides: 7, colors: ['#D5CBFF', '#3F6FE0'] },
-  { id: 'maker', name: 'Maker', requirement: 'Create your own challenge', target: 1, sides: 4, colors: ['#F1E6A6', '#A98B22'] },
-  { id: 'consistency', name: 'Consistency', requirement: 'Complete 30 missions, at any pace', target: 30, sides: 12, colors: ['#E8F1FF', '#7C5CFF'] },
+  { id: 'first_step', name: 'First Step', requirement: 'Complete your first mission', target: 1, metal: 'bronze' },
+  { id: 'three_in_a_row', name: 'Three in a Row', requirement: 'Build a three-day streak', target: 3, metal: 'bronze' },
+  { id: 'week_builder', name: 'Week Builder', requirement: 'Complete a weekly challenge', target: 1, metal: 'silver' },
+  { id: 'explorer', name: 'Explorer', requirement: 'Try four different categories', target: 4, metal: 'silver' },
+  { id: 'team_player', name: 'Team Player', requirement: 'Complete a mission for a Circle challenge', target: 1, metal: 'silver' },
+  { id: 'seven_strong', name: 'Seven Strong', requirement: 'Build a seven-day streak', target: 7, metal: 'gold' },
+  { id: 'maker', name: 'Maker', requirement: 'Create your own challenge', target: 1, metal: 'bronze' },
+  { id: 'consistency', name: 'Consistency', requirement: 'Complete 30 missions, at any pace', target: 30, metal: 'gold' },
 ];
 
 export interface AchievementInput {

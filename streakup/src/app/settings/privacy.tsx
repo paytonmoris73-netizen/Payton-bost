@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react-native';
+import { Lock } from '@/components/icons';
 import { Notice, Toggle } from '@/components/Controls';
 import { Glass } from '@/components/Glass';
 import { Header, Screen } from '@/components/Screen';

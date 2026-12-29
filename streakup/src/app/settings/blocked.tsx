@@ -1,4 +1,4 @@
-import { Ban } from 'lucide-react-native';
+import { Ban } from '@/components/icons';
 import { Button } from '@/components/Button';
 import { EmptyState, Row } from '@/components/Controls';
 import { Glass } from '@/components/Glass';

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Info } from 'lucide-react-native';
+import { Info } from '@/components/icons';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button } from '@/components/Button';
@@ -80,7 +80,7 @@ export default function Create() {
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="dim">Category</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-          {CATEGORIES.map((c) => <Chip key={c.id} label={c.label} tint={c.tint} icon={CATEGORY_ICONS[c.id]} selected={category === c.id} onPress={() => setCategory(c.id)} />)}
+          {CATEGORIES.map((c) => <Chip key={c.id} label={c.label} icon={CATEGORY_ICONS[c.id]} selected={category === c.id} onPress={() => setCategory(c.id)} />)}
         </View>
       </View>
       <View style={{ gap: space.sm }}>

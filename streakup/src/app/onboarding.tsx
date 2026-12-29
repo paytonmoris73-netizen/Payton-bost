@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { Bell, ShieldCheck } from 'lucide-react-native';
+import { Bell, ShieldCheck } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -11,7 +11,7 @@ import { Chip, Field, Notice, ProgressBar } from '@/components/Controls';
 import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
-import { CATEGORIES, categoryById } from '@/data/categories';
+import { CATEGORIES } from '@/data/categories';
 import { LIBRARY } from '@/data/challenges';
 import { recommended } from '@/domain/dailyDrop';
 import { toDateKey } from '@/domain/dates';
@@ -98,7 +98,7 @@ export default function Onboarding() {
             <Text>Pick as many as you like.</Text>
             <View style={styles.wrap}>
               {CATEGORIES.map((c) => (
-                <Chip key={c.id} label={c.label} tint={c.tint} icon={CATEGORY_ICONS[c.id]} selected={interests.includes(c.id)} onPress={() => setInterests(toggle(interests, c.id))} />
+                <Chip key={c.id} label={c.label} icon={CATEGORY_ICONS[c.id]} selected={interests.includes(c.id)} onPress={() => setInterests(toggle(interests, c.id))} />
               ))}
             </View>
             <Button label="Continue" onPress={forward} disabled={!interests.length} />
@@ -156,12 +156,12 @@ export default function Onboarding() {
 
         {step === 5 ? (
           <>
-            <Text variant="overline" tone="violet">The Daily Drop</Text>
+            <Text variant="overline" tone="dim">The Daily Drop</Text>
             <Text variant="title">One fresh challenge, every day</Text>
             <Text>Each comes in three sizes: Quick, Standard and Stretch. Choose your first.</Text>
             {picks.map((c) => (
               <Touch key={c.id} onPress={() => setDropId(c.id)} accessibilityState={{ selected: dropId === c.id }} aria-selected={dropId === c.id}>
-                <Glass tint={categoryById(c.category).tint} style={[styles.pick, dropId === c.id && styles.selected]}>
+                <Glass style={[styles.pick, dropId === c.id && styles.selected]}>
                   <CategoryTile category={c.category} />
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text variant="heading">{c.title}</Text>
@@ -172,7 +172,7 @@ export default function Onboarding() {
               </Touch>
             ))}
             <Button label="Start my first day" disabled={!dropId} onPress={() => finish(dropId)} />
-            <Button variant="ghost" label="Surprise me" onPress={() => finish(null)} />
+            <Button variant="ghost" label="Choose for me" onPress={() => finish(null)} />
           </>
         ) : null}
       </Animated.View>

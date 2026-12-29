@@ -41,7 +41,7 @@ export default function Achievements() {
           return (
             <Animated.View key={a.id} entering={FadeInDown.delay(i * 45)} style={styles.cell}>
               <Touch onPress={() => setOpen(open === a.id ? null : a.id)} accessibilityLabel={`${a.name}. ${a.requirement}`}>
-                <Glass style={styles.card} tint={earned ? a.colors[1] : undefined}>
+                <Glass style={styles.card}>
                   <Animated.View entering={earned ? ZoomIn.delay(150 + i * 45) : undefined}>
                     <Badge def={a} earned={!!earned} />
                   </Animated.View>

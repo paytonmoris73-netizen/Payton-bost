@@ -17,7 +17,7 @@ export function SponsoredChallenge({ sponsor, title, description, onOpen }: { sp
   return (
     <Glass>
       <View style={{ gap: 6 }}>
-        <Text variant="overline" tone="faint">Sponsored · {sponsor}</Text>
+        <Text variant="overline">Sponsored · {sponsor}</Text>
         <Text variant="heading">{title}</Text>
         <Text>{description}</Text>
         <Button small variant="secondary" label="View challenge" onPress={onOpen} style={{ alignSelf: 'flex-start' }} />

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChartNoAxesColumn, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChartNoAxesColumn, ChevronLeft, ChevronRight } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
@@ -20,7 +20,7 @@ import { color, space } from '@/theme';
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <Glass style={styles.stat}>
-      <Text variant="overline" tone="faint">{label}</Text>
+      <Text variant="overline">{label}</Text>
       <Text variant="display">{value}</Text>
       <Text variant="caption">{note}</Text>
     </Glass>
@@ -124,8 +124,8 @@ export default function Progress() {
   if (!completions.length) {
     return (
       <Screen tabbed>
-        <Header title="Progress" subtitle="Built from what you actually do" />
-        <EmptyState icon={ChartNoAxesColumn} title="Your story starts with one" message="Complete a mission and your streak, calendar and records appear here." action={<Button label="See today’s drop" onPress={() => router.push('/today')} />} />
+        <Header title="Progress" subtitle="Based on your completions" />
+        <EmptyState icon={ChartNoAxesColumn} title="No activity yet" message="Complete a mission and your streak, calendar and records appear here." action={<Button label="See today’s drop" onPress={() => router.push('/today')} />} />
       </Screen>
     );
   }
@@ -197,7 +197,7 @@ export default function Progress() {
 
   return (
     <Screen tabbed maxWidth={wide ? 1040 : 640}>
-      <Header title="Progress" subtitle="Built from what you actually do" />
+      <Header title="Progress" subtitle="Based on your completions" />
       {wide ? (
         <View style={{ flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' }}>
           <View style={{ flex: 1 }}>{left}</View>

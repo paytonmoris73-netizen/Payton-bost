@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Check, Clock3 } from 'lucide-react-native';
+import { Check, Clock3 } from '@/components/icons';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { categoryById, DIFFICULTY_LABEL } from '@/data/categories';
@@ -13,10 +13,9 @@ import { Text } from './Text';
 
 export function CategoryTile({ category, size = 44 }: { category: Challenge['category']; size?: number }) {
   const Icon = CATEGORY_ICONS[category];
-  const { tint } = categoryById(category);
   return (
-    <View style={{ width: size, height: size, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: `${tint}1F`, borderWidth: 1, borderColor: `${tint}33` }}>
-      <Icon size={size * 0.46} color={tint} />
+    <View style={{ width: size, height: size, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: color.glassStrong, borderWidth: 1, borderColor: color.line }}>
+      <Icon size={size * 0.5} color={color.text} />
     </View>
   );
 }
@@ -24,7 +23,7 @@ export function CategoryTile({ category, size = 44 }: { category: Challenge['cat
 export function Meta({ challenge, minutes }: { challenge: Challenge; minutes?: number }) {
   return (
     <View style={styles.meta}>
-      <Text variant="caption" style={{ color: categoryById(challenge.category).tint }}>{categoryById(challenge.category).label}</Text>
+      <Text variant="caption" tone="text">{categoryById(challenge.category).label}</Text>
       <Text variant="caption" tone="faint">·</Text>
       <Clock3 size={12} color={color.faint} />
       <Text variant="caption">{minutes ?? challenge.minutes} min</Text>

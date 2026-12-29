@@ -1,4 +1,4 @@
-import { Flame, Moon } from 'lucide-react-native';
+import { Check, Moon } from '@/components/icons';
 import { StyleSheet, View } from 'react-native';
 import { DAY_INITIALS, dayName, dayOfWeek } from '@/domain/dates';
 import type { StreakStats, WeekMomentum } from '@/domain/streaks';
@@ -14,7 +14,7 @@ export function WeekDots({ week }: { week: WeekMomentum }) {
         <View key={d.key} style={styles.day} accessible accessibilityLabel={`${dayName(dayOfWeek(d.key))}: ${d.active ? `${d.count} completed` : d.rest ? 'rest day' : d.future ? 'upcoming' : 'no activity'}`}>
           <Text variant="caption" tone={d.today ? 'text' : 'faint'}>{DAY_INITIALS[dayOfWeek(d.key)]}</Text>
           <View style={[styles.dot, d.active && styles.dotOn, d.today && !d.active && styles.dotToday]}>
-            {d.rest && !d.active ? <Moon size={12} color={color.ice} /> : d.active ? <Flame size={13} color={color.onAccent} /> : null}
+            {d.rest && !d.active ? <Moon size={12} color={color.ice} /> : d.active ? <Check size={14} color={color.onAccent} weight="bold" /> : null}
           </View>
         </View>
       ))}
@@ -27,11 +27,11 @@ export function Momentum({ stats, week }: { stats: StreakStats; week: WeekMoment
     <Glass style={{ gap: space.lg }}>
       <View style={styles.top}>
         <View>
-          <Text variant="overline" tone="faint">Active streak</Text>
+          <Text variant="overline">Active streak</Text>
           <Text variant="display">{stats.current} <Text variant="label" tone="dim">{stats.current === 1 ? 'day' : 'days'}</Text></Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text variant="overline" tone="faint">Lifetime</Text>
+          <Text variant="overline">Lifetime</Text>
           <Text variant="display">{stats.total} <Text variant="label" tone="dim">done</Text></Text>
         </View>
       </View>

@@ -1,4 +1,4 @@
-import { CloudOff, CloudUpload, Info } from 'lucide-react-native';
+import { CloudOff, CloudUpload, Info } from '@/components/icons';
 import { useState } from 'react';
 import { Button } from '@/components/Button';
 import { Field, Notice, Row, Segmented } from '@/components/Controls';

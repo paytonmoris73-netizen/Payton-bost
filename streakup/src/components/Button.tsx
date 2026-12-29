@@ -1,6 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import type { LucideIcon } from 'lucide-react-native';
+import type { AppIcon } from '@/components/icons';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { color, font, radius } from '@/theme';
 import { Text } from './Text';
@@ -30,7 +29,7 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  icon?: LucideIcon;
+  icon?: AppIcon;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   busy?: boolean;
@@ -45,23 +44,20 @@ export function Button({
       disabled={off}
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!off, busy }}
-      style={[styles.base, small && styles.small, variant === 'secondary' && styles.secondary, variant === 'danger' && styles.danger, off && { opacity: 0.45 }, style]}
+      style={[styles.base, small && styles.small, variant === 'primary' && styles.primary, variant === 'secondary' && styles.secondary, variant === 'danger' && styles.danger, off && { opacity: 0.45 }, style]}
     >
-      {variant === 'primary' ? (
-        <LinearGradient colors={['#C2B3FF', '#93D5FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-      ) : null}
       <View style={styles.row}>
-        {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={small ? 15 : 18} color={fg} strokeWidth={2.2} /> : null}
+        {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={small ? 15 : 18} color={fg} /> : null}
         <Text variant="label" style={{ color: fg, fontFamily: font.bold, fontSize: small ? 13 : 15 }}>{label}</Text>
       </View>
     </Touch>
   );
 }
 
-export function IconButton({ icon: Icon, label, onPress, active, badge }: { icon: LucideIcon; label: string; onPress: () => void; active?: boolean; badge?: boolean }) {
+export function IconButton({ icon: Icon, label, onPress, active, badge }: { icon: AppIcon; label: string; onPress: () => void; active?: boolean; badge?: boolean }) {
   return (
     <Touch onPress={onPress} accessibilityLabel={label} style={styles.icon} hitSlop={6}>
-      <Icon size={20} color={active ? color.violet : color.text} fill={active ? color.violet : 'none'} />
+      <Icon size={20} color={color.text} weight={active ? 'fill' : 'regular'} />
       {badge ? <View style={styles.badge} /> : null}
     </Touch>
   );
@@ -70,6 +66,7 @@ export function IconButton({ icon: Icon, label, onPress, active, badge }: { icon
 const styles = StyleSheet.create({
   base: { minHeight: 48, borderRadius: radius.md, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   small: { minHeight: 36, paddingHorizontal: 12, borderRadius: radius.sm + 2 },
+  primary: { backgroundColor: color.text },
   secondary: { backgroundColor: color.glassStrong, borderWidth: 1, borderColor: color.line },
   danger: { borderWidth: 1, borderColor: 'rgba(255,143,158,0.35)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },

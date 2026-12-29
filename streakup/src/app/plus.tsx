@@ -1,4 +1,4 @@
-import { Check, ChartLine, LayoutTemplate, Palette, ShieldOff, SlidersHorizontal } from 'lucide-react-native';
+import { Check, ChartLine, LayoutTemplate, Palette, ShieldOff, SlidersHorizontal } from '@/components/icons';
 import { View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Row } from '@/components/Controls';
@@ -22,7 +22,7 @@ export default function Plus() {
   return (
     <Screen>
       <Header title="STREAKUP PLUS" subtitle="Optional extras, later" back />
-      <Glass strong tint={color.violet}>
+      <Glass strong>
         {PLANNED.map((p, i) => <Row key={p.title} icon={p.icon} title={p.title} detail="Planned" last={i === PLANNED.length - 1} />)}
       </Glass>
       <Section title="Always free">

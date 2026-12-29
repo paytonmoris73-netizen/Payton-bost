@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Copy, Ellipsis, HandHeart, PartyPopper, Send, Sparkles, Trophy, Users } from 'lucide-react-native';
+import { Copy, Ellipsis, HandHeart, PartyPopper, Send, Sparkles, Trophy, Users } from '@/components/icons';
 import { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';

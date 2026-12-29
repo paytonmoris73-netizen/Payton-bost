@@ -1,44 +1,47 @@
-import { BookOpen, Compass, Flame, Footprints, Infinity as InfinityIcon, PenTool, Users, CalendarCheck } from 'lucide-react-native';
 import { View } from 'react-native';
-import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import type { AchievementDef, AchievementId } from '@/domain/achievements';
+import { CalendarCheck, Compass, Flame, InfinityIcon, Mountain, PenTool, Footprints, Users, type AppIcon } from './icons';
 
-const ICONS: Record<AchievementId, typeof Flame> = {
+const ICONS: Record<AchievementId, AppIcon> = {
   first_step: Footprints,
   three_in_a_row: Flame,
   week_builder: CalendarCheck,
   explorer: Compass,
   team_player: Users,
-  seven_strong: BookOpen,
+  seven_strong: Mountain,
   maker: PenTool,
   consistency: InfinityIcon,
 };
 
-const polygon = (sides: number, r: number) =>
-  Array.from({ length: sides }, (_, i) => {
-    const a = (Math.PI * 2 * i) / sides - Math.PI / 2 + (sides === 4 ? Math.PI / 4 : 0);
-    return `${50 + r * Math.cos(a)},${50 + r * Math.sin(a)}`;
-  }).join(' ');
+const METALS = {
+  bronze: ['#D8B49A', '#7D5841'],
+  silver: ['#E4E6EB', '#7C808C'],
+  gold: ['#E6D3A0', '#8A7234'],
+  locked: ['#383A42', '#24262C'],
+} as const;
 
 export function Badge({ def, earned, size = 76 }: { def: AchievementDef; earned: boolean; size?: number }) {
   const Icon = ICONS[def.id];
-  const id = `badge-${def.id}-${earned ? 1 : 0}`;
-  const [a, b] = earned ? def.colors : ['#3A3D4D', '#23252F'];
+  const metal = earned ? def.metal : 'locked';
+  const id = `medal-${def.id}-${metal}`;
+  const [light, dark] = METALS[metal];
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${def.name}, ${earned ? 'earned' : 'locked'}`}>
       <Svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={a} />
-            <Stop offset="1" stopColor={b} />
+            <Stop offset="0" stopColor={light} />
+            <Stop offset="1" stopColor={dark} />
           </LinearGradient>
         </Defs>
-        <Polygon points={polygon(def.sides, 46)} fill={`url(#${id})`} stroke={`url(#${id})`} strokeWidth="6" strokeLinejoin="round" />
-        <Polygon points={polygon(def.sides, 33)} fill="rgba(10,11,15,0.5)" stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" strokeLinejoin="round" />
+        <Circle cx="50" cy="50" r="48" fill={`url(#${id})`} />
+        <Circle cx="50" cy="50" r="42" fill="#17181D" />
+        <Circle cx="50" cy="50" r="36" fill="none" stroke={light} strokeOpacity="0.35" strokeWidth="1" />
       </Svg>
       {/* Positioned so it paints above the absolutely-placed artwork on web. */}
       <View style={{ position: 'relative' }}>
-        <Icon size={size * 0.3} color={earned ? '#FFFFFF' : '#767B91'} strokeWidth={2.2} />
+        <Icon size={size * 0.38} color={earned ? light : '#6B6E78'} weight={earned ? 'fill' : 'regular'} />
       </View>
     </View>
   );

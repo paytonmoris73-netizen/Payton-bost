@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { SearchX, Ticket } from 'lucide-react-native';
+import { SearchX, Ticket } from '@/components/icons';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -111,7 +111,7 @@ export default function Explore() {
             <Field label="Search challenges" placeholder="Try “walk” or “photo”" value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" />
             <View style={styles.chips}>
               {CATEGORIES.map((c) => (
-                <Chip key={c.id} label={c.label} tint={c.tint} icon={CATEGORY_ICONS[c.id]} selected={category === c.id} onPress={() => setCategory(category === c.id ? null : c.id)} />
+                <Chip key={c.id} label={c.label} icon={CATEGORY_ICONS[c.id]} selected={category === c.id} onPress={() => setCategory(category === c.id ? null : c.id)} />
               ))}
             </View>
             {filtering ? (

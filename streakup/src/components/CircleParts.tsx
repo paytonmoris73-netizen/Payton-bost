@@ -1,6 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { toDateKey, weekKey } from '@/domain/dates';
 import type { Circle } from '@/domain/types';
 import { weeklyById } from '@/domain/weekly';
@@ -8,9 +7,9 @@ import { CIRCLE_LOOKS } from '@/theme';
 
 export function CircleCover({ look, style, children }: { look: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   return (
-    <LinearGradient colors={CIRCLE_LOOKS[look % CIRCLE_LOOKS.length]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>
+    <View style={[{ backgroundColor: CIRCLE_LOOKS[look % CIRCLE_LOOKS.length] }, style]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
