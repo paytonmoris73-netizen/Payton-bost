@@ -7,11 +7,13 @@ import { goBack, Header, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { validateProfile, type FieldErrors, type ProfileDraft } from '@/domain/validation';
 import { useStore } from '@/store';
+import { useRewards } from '@/store/hooks';
 import { toast } from '@/store/ui';
-import { AVATAR_COLORS, color, space } from '@/theme';
+import { AVATAR_COLORS, AVATAR_LEVELS, color, space } from '@/theme';
 
 export default function EditProfile() {
   const profile = useStore((s) => s.profile);
+  const level = useRewards().current.level;
   const [draft, setDraft] = useState<ProfileDraft>({ displayName: profile.displayName, username: profile.username, bio: profile.bio });
   const [tone, setTone] = useState(profile.avatarColor);
   const [errors, setErrors] = useState<FieldErrors<ProfileDraft>>({});
@@ -35,8 +37,8 @@ export default function EditProfile() {
       <View style={{ alignItems: 'center', gap: space.md }}>
         <Avatar name={draft.displayName} tone={tone} size={96} />
         <Text variant="caption">Your initials avatar</Text>
-        <View style={{ flexDirection: 'row', gap: space.md }}>
-          {AVATAR_COLORS.map((a, i) => (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.md }}>
+          {AVATAR_COLORS.map((a, i) => level >= AVATAR_LEVELS[i] && (
             <Touch key={i} onPress={() => setTone(i)} accessibilityLabel={`Avatar colour ${i + 1}`} accessibilityState={{ selected: tone === i }} aria-selected={tone === i} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: a, borderWidth: 3, borderColor: tone === i ? color.text : 'transparent' }} />
           ))}
         </View>

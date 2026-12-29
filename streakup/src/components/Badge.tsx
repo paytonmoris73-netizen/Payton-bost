@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import type { AchievementDef, AchievementId } from '@/domain/achievements';
-import { CalendarCheck, Compass, Flame, InfinityIcon, Mountain, PenTool, Footprints, Users, type AppIcon } from './icons';
+import { CalendarCheck, Compass, Flame, InfinityIcon, Mountain, PenTool, Footprints, Users, Trophy, Palette, BookOpen, Crosshair, HeartHandshake, Sparkles, Award, Sparkle, type AppIcon } from './icons';
 
 const ICONS: Record<AchievementId, AppIcon> = {
   first_step: Footprints,
@@ -12,6 +12,14 @@ const ICONS: Record<AchievementId, AppIcon> = {
   seven_strong: Mountain,
   maker: PenTool,
   consistency: InfinityIcon,
+  first_ten: Trophy,
+  creative_mind: Palette,
+  curious_mind: BookOpen,
+  deep_focus: Crosshair,
+  kind_heart: HeartHandshake,
+  momentum: Sparkles,
+  all_rounder: Award,
+  fifty_strong: Sparkle,
 };
 
 const METALS = {

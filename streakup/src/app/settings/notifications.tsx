@@ -1,6 +1,8 @@
 import { Bell, Moon } from '@/components/icons';
 import { View } from 'react-native';
 import { Chip, Notice, Toggle } from '@/components/Controls';
+import { Button } from '@/components/Button';
+import { router } from 'expo-router';
 import { Glass } from '@/components/Glass';
 import { Header, Screen, Section } from '@/components/Screen';
 import { Text } from '@/components/Text';
@@ -13,11 +15,12 @@ import { useToday } from '@/store/hooks';
 import { confirm, toast } from '@/store/ui';
 import { space } from '@/theme';
 
-type Flag = 'dailyDrop' | 'challengeReminder' | 'circleWeekly' | 'achievements' | 'weeklyRecap';
+type Flag = 'dailyDrop' | 'challengeReminder' | 'circleWeekly' | 'achievements' | 'weeklyRecap' | 'weeklyMission';
 
 const OPTIONS: { key: Flag; title: string; detail: string }[] = [
   { key: 'dailyDrop', title: 'Daily Drop', detail: 'When today’s challenge is ready' },
   { key: 'challengeReminder', title: 'Challenge reminder', detail: 'One optional nudge a day' },
+  { key: 'weeklyMission', title: 'Weekly mission update', detail: 'Fridays, if you’ve joined one' },
   { key: 'circleWeekly', title: 'Circle weekly update', detail: 'Mondays' },
   { key: 'achievements', title: 'Achievements', detail: 'When you unlock a badge' },
   { key: 'weeklyRecap', title: 'Weekly recap', detail: 'Sunday evenings' },
@@ -74,6 +77,8 @@ export default function NotificationSettings() {
           {REMINDER_TIMES.map((t) => <Chip key={t} label={t} selected={prefs.challengeTime === t} onPress={() => update({ challengeTime: t })} />)}
         </View>
       </Section>
+      <Button variant="secondary" label="Plan a break or a rest day" onPress={() => router.push('/flex')} />
+      <Text variant="caption">Reminders for your own challenges are set on each challenge.</Text>
       <Section title="Scheduled rest days">
         <Text variant="caption">Rest days never break your streak. Changes apply from today, so past days stay as they were.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>

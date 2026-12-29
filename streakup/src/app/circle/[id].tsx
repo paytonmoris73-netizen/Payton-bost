@@ -9,6 +9,7 @@ import { CircleCover, circleProgress } from '@/components/CircleParts';
 import { Chip, EmptyState, ProgressBar } from '@/components/Controls';
 import { Glass } from '@/components/Glass';
 import { Header, Screen, Section } from '@/components/Screen';
+import { Podium } from '@/components/Podium';
 import { Text } from '@/components/Text';
 import type { Member, ReactionKind } from '@/domain/types';
 import { WEEKLY } from '@/domain/weekly';
@@ -149,7 +150,7 @@ export default function CircleScreen() {
         ) : circle.ownerId === me ? (
           <Glass style={{ gap: space.sm }}>
             <Text>Pick a goal for this week.</Text>
-            {WEEKLY.filter((w) => w.metric === 'completions').map((w, i, all) => (
+            {WEEKLY.filter((w) => w.metric === 'completions').slice(0, 4).map((w, i, all) => (
               <Touch key={w.id} onPress={() => void attempt(() => useStore.getState().startCircleWeekly(circle.id, w.id), `${w.title} started`)} style={[styles.goal, i === all.length - 1 && { borderBottomWidth: 0 }]}>
                 <Text variant="heading">{w.title}</Text>
                 <Text variant="caption">{w.description}</Text>
@@ -160,6 +161,12 @@ export default function CircleScreen() {
           <Glass><Text>The Circle’s creator hasn’t started this week’s challenge yet.</Text></Glass>
         )}
       </Section>
+
+      {progress && members.length > 1 && Object.values(progress.counts).some((n) => n > 0) ? (
+        <Section title="This week’s podium">
+          <Podium members={members} counts={progress.counts} me={me} />
+        </Section>
+      ) : null}
 
       <Section title="Shared achievements">
         <Glass style={{ gap: space.sm }}>

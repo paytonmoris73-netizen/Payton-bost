@@ -43,7 +43,7 @@ The app uses the Firebase JS SDK, so no native Firebase configuration files are 
 | Command | What it covers |
 | --- | --- |
 | `npm run typecheck` | Types for the app (`npm --prefix functions run typecheck` for functions) |
-| `npm test` | Streaks, rest days, achievements, daily drop, validation, sync merge |
+| `npm test` | Streaks (midnight, time zones, DST, breaks), points, daily drop, achievements, weekly missions, validation, sync merge |
 | `npm run build:web && npm run e2e` | Browser flows against the exported web build |
 | `npm run test:firebase` | Real client, security rules and Cloud Functions on the emulators (needs Java 21+) |
 
@@ -53,8 +53,8 @@ The app uses the Firebase JS SDK, so no native Firebase configuration files are 
 src/app/         screens (Expo Router)
 src/components/  design system and shared UI
 src/theme/       colours, spacing, type
-src/domain/      pure rules: streaks, achievements, dates, validation, relay, reminders
-src/data/        starter challenge library (35 challenges, three levels each)
+src/domain/      pure rules: streaks, engine, rewards, levels, achievements, weekly, recap
+src/data/        challenge library (154 challenges, three sizes)
 src/services/    backend interface: demo.ts and firebase.ts
 src/store/       app state (persisted) and hooks
 firebase/        Firestore and Storage rules
@@ -62,6 +62,19 @@ functions/       Cloud Functions (reuse src/domain)
 ```
 
 `src/services/types.ts` is the seam between the app and its backend.
+
+## Challenge engine
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Daily Drop | `domain/engine.ts` `buildDrop` | One Quick, Standard and Stretch; no repeats within 14 days; fixed once shown |
+| Start, pause, complete | `store/index.ts` | A challenge completes at most once per local day |
+| Streaks | `domain/streaks.ts` | Each completion keeps the local date it was made on, so travel and DST don't rewrite history |
+| Points | `domain/rewards.ts` | A ledger derived from completions, never a stored balance; ids make repeats impossible; 6 rewarded missions a day |
+| Levels | `domain/levels.ts` | Cosmetic unlocks only |
+| Weekly missions | `domain/weekly.ts` | Monday to Sunday, opt-in |
+| Recap | `domain/recap.ts` | Computed from that day's records, so nothing extra is stored |
+| Server copy | `domain/server.ts`, `functions/` | Functions write `user_stats` and `user_rewards`; clients can only read them |
 
 ## Rules the product keeps
 
@@ -76,7 +89,8 @@ functions/       Cloud Functions (reuse src/domain)
 | Collection | Written by |
 | --- | --- |
 | `users/{uid}`, `users/{uid}/private/state` | owner |
-| `public_profiles/{uid}` | owner, opted-in fields only |
+| `public_profiles/{uid}` | owner, opted-in fields only; the streak figure by functions |
+| `user_stats/{uid}`, `user_rewards/{uid_reward}` | functions only (points, level, streaks, ledger, accepted rest days) |
 | `completions/{uid_challenge_date}` | owner, create only, within 14 days |
 | `circles`, `circles/{id}/reactions`, `invites/{code}` | members, per rules |
 | `circle_members/{circle_uid}` | owner of the row; weekly counts by functions only |
@@ -87,8 +101,11 @@ functions/       Cloud Functions (reuse src/domain)
 
 ## Before a public release
 
-- **Activity is self-reported.** Rules stop users writing achievements or counts directly,
-  but someone can still log a mission they didn't do, or backdate rest days on their own account.
+- **Activity is self-reported.** Users can't write points, streaks, achievements or counts,
+  but a modified client could log a mission it didn't do, or date one up to 14 days back
+  (the window that lets offline completions sync). The server refuses older rest days.
+- Active challenges, Daily Drop picks and custom challenges sync in `users/{uid}/private/state`,
+  where the newer device wins. The library ships in the app, not in Firestore.
 - **Age is self-declared.** Get legal advice on COPPA, GDPR-K and store age rules.
 - **Reports are only stored.** Someone needs to review them; there is no moderation tool,
   and public challenge publishing has no UI until there is one.

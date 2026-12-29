@@ -2,7 +2,8 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Ticket } from '@/components/icons';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/Controls';
-import { MissionControls } from '@/components/DailyDropCard';
+import { MissionPanel } from '@/components/MissionPanel';
+import { Meta } from '@/components/ChallengeCard';
 import { Glass } from '@/components/Glass';
 import { Header, Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
@@ -27,7 +28,8 @@ export default function RelayInvite() {
           <Text variant="display">{challenge.title}</Text>
           <Text>{challenge.description}</Text>
           <Glass strong style={{ gap: space.md }}>
-            <MissionControls challenge={challenge} />
+            <Meta challenge={challenge} />
+            <MissionPanel challenge={challenge} />
           </Glass>
           <Button variant="secondary" label="Go to Today" onPress={() => router.replace('/today')} />
         </>

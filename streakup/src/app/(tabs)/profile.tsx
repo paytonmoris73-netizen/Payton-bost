@@ -1,11 +1,12 @@
 import { router, type Href } from 'expo-router';
-import { Award, Ban, Bell, ChevronRight, CircleHelp, KeyRound, LogOut, Pencil, ShieldCheck, Sparkle } from '@/components/icons';
+import { Award, Ban, Bell, ChevronRight, CircleHelp, KeyRound, LogOut, Pencil, ShieldCheck, Sparkle, Inbox as Tray, Moon, CalendarCheck } from '@/components/icons';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
 import { Button, Touch } from '@/components/Button';
 import { Row } from '@/components/Controls';
 import { Glass } from '@/components/Glass';
+import { LevelBar } from '@/components/LevelBar';
 import { Header, Screen, Section } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { ACHIEVEMENTS } from '@/domain/achievements';
@@ -15,6 +16,9 @@ import { confirm, errorText, toast } from '@/store/ui';
 import { color, space } from '@/theme';
 
 const LINKS: { title: string; icon: typeof Bell; href: Href }[] = [
+  { title: 'My challenges', icon: Tray, href: '/mine' },
+  { title: 'Flex Days', icon: Moon, href: '/flex' },
+  { title: 'Daily recap', icon: CalendarCheck, href: '/recap' },
   { title: 'Profile customization', icon: Pencil, href: '/settings/edit-profile' },
   { title: 'Account settings', icon: KeyRound, href: '/settings/account' },
   { title: 'Privacy settings', icon: ShieldCheck, href: '/settings/privacy' },
@@ -79,6 +83,8 @@ export default function Profile() {
         <Text style={{ textAlign: 'center' }}>{profile.bio || 'No bio yet.'}</Text>
         <Button small variant="secondary" icon={Pencil} label="Edit profile" onPress={() => router.push('/settings/edit-profile')} />
       </Glass>
+
+      <LevelBar />
 
       <Section title="Achievement showcase">
         <Glass>

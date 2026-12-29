@@ -1,19 +1,20 @@
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { Redirect, router, useLocalSearchParams, type Href } from 'expo-router';
 import { Bell, ShieldCheck } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Mark, Wordmark } from '@/components/Brand';
 import { Button, Touch } from '@/components/Button';
-import { CategoryTile, Meta } from '@/components/ChallengeCard';
+import { Meta } from '@/components/ChallengeCard';
+import { ChallengeArt } from '@/components/ChallengeArt';
 import { CATEGORY_ICONS } from '@/components/categoryIcons';
 import { Chip, Field, Notice, ProgressBar } from '@/components/Controls';
 import { Glass } from '@/components/Glass';
 import { Screen } from '@/components/Screen';
 import { Text } from '@/components/Text';
-import { CATEGORIES } from '@/data/categories';
-import { LIBRARY } from '@/data/challenges';
-import { recommended } from '@/domain/dailyDrop';
+import { CATEGORIES, TIER_LABEL } from '@/data/categories';
+import { LIBRARY, libraryChallenge } from '@/data/challenges';
+import { buildDrop } from '@/domain/engine';
 import { toDateKey } from '@/domain/dates';
 import { MAX_DROP_TIMES, REMINDER_TIMES } from '@/domain/reminders';
 import type { CategoryId, TimePref } from '@/domain/types';
@@ -36,6 +37,8 @@ export default function Onboarding() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const savedAge = useStore((s) => s.profile.ageBand);
   const [step, setStep] = useState(0);
+  // Read once: finishing below must not trigger this and override where `finish` goes.
+  const [returning] = useState(() => useStore.getState().profile.onboarded);
   const [interests, setInterests] = useState<CategoryId[]>([]);
   const [timePref, setTimePref] = useState<TimePref>('flexible');
   const [times, setTimes] = useState<string[]>([]);
@@ -43,7 +46,10 @@ export default function Onboarding() {
   const [yearError, setYearError] = useState<string>();
   const [dropId, setDropId] = useState<string | null>(null);
 
-  const picks = useMemo(() => recommended(LIBRARY, interests, timePref, new Set(), 3), [interests, timePref]);
+  const picks = useMemo(() => {
+    const drop = buildDrop(LIBRARY, { interests, timePref, completions: [], feedback: {}, dismissed: [], today: toDateKey() }, []);
+    return Object.values(drop.ids).map((id) => libraryChallenge(id)!);
+  }, [interests, timePref]);
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   const forward = () => setStep((s) => s + 1);
 
@@ -69,6 +75,8 @@ export default function Onboarding() {
     } else toast(notificationsSupported ? 'No problem. You can turn them on later.' : 'Reminders work in the phone app.');
     forward();
   };
+
+  if (returning) return <Redirect href="/today" />;
 
   return (
     <Screen maxWidth={520}>
@@ -158,12 +166,13 @@ export default function Onboarding() {
           <>
             <Text variant="overline" tone="dim">The Daily Drop</Text>
             <Text variant="title">One fresh challenge, every day</Text>
-            <Text>Each comes in three sizes: Quick, Standard and Stretch. Choose your first.</Text>
+            <Text>Every day brings three missions: Quick, Standard and Stretch. Choose your first.</Text>
             {picks.map((c) => (
               <Touch key={c.id} onPress={() => setDropId(c.id)} accessibilityState={{ selected: dropId === c.id }} aria-selected={dropId === c.id}>
                 <Glass style={[styles.pick, dropId === c.id && styles.selected]}>
-                  <CategoryTile category={c.category} />
+                  <ChallengeArt category={c.category} tier={c.tier} />
                   <View style={{ flex: 1, gap: 4 }}>
+                    <Text variant="overline">{TIER_LABEL[c.tier]}</Text>
                     <Text variant="heading">{c.title}</Text>
                     <Text variant="caption">{c.description}</Text>
                     <Meta challenge={c} />
@@ -172,7 +181,7 @@ export default function Onboarding() {
               </Touch>
             ))}
             <Button label="Start my first day" disabled={!dropId} onPress={() => finish(dropId)} />
-            <Button variant="ghost" label="Choose for me" onPress={() => finish(null)} />
+            <Button variant="ghost" label="Choose for me" onPress={() => finish(picks[1]!.id)} />
           </>
         ) : null}
       </Animated.View>

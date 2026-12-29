@@ -1,14 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { LIBRARY } from '@/data/challenges';
+import { LIBRARY, libraryChallenge } from '@/data/challenges';
 import { ACHIEVEMENTS, newlyUnlocked, type AchievementId } from '@/domain/achievements';
 import { toDateKey, weekKey } from '@/domain/dates';
+import { availability, buildDrop, type Taste } from '@/domain/engine';
+import { levelFor } from '@/domain/levels';
+import { rewardLedger, totalPoints } from '@/domain/rewards';
 import { defaultNotificationPrefs, planNotifications, type NotificationPrefs } from '@/domain/reminders';
-import { emptyRest, setRestWeekdays, streakStats, toggleRestDate } from '@/domain/streaks';
-import type { AgeBand, CategoryId, Challenge, Circle, Completion, Level, ReactionKind, RestSchedule, TimePref, WeeklyJoin } from '@/domain/types';
+import { emptyRest, endBreak, planBreak, setRestWeekdays, streakStats, toggleRestDate } from '@/domain/streaks';
+import type { ActiveChallenge, AgeBand, CategoryId, Challenge, Circle, Completion, DailyDrop, Level, ReactionKind, RestSchedule, TimePref, WeeklyJoin } from '@/domain/types';
 import { MAX_BACKFILL_MS, mergeState } from '@/domain/merge';
-import { weeklyById } from '@/domain/weekly';
+import { completedWeeklyJoins, weeklyById } from '@/domain/weekly';
 import { backend } from '@/services';
 import { sampleMembers } from '@/services/demo';
 import { notifyNow, schedule } from '@/services/notifications';
@@ -47,13 +50,16 @@ interface Data {
   privacy: Privacy;
   notifications: NotificationPrefs;
   completions: Completion[];
-  active: { challengeId: string; level: Level; startedAt: number }[];
+  active: ActiveChallenge[];
   saved: string[];
   custom: Challenge[];
   joinedWeekly: WeeklyJoin[];
   unlocked: Partial<Record<AchievementId, number>>;
   rest: RestSchedule;
-  dropOverride: { dateKey: string; challengeId: string } | null;
+  drops: DailyDrop[];
+  dismissed: string[];
+  feedback: Record<string, 1 | -1>;
+  seenAchievements: string[];
   circles: Circle[];
   blocked: { uid: string; name: string }[];
   inbox: InboxItem[];
@@ -64,11 +70,23 @@ interface Data {
   syncedAt: number;
 }
 
+export interface Celebration {
+  completion: Completion;
+  unlocked: AchievementId[];
+  points: number;
+  streak: number;
+  /** Set when this completion reached a new level. */
+  level: string | null;
+  weekly: string[];
+}
+
+export type Result = { ok: true } | { ok: false; reason: string };
+
 interface Session {
   hydrated: boolean;
   account: Account | null;
   syncState: 'idle' | 'syncing' | 'error';
-  celebration: { completion: Completion; unlocked: AchievementId[] } | null;
+  celebration: Celebration | null;
 }
 
 interface Actions {
@@ -76,17 +94,29 @@ interface Actions {
   updateProfile(patch: Partial<Profile>): void;
   updatePrivacy(patch: Partial<Privacy>): void;
   updateNotifications(patch: Partial<NotificationPrefs>): void;
-  begin(challengeId: string, level: Level): void;
+  ensureDrop(): void;
+  selectDrop(tier: Level): void;
+  chooseDrop(challengeId: string): void;
+  begin(challengeId: string): Result;
+  pause(challengeId: string): void;
+  resume(challengeId: string): void;
   abandon(challengeId: string): void;
-  complete(challengeId: string, level: Level): boolean;
+  complete(challengeId: string): Result;
   dismissCelebration(): void;
   toggleSaved(challengeId: string): void;
-  setDrop(challengeId: string): void;
-  addCustom(input: Omit<Challenge, 'id' | 'custom' | 'levels'>): string;
+  sendFeedback(challengeId: string, vote: 1 | -1): void;
+  dismissRecommendation(challengeId: string): void;
+  restoreRecommendations(): void;
+  addCustom(input: CustomInput): string;
+  updateCustom(id: string, input: CustomInput): void;
+  setArchived(id: string, archived: boolean): void;
   removeCustom(id: string): void;
   joinWeekly(weeklyId: string): void;
+  planBreak(from: string, days: number): boolean;
+  endBreak(): void;
+  toggleRestDate(dateKey: string): boolean;
+  markAchievementsSeen(): void;
   setRestDays(weekdays: number[]): void;
-  toggleRestToday(): boolean;
   createCircle(input: { name: string; appearance: number }): Promise<Circle>;
   joinCircle(code: string): Promise<Circle>;
   refreshCircles(): Promise<void>;
@@ -103,6 +133,15 @@ interface Actions {
 }
 
 export type State = Data & Session & Actions;
+
+export type CustomInput = Pick<Challenge, 'title' | 'description' | 'category' | 'difficulty' | 'minutes' | 'frequency' | 'reminderTime'>;
+
+const customFields = (input: CustomInput) => ({
+  instructions: input.description,
+  tier: (input.minutes <= 5 ? 'quick' : input.minutes <= 15 ? 'standard' : 'stretch') as Level,
+  custom: true,
+  visibility: 'private' as const,
+});
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
@@ -131,7 +170,10 @@ const freshData = (): Data => {
     joinedWeekly: [],
     unlocked: {},
     rest: emptyRest(),
-    dropOverride: null,
+    drops: [],
+    dismissed: [],
+    feedback: {},
+    seenAchievements: [],
     circles: [],
     blocked: [],
     inbox: [],
@@ -149,7 +191,45 @@ export const selectMe = (s: State): Me => ({
 });
 
 export const findChallenge = (custom: Challenge[], id: string): Challenge | undefined =>
-  LIBRARY.find((c) => c.id === id) ?? custom.find((c) => c.id === id);
+  libraryChallenge(id) ?? custom.find((c) => c.id === id);
+
+export const tasteOf = (s: Pick<State, 'profile' | 'completions' | 'feedback' | 'dismissed'>, today: string): Taste => ({
+  interests: s.profile.interests,
+  timePref: s.profile.timePref,
+  completions: s.completions,
+  feedback: s.feedback,
+  dismissed: s.dismissed,
+  today,
+});
+
+/** Today's offer: the stored one, or what will be stored. */
+export const dropFor = (s: Parameters<typeof tasteOf>[0] & { drops: DailyDrop[] }, today: string): DailyDrop =>
+  s.drops.find((d) => d.dateKey === today) ?? buildDrop(LIBRARY, tasteOf(s, today), s.drops);
+
+export const ledgerOf = (s: Pick<State, 'completions' | 'joinedWeekly' | 'unlocked'>) => rewardLedger(s);
+
+/** Upgrade data saved by the first version of the app. */
+export const migrate = (persisted: unknown, version: number) => {
+  const old = persisted as Record<string, any>;
+  if (version >= 2) return old as unknown as State;
+  const today = toDateKey();
+  return {
+    ...old,
+    notifications: { ...defaultNotificationPrefs(), ...old.notifications },
+    active: (old.active ?? []).map((a: any) => ({ challengeId: a.challengeId, startedAt: a.startedAt, startedOn: toDateKey(new Date(a.startedAt)) })),
+    custom: (old.custom ?? []).map(({ levels, ...c }: any) => ({
+      ...c,
+      instructions: levels?.standard?.mission ?? c.description,
+      tier: c.minutes <= 5 ? 'quick' : c.minutes <= 15 ? 'standard' : 'stretch',
+      createdOn: today,
+    })),
+    drops: [],
+    dismissed: [],
+    feedback: {},
+    seenAchievements: Object.keys(old.unlocked ?? {}),
+    dropOverride: undefined,
+  } as unknown as State;
+};
 
 const syncedState = (s: Data): SyncedState => ({
   rest: s.rest,
@@ -159,6 +239,10 @@ const syncedState = (s: Data): SyncedState => ({
   showcase: s.profile.showcase,
   interests: s.profile.interests,
   timePref: s.profile.timePref,
+  active: s.active,
+  drops: s.drops,
+  dismissed: s.dismissed,
+  feedback: s.feedback,
   updatedAt: s.stateUpdatedAt,
 });
 
@@ -189,7 +273,14 @@ export const useStore = create<State>()(
 
       const reschedule = () => {
         const s = get();
-        void schedule(planNotifications(s.notifications, s.circles.length > 0)).catch(() => {});
+        const week = weekKey(toDateKey());
+        const plan = planNotifications(s.notifications, {
+          hasCircles: s.circles.length > 0,
+          joinedWeekly: s.joinedWeekly.some((j) => j.weekKey === week),
+          custom: s.custom,
+          today: toDateKey(),
+        });
+        void schedule(plan).catch(() => {});
       };
 
       /** Record anything newly earned; returns the ids. */
@@ -232,8 +323,8 @@ export const useStore = create<State>()(
           set((s) => ({
             profile: { ...s.profile, interests, timePref, ageBand: s.profile.ageBand ?? ageBand, onboarded: true },
             notifications: times.length ? { ...s.notifications, times } : s.notifications,
-            dropOverride: dropId ? { dateKey: toDateKey(), challengeId: dropId } : null,
           }));
+          if (dropId) get().chooseDrop(dropId);
           reschedule();
         },
         updateProfile: (patch) => {
@@ -249,19 +340,71 @@ export const useStore = create<State>()(
           reschedule();
         },
 
-        begin: (challengeId, level) =>
+        ensureDrop: () => {
+          const today = toDateKey();
+          const s = get();
+          if (s.drops.some((d) => d.dateKey === today)) return;
+          set({ drops: [...s.drops, dropFor(s, today)].slice(-60) });
+          touched();
+        },
+        selectDrop: (tier) => {
+          get().ensureDrop();
+          const today = toDateKey();
+          set((s) => ({ drops: s.drops.map((d) => (d.dateKey === today ? { ...d, selectedId: d.ids[tier] } : d)) }));
+          touched();
+        },
+        chooseDrop: (challengeId) => {
+          const challenge = findChallenge(get().custom, challengeId);
+          if (!challenge) return;
+          get().ensureDrop();
+          const today = toDateKey();
           set((s) => ({
-            active: [{ challengeId, level, startedAt: Date.now() }, ...s.active.filter((a) => a.challengeId !== challengeId)],
-          })),
-        abandon: (challengeId) => set((s) => ({ active: s.active.filter((a) => a.challengeId !== challengeId) })),
+            drops: s.drops.map((d) =>
+              d.dateKey === today ? { ...d, ids: { ...d.ids, [challenge.tier]: challengeId }, selectedId: challengeId } : d,
+            ),
+          }));
+          touched();
+        },
 
-        complete: (challengeId, level) => {
+        begin: (challengeId) => {
+          const s = get();
+          const challenge = findChallenge(s.custom, challengeId);
+          const today = toDateKey();
+          if (!challenge) return { ok: false, reason: 'That challenge is no longer available.' };
+          const open = availability(challenge, s.completions, today);
+          if (!open.ok) return open;
+          if (s.active.some((a) => a.challengeId === challengeId)) get().resume(challengeId);
+          else {
+            set({ active: [{ challengeId, startedAt: Date.now(), startedOn: today }, ...s.active] });
+            touched();
+          }
+          return { ok: true };
+        },
+        pause: (challengeId) => {
+          set((s) => ({ active: s.active.map((a) => (a.challengeId === challengeId ? { ...a, pausedOn: toDateKey() } : a)) }));
+          touched();
+        },
+        resume: (challengeId) => {
+          set((s) => ({
+            active: s.active.map((a) => (a.challengeId === challengeId && a.pausedOn ? { ...a, pausedOn: null, startedAt: Date.now() } : a)),
+          }));
+          touched();
+        },
+        abandon: (challengeId) => {
+          set((s) => ({ active: s.active.filter((a) => a.challengeId !== challengeId) }));
+          touched();
+        },
+
+        complete: (challengeId) => {
           const s = get();
           const challenge = findChallenge(s.custom, challengeId);
           const dateKey = toDateKey();
-          const id = `${challengeId}_${dateKey}`;
-          // One per challenge per day, which also absorbs double taps.
-          if (!challenge || s.completions.some((c) => c.id === id)) return false;
+          if (!challenge) return { ok: false, reason: 'That challenge is no longer available.' };
+          // Checked first so a double tap reports "done", not "not started".
+          const open = availability(challenge, s.completions, dateKey);
+          if (!open.ok) return open;
+          const entry = s.active.find((a) => a.challengeId === challengeId);
+          if (!entry || entry.pausedOn) return { ok: false, reason: 'Start the challenge first.' };
           const week = weekKey(dateKey);
           const counted = s.circles.filter((c) => {
             if (c.weekly?.weekKey !== week) return false;
@@ -269,14 +412,19 @@ export const useStore = create<State>()(
             return !!w && (!w.category || w.category === challenge.category);
           });
           const completion: Completion = {
-            id, challengeId, level, dateKey,
+            id: `${challengeId}_${dateKey}`,
+            challengeId,
+            dateKey,
+            level: challenge.tier,
             title: challenge.title,
             category: challenge.category,
-            minutes: challenge.levels[level].minutes,
+            minutes: challenge.minutes,
             at: Date.now(),
             circleIds: counted.map((c) => c.id),
           };
           const me = selectMe(s).uid;
+          const before = totalPoints(ledgerOf(s));
+          const weekliesBefore = new Set(completedWeeklyJoins(s.joinedWeekly, s.completions).map((j) => `${j.weeklyId}_${j.weekKey}`));
           set({
             completions: [...s.completions, completion],
             active: s.active.filter((a) => a.challengeId !== challengeId),
@@ -292,9 +440,24 @@ export const useStore = create<State>()(
                 : c,
             ),
           });
-          set({ celebration: { completion, unlocked: award() } });
-          void get().sync();
-          return true;
+          const unlocked = award();
+          const after = get();
+          const points = totalPoints(ledgerOf(after));
+          const level = levelFor(points).current;
+          set({
+            celebration: {
+              completion,
+              unlocked,
+              points: points - before,
+              streak: streakStats(after.completions, after.rest, dateKey).current,
+              level: level.level > levelFor(before).current.level ? level.name : null,
+              weekly: completedWeeklyJoins(after.joinedWeekly, after.completions)
+                .filter((j) => !weekliesBefore.has(`${j.weeklyId}_${j.weekKey}`))
+                .map((j) => weeklyById(j.weeklyId)!.title),
+            },
+          });
+          touched();
+          return { ok: true };
         },
         dismissCelebration: () => set({ celebration: null }),
 
@@ -302,20 +465,39 @@ export const useStore = create<State>()(
           set((s) => ({ saved: s.saved.includes(id) ? s.saved.filter((x) => x !== id) : [...s.saved, id] }));
           touched();
         },
-        setDrop: (challengeId) => set({ dropOverride: { dateKey: toDateKey(), challengeId } }),
+        sendFeedback: (id, vote) => {
+          set((s) => ({ feedback: { ...s.feedback, [id]: vote } }));
+          touched();
+        },
+        dismissRecommendation: (id) => {
+          set((s) => ({ dismissed: [...new Set([...s.dismissed, id])] }));
+          touched();
+        },
+        restoreRecommendations: () => {
+          set({ dismissed: [] });
+          touched();
+        },
 
         addCustom: (input) => {
           const id = `custom-${newId()}`;
-          const m = input.minutes;
-          const levels = {
-            quick: { mission: `A short version: ${input.description}`, minutes: Math.max(1, Math.round(m / 2)) },
-            standard: { mission: input.description, minutes: m },
-            stretch: { mission: `Go a bit further: ${input.description}`, minutes: Math.min(180, Math.round(m * 1.5)) },
-          };
-          set((s) => ({ custom: [{ ...input, id, custom: true, levels }, ...s.custom] }));
+          set((s) => ({ custom: [{ ...input, ...customFields(input), id, createdOn: toDateKey() }, ...s.custom] }));
           award();
           touched();
+          reschedule();
           return id;
+        },
+        updateCustom: (id, input) => {
+          set((s) => ({ custom: s.custom.map((c) => (c.id === id ? { ...c, ...input, ...customFields(input) } : c)) }));
+          touched();
+          reschedule();
+        },
+        setArchived: (id, archived) => {
+          set((s) => ({
+            custom: s.custom.map((c) => (c.id === id ? { ...c, archived } : c)),
+            active: archived ? s.active.filter((a) => a.challengeId !== id) : s.active,
+          }));
+          touched();
+          reschedule();
         },
         removeCustom: (id) => {
           set((s) => ({
@@ -324,6 +506,7 @@ export const useStore = create<State>()(
             saved: s.saved.filter((x) => x !== id),
           }));
           touched();
+          reschedule();
         },
 
         joinWeekly: (weeklyId) => {
@@ -335,20 +518,32 @@ export const useStore = create<State>()(
           );
           award();
           touched();
+          reschedule();
         },
 
         setRestDays: (weekdays) => {
           set((s) => ({ rest: setRestWeekdays(s.rest, weekdays, toDateKey()) }));
           touched();
         },
-        toggleRestToday: () => {
-          const today = toDateKey();
+        toggleRestDate: (dateKey) => {
           const before = get().rest;
-          const after = toggleRestDate(before, today, today);
+          const after = toggleRestDate(before, dateKey, toDateKey());
           set({ rest: after });
           if (after !== before) touched();
           return after !== before;
         },
+        planBreak: (from, days) => {
+          const before = get().rest;
+          const after = planBreak(before, from, days, toDateKey());
+          set({ rest: after });
+          if (after !== before) touched();
+          return after !== before;
+        },
+        endBreak: () => {
+          set((s) => ({ rest: endBreak(s.rest, toDateKey()) }));
+          touched();
+        },
+        markAchievementsSeen: () => set((s) => ({ seenAchievements: Object.keys(s.unlocked) })),
 
         createCircle: async (input) => {
           requireSocial();
@@ -420,6 +615,10 @@ export const useStore = create<State>()(
             const local = syncedState(now);
             const merged = mergeState(local, remoteState, now.syncedAt > 0);
             set((state) => ({
+              active: merged.active ?? [],
+              drops: merged.drops ?? [],
+              dismissed: merged.dismissed ?? [],
+              feedback: merged.feedback ?? {},
               rest: merged.rest,
               saved: merged.saved,
               custom: merged.custom,
@@ -437,13 +636,17 @@ export const useStore = create<State>()(
               get().completions.filter((c) => !known.has(c.id) && c.at > oldest).map((c) => sync.pushCompletion(uid, c)),
             );
             const localIds = new Set(get().completions.map((c) => c.id));
-            set((state) => ({ completions: [...state.completions, ...remote.filter((c) => !localIds.has(c.id))].sort((a, b) => a.at - b.at) }));
+            set((state) => {
+              const completions = [...state.completions, ...remote.filter((c) => !localIds.has(c.id))].sort((a, b) => a.at - b.at);
+              // Finished on another device today: no longer in progress here.
+              const active = state.active.filter((a) => !completions.some((c) => c.id === `${a.challengeId}_${toDateKey()}`));
+              return { completions, active };
+            });
 
             const [unlocked, blocked] = await Promise.all([sync.pullUnlocked(uid), sync.pullBlocked(uid)]);
             set((state) => ({ unlocked: { ...unlocked, ...state.unlocked }, blocked }));
 
             const privacy = get().privacy;
-            const stats = streakStats(get().completions, get().rest, toDateKey());
             await sync.publishProfile(
               uid,
               privacy.publicProfile
@@ -451,7 +654,7 @@ export const useStore = create<State>()(
                     displayName,
                     username,
                     ...(privacy.showBio ? { bio } : {}),
-                    ...(privacy.showStreak ? { streak: stats.current } : {}),
+                    ...(privacy.showStreak ? { showStreak: true } : {}),
                     ...(privacy.showAchievements ? { achievements: merged.showcase } : {}),
                   }
                 : null,
@@ -488,7 +691,8 @@ export const useStore = create<State>()(
     },
     {
       name: 'streakup-v1',
-      version: 1,
+      version: 2,
+      migrate,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ hydrated, account, syncState, celebration, ...rest }) =>
         Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v !== 'function')) as unknown as State,

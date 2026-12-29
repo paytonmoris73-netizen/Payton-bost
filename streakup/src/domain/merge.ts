@@ -16,7 +16,12 @@ export const mergeState = (local: SyncedState, remote: SyncedState | null, synce
     rest: {
       history: unique([...remote.rest.history, ...local.rest.history], (h) => h.from),
       dates: [...new Set([...remote.rest.dates, ...local.rest.dates])],
+      breaks: unique([...(remote.rest.breaks ?? []), ...(local.rest.breaks ?? [])], (b) => b.from),
     },
+    active: unique([...(remote.active ?? []), ...local.active], (a) => a.challengeId),
+    drops: unique([...(remote.drops ?? []), ...local.drops], (d) => d.dateKey).sort((a, b) => a.dateKey.localeCompare(b.dateKey)),
+    dismissed: [...new Set([...(remote.dismissed ?? []), ...local.dismissed])],
+    feedback: { ...(remote.feedback ?? {}), ...local.feedback },
     saved: [...new Set([...remote.saved, ...local.saved])],
     custom: unique([...remote.custom, ...local.custom], (c) => c.id),
     joinedWeekly: unique([...remote.joinedWeekly, ...local.joinedWeekly], (j) => `${j.weeklyId}_${j.weekKey}`),

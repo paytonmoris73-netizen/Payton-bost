@@ -1,14 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Bookmark, Send, SearchX, Sun, Trash2 } from '@/components/icons';
+import { Archive, Bookmark, Pencil, Send, SearchX, Sun, Trash2 } from '@/components/icons';
+import { ReminderPicker } from '@/components/ReminderPicker';
 import { View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
-import { CategoryTile, Meta } from '@/components/ChallengeCard';
+import { Meta } from '@/components/ChallengeCard';
 import { EmptyState } from '@/components/Controls';
-import { MissionControls } from '@/components/DailyDropCard';
+import { MissionPanel } from '@/components/MissionPanel';
+import { ChallengeArt } from '@/components/ChallengeArt';
 import { Glass } from '@/components/Glass';
 import { goBack, Header, Screen, Section } from '@/components/Screen';
 import { Text } from '@/components/Text';
-import { categoryById, LEVELS } from '@/data/categories';
+import { categoryById, TIER_LABEL } from '@/data/categories';
+import { challengePoints } from '@/domain/rewards';
 import { useStore } from '@/store';
 import { useChallenge, useDailyDrop } from '@/store/hooks';
 import { confirm, toast } from '@/store/ui';
@@ -19,7 +22,7 @@ export default function ChallengeDetail() {
   const challenge = useChallenge(id);
   const saved = useStore((s) => s.saved.includes(id));
   const times = useStore((s) => s.completions.filter((c) => c.challengeId === id).length);
-  const drop = useDailyDrop();
+  const { drop } = useDailyDrop();
 
   if (!challenge) {
     return (
@@ -49,7 +52,8 @@ export default function ChallengeDetail() {
         }
       />
       <View style={{ gap: space.md }}>
-        <CategoryTile category={challenge.category} size={64} />
+        <ChallengeArt category={challenge.category} tier={challenge.tier} size={88} />
+        <Text variant="overline">{TIER_LABEL[challenge.tier]} mission{challenge.archived ? ' · Archived' : ''}</Text>
         <Text variant="display">{challenge.title}</Text>
         <Text>{challenge.description}</Text>
         <Meta challenge={challenge} />
@@ -59,22 +63,32 @@ export default function ChallengeDetail() {
         </Text>
       </View>
       <Glass strong>
-        <MissionControls key={challenge.id} challenge={challenge} />
+        <MissionPanel key={challenge.id} challenge={challenge} />
       </Glass>
-      <Section title="Three ways to do it">
-        <Glass style={{ gap: space.md }}>
-          {LEVELS.map((l) => (
-            <View key={l.id} style={{ gap: 2 }}>
-              <Text variant="label" tone="dim">{l.label} · {challenge.levels[l.id].minutes} min</Text>
-              <Text>{challenge.levels[l.id].mission}</Text>
-            </View>
-          ))}
+      <Section title="Reward">
+        <Glass style={{ gap: 4 }}>
+          <Text variant="heading">{challengePoints(challenge)} points</Text>
+          <Text variant="caption">
+            {challenge.custom
+              ? 'Up to two of your own challenges earn points each day.'
+              : 'Once per day. Trying a new category adds 15; a Circle mission adds 5.'}
+          </Text>
         </Glass>
       </Section>
-      {drop.id !== challenge.id ? (
-        <Button variant="secondary" icon={Sun} label="Make this today’s drop" onPress={() => { useStore.getState().setDrop(challenge.id); toast('Set as today’s Daily Drop'); }} />
+      {drop.selectedId === challenge.id ? (
+        <ReminderPicker title={challenge.title} />
+      ) : !challenge.archived ? (
+        <Button variant="secondary" icon={Sun} label="Make this today’s mission" onPress={() => { useStore.getState().chooseDrop(challenge.id); toast('Set as today’s mission'); }} />
       ) : null}
       {challenge.custom ? (
+        <>
+        <Button variant="secondary" icon={Pencil} label="Edit challenge" onPress={() => router.push(`/create?id=${challenge.id}`)} />
+        <Button
+          variant="secondary"
+          icon={Archive}
+          label={challenge.archived ? 'Restore from archive' : 'Archive challenge'}
+          onPress={() => useStore.getState().setArchived(challenge.id, !challenge.archived)}
+        />
         <Button
           variant="danger"
           icon={Trash2}
@@ -92,6 +106,7 @@ export default function ChallengeDetail() {
             })
           }
         />
+        </>
       ) : (
         <Button variant="secondary" icon={Send} label="Challenge Relay" onPress={() => router.push(`/share/${challenge.id}`)} />
       )}

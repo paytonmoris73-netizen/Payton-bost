@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { LIBRARY } from '@/data/challenges';
-import { dailyDrop } from '@/domain/dailyDrop';
+import { levelFor } from '@/domain/levels';
 import { toDateKey } from '@/domain/dates';
+import { totalPoints } from '@/domain/rewards';
 import { streakStats, weekMomentum } from '@/domain/streaks';
-import { findChallenge, useStore } from '.';
+import type { Challenge, DailyDrop, Level } from '@/domain/types';
+import { dropFor, findChallenge, ledgerOf, useStore } from '.';
 
 /** Today's date key; rolls over at midnight and when the app returns to the foreground. */
 export const useToday = () => {
@@ -31,16 +32,28 @@ export const useStats = () => {
   );
 };
 
-export const useDailyDrop = () => {
+export const useRewards = () => {
+  const completions = useStore((s) => s.completions);
+  const joinedWeekly = useStore((s) => s.joinedWeekly);
+  const unlocked = useStore((s) => s.unlocked);
+  return useMemo(() => {
+    const ledger = ledgerOf({ completions, joinedWeekly, unlocked });
+    const points = totalPoints(ledger);
+    return { ledger, points, ...levelFor(points) };
+  }, [completions, joinedWeekly, unlocked]);
+};
+
+export const useDailyDrop = (): { drop: DailyDrop; options: { tier: Level; challenge: Challenge }[]; selected: Challenge | null } => {
   const today = useToday();
-  const override = useStore((s) => s.dropOverride);
-  const interests = useStore((s) => s.profile.interests);
-  const timePref = useStore((s) => s.profile.timePref);
+  const stored = useStore((s) => s.drops.find((d) => d.dateKey === today));
   const custom = useStore((s) => s.custom);
-  return (
-    (override?.dateKey === today ? findChallenge(custom, override.challengeId) : undefined) ??
-    dailyDrop(LIBRARY, today, interests, timePref)
-  );
+  // Fix today's offer the first time it is shown, so it doesn't shift as history changes.
+  useEffect(() => useStore.getState().ensureDrop(), [today]);
+  const drop = stored ?? dropFor(useStore.getState(), today);
+  const options = (['quick', 'standard', 'stretch'] as const)
+    .map((tier) => ({ tier, challenge: findChallenge(custom, drop.ids[tier])! }))
+    .filter((o) => !!o.challenge);
+  return { drop, options, selected: (drop.selectedId && findChallenge(custom, drop.selectedId)) || null };
 };
 
 export const useChallenge = (id: string | undefined) => {

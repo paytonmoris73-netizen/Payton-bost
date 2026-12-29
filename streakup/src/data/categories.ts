@@ -12,10 +12,6 @@ export const CATEGORIES: { id: CategoryId; label: string; blurb: string }[] = [
 
 export const categoryById = (id: CategoryId) => CATEGORIES.find((c) => c.id === id)!;
 
-export const LEVELS: { id: Level; label: string }[] = [
-  { id: 'quick', label: 'Quick' },
-  { id: 'standard', label: 'Standard' },
-  { id: 'stretch', label: 'Stretch' },
-];
+export const TIER_LABEL: Record<Level, string> = { quick: 'Quick', standard: 'Standard', stretch: 'Stretch' };
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Easy', moderate: 'Moderate', challenging: 'Challenging' };

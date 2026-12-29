@@ -1,5 +1,5 @@
 // Real client adapter against the Auth, Firestore and Functions emulators: npm run test:firebase
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc, updateDoc, query, where } from 'firebase/firestore';
 import { getApp } from 'firebase/app';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { toDateKey, weekKey } from '@/domain/dates';
@@ -98,8 +98,27 @@ describe('completions and server authority', () => {
     await expect(deleteDoc(doc(db, 'completions', `${ben.uid}_${completion([]).id}`))).rejects.toThrow();
   });
 
+  it('keeps points and streaks server-side and refuses client writes to them', async () => {
+    const stats = await eventually(
+      async () => (await getDoc(doc(db, 'user_stats', ben.uid))).data(),
+      (data) => (data?.total ?? 0) >= 1,
+    );
+    expect(stats!.points).toBeGreaterThan(0);
+    const rewards = await getDocs(query(collection(db, 'user_rewards'), where('uid', '==', ben.uid)));
+    expect(rewards.docs.reduce((n, d) => n + d.data().points, 0)).toBe(stats!.points);
+    await expect(setDoc(doc(db, 'user_stats', ben.uid), { points: 9999 })).rejects.toThrow();
+    await expect(setDoc(doc(db, 'user_rewards', `${ben.uid}_x`), { uid: ben.uid, points: 9999 })).rejects.toThrow();
+    await expect(setDoc(doc(db, 'public_profiles', ben.uid), { displayName: 'ben', username: 'ben', streak: 500 })).rejects.toThrow();
+    await backend.sync!.publishProfile(ben.uid, { displayName: 'ben', username: 'ben', showStreak: true, achievements: ['fifty_strong'] });
+    const shown = await eventually(
+      async () => (await getDoc(doc(db, 'public_profiles', ben.uid))).data(),
+      (data) => data?.streak !== undefined,
+    );
+    expect(shown).toMatchObject({ streak: stats!.current, achievements: [] });
+  });
+
   it('round-trips synced settings and blocked users', async () => {
-    const state = { rest: { history: [], dates: [toDateKey()] }, saved: ['fo-read'], custom: [], joinedWeekly: [], showcase: [], interests: [], timePref: 'ten' as const, updatedAt: 5 };
+    const state = { rest: { history: [], dates: [toDateKey()] }, saved: ['fo-read'], custom: [], joinedWeekly: [], showcase: [], interests: [], timePref: 'ten' as const, active: [], drops: [], dismissed: [], feedback: {}, updatedAt: 5 };
     await backend.sync!.pushState(ben.uid, state);
     expect(await backend.sync!.pullState(ben.uid)).toEqual(state);
     await backend.circles.setBlocked(ben, { uid: ana.uid, name: 'ana' }, true);

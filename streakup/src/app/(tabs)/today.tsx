@@ -6,12 +6,14 @@ import { Mark } from '@/components/Brand';
 import { Button, IconButton, Touch } from '@/components/Button';
 import { ChallengeCard } from '@/components/ChallengeCard';
 import { EmptyState } from '@/components/Controls';
-import { DailyDropCard } from '@/components/DailyDropCard';
+import { DailyDrop } from '@/components/DailyDrop';
+import { LevelBar } from '@/components/LevelBar';
 import { Glass } from '@/components/Glass';
 import { Momentum } from '@/components/Momentum';
 import { Screen, Section, useWide } from '@/components/Screen';
 import { Text } from '@/components/Text';
 import { greeting, longDate } from '@/domain/dates';
+import { daysAway } from '@/domain/streaks';
 import { findChallenge, useStore } from '@/store';
 import { useDailyDrop, useStats } from '@/store/hooks';
 import { toast } from '@/store/ui';
@@ -20,7 +22,8 @@ import { color, space } from '@/theme';
 export default function Today() {
   const wide = useWide();
   const { today, stats, week } = useStats();
-  const drop = useDailyDrop();
+  const { selected, options } = useDailyDrop();
+  const away = useStore((s) => daysAway(s.completions, s.rest, today));
   const profile = useStore((s) => s.profile);
   const unread = useStore((s) => s.inbox.some((i) => !i.read));
   const active = useStore((s) => s.active);
@@ -28,8 +31,10 @@ export default function Today() {
   const completions = useStore((s) => s.completions);
 
   const todays = completions.filter((c) => c.dateKey === today);
-  const mine = [...active.map((a) => a.challengeId), ...custom.map((c) => c.id)]
-    .filter((id, i, all) => id !== drop.id && all.indexOf(id) === i)
+  const inProgress = active.filter((a) => a.challengeId !== selected?.id);
+  const shareId = selected && !selected.custom ? selected.id : options[0]?.challenge.id;
+  const mine = [...inProgress.map((a) => a.challengeId), ...custom.filter((c) => !c.archived).map((c) => c.id)]
+    .filter((id, i, all) => id !== selected?.id && all.indexOf(id) === i)
     .map((id) => findChallenge(custom, id))
     .filter((c) => !!c)
     .slice(0, 4);
@@ -37,17 +42,24 @@ export default function Today() {
   const actions = [
     { label: 'Create', icon: Plus, go: () => router.push('/create') },
     { label: 'Explore', icon: Compass, go: () => router.push('/explore') },
-    { label: 'Invite', icon: Send, go: () => router.push(`/share/${drop.custom ? 'fo-single' : drop.id}`) },
+    { label: 'Invite', icon: Send, go: () => router.push(`/share/${shareId}`) },
   ];
 
   const rest = () => {
-    if (useStore.getState().toggleRestToday()) toast(stats.restToday ? 'Rest day removed' : 'Rest day set. Your streak is safe.');
+    if (useStore.getState().toggleRestDate(today)) toast(stats.restToday ? 'Rest day removed' : 'Rest day set. Your streak is safe.');
     else toast(stats.restToday ? 'Change weekly rest days in Profile, Notifications' : 'You’ve used both rest days this week');
   };
 
   const main = (
     <View style={{ gap: space.xl }}>
-      <DailyDropCard challenge={drop} />
+      {away !== null && away >= 1 ? (
+        <Glass>
+          <Text variant="heading">{away >= 7 ? 'Let’s start fresh.' : away >= 3 ? 'Ready when you are.' : 'Every small step counts.'}</Text>
+          <Text variant="caption">Your progress is still here. Completed: {stats.total} · Best streak: {stats.best}.</Text>
+        </Glass>
+      ) : null}
+      <DailyDrop />
+      <LevelBar />
       <Section title="Daily momentum" action={stats.doneToday ? null : <Button small variant="ghost" icon={Moon} label={stats.restToday ? 'Resting today' : 'Rest today'} onPress={rest} />}>
         <Momentum stats={stats} week={week} />
       </Section>
@@ -56,7 +68,7 @@ export default function Today() {
 
   const side = (
     <View style={{ gap: space.xl }}>
-      <Section title="Your challenges">
+      <Section title="Your challenges" action={<Button small variant="ghost" label="Manage" onPress={() => router.push('/mine')} />}>
         {mine.length ? (
           mine.map((c) => <ChallengeCard key={c.id} challenge={c} done={todays.some((t) => t.challengeId === c.id)} />)
         ) : (
@@ -73,12 +85,12 @@ export default function Today() {
           </Touch>
         ))}
       </View>
-      <Section title="Daily recap">
+      <Section title="Daily recap" action={<Button small variant="ghost" label="Open recap" onPress={() => router.push('/recap')} />}>
         <Glass style={{ gap: space.sm }}>
           {todays.length ? (
             <>
               <Text variant="heading">{todays.length} {todays.length === 1 ? 'mission' : 'missions'} · {todays.reduce((n, c) => n + c.minutes, 0)} minutes</Text>
-              {todays.map((c) => <Text key={c.id} variant="caption">{c.title} · {c.level}</Text>)}
+              {todays.map((c) => <Text key={c.id} variant="caption">{c.title}</Text>)}
             </>
           ) : (
             <Text>Nothing completed yet today.</Text>

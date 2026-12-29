@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight } from '@/components/icons';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { Badge } from '@/components/Badge';
 import { Button, IconButton, Touch } from '@/components/Button';
 import { EmptyState, ProgressBar } from '@/components/Controls';
@@ -12,7 +13,9 @@ import { Text } from '@/components/Text';
 import { CATEGORIES } from '@/data/categories';
 import { ACHIEVEMENTS } from '@/domain/achievements';
 import { addDays, DAY_INITIALS, dayName, dayOfWeek, monthGrid, monthName, shortDate, toDateKey } from '@/domain/dates';
-import { isRestDay } from '@/domain/streaks';
+import { isRestDay, monthParticipation } from '@/domain/streaks';
+import { completedWeeklyJoins, weeklyById } from '@/domain/weekly';
+import { LevelBar } from '@/components/LevelBar';
 import { useStore } from '@/store';
 import { useStats } from '@/store/hooks';
 import { color, space } from '@/theme';
@@ -42,7 +45,7 @@ function WeekChart({ days }: { days: { key: string; count: number }[] }) {
           <Touch key={d.key} onPress={() => setPicked(d.key)} style={styles.column} accessibilityLabel={`${dayName(dayOfWeek(d.key))}: ${d.count} completed`}>
             <View style={styles.plot}>
               {d.count ? <Text variant="caption">{d.count}</Text> : null}
-              <View style={[styles.bar, { height: d.count ? Math.max(8, (d.count / max) * 96) : 2, backgroundColor: d.count ? (picked === d.key ? color.ice : color.violet) : color.line }]} />
+              <Animated.View entering={FadeInDown.duration(350)} layout={LinearTransition} style={[styles.bar, { height: d.count ? Math.max(8, (d.count / max) * 96) : 2, backgroundColor: d.count ? (picked === d.key ? color.ice : color.violet) : color.line }]} />
             </View>
             <Text variant="caption" tone="dim">{DAY_INITIALS[dayOfWeek(d.key)]}</Text>
           </Touch>
@@ -104,6 +107,8 @@ export default function Progress() {
   const { today, stats, week } = useStats();
   const completions = useStore((s) => s.completions);
   const unlocked = useStore((s) => s.unlocked);
+  const rest = useStore((s) => s.rest);
+  const joinedWeekly = useStore((s) => s.joinedWeekly);
 
   const insights = useMemo(() => {
     const byCategory = CATEGORIES.map((c) => ({ ...c, count: completions.filter((x) => x.category === c.id).length }))
@@ -115,6 +120,8 @@ export default function Progress() {
     return { byCategory, busiest, minutes: completions.reduce((n, c) => n + c.minutes, 0) };
   }, [completions]);
 
+  const month = monthParticipation(completions, rest, today);
+  const weeklies = completedWeeklyJoins(joinedWeekly, completions).slice(-8).reverse();
   const lastSeven = Array.from({ length: 7 }, (_, i) => {
     const key = addDays(today, i - 6);
     return { key, count: completions.filter((c) => c.dateKey === key).length };
@@ -137,7 +144,10 @@ export default function Progress() {
         <Stat label="Best streak" value={String(stats.best)} note="yours to keep" />
         <Stat label="Lifetime" value={String(stats.total)} note="challenges completed" />
         <Stat label="This week" value={`${Math.round(week.rate * 100)}%`} note={`${week.activeDays} of ${week.plannedDays} planned days`} />
+        <Stat label="This month" value={`${Math.round(month.rate * 100)}%`} note={`${month.active} of ${month.planned} planned days`} />
+        <Stat label="Successful days" value={String(stats.activeDays)} note="days with a mission done" />
       </View>
+      <LevelBar />
       <Section title="Weekly momentum">
         <Glass><WeekDots week={week} /></Glass>
       </Section>
@@ -169,7 +179,6 @@ export default function Progress() {
             ['Longest streak', `${stats.best} ${stats.best === 1 ? 'day' : 'days'}`],
             ['Most in a day', insights.busiest ? `${insights.busiest[1]} on ${shortDate(insights.busiest[0])}` : '—'],
             ['Minutes of missions', String(insights.minutes)],
-            ['Active days', String(stats.activeDays)],
             ['Favourite category', insights.byCategory[0]?.label ?? '—'],
           ].map(([k, v]) => (
             <View key={k} style={styles.between}>
@@ -179,6 +188,18 @@ export default function Progress() {
           ))}
         </Glass>
       </Section>
+      {weeklies.length ? (
+        <Section title="Weekly missions">
+          <Glass style={{ gap: space.md }}>
+            {weeklies.map((j) => (
+              <View key={`${j.weeklyId}-${j.weekKey}`} style={styles.between}>
+                <Text variant="label">{weeklyById(j.weeklyId)!.title}</Text>
+                <Text variant="caption">{shortDate(j.weekKey)} · completed</Text>
+              </View>
+            ))}
+          </Glass>
+        </Section>
+      ) : null}
       <Section title="Achievement history" action={<Button small variant="ghost" label="View all" onPress={() => router.push('/achievements')} />}>
         <Glass style={{ gap: space.md }}>
           {history.map((a) => (

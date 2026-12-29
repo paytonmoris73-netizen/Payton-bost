@@ -1,28 +1,41 @@
 export type CategoryId = 'learn' | 'create' | 'focus' | 'organization' | 'movement' | 'kindness' | 'everyday';
 export type Level = 'quick' | 'standard' | 'stretch';
 export type Difficulty = 'easy' | 'moderate' | 'challenging';
-export type Frequency = 'once' | 'daily' | 'weekdays' | 'weekly';
+export type Frequency = 'once' | 'daily' | 'weekdays' | 'weekly' | 'flexible';
 export type AgeBand = 'under13' | 'teen' | 'adult';
 export type TimePref = 'few' | 'ten' | 'twenty' | 'flexible';
-
-export interface LevelMission {
-  mission: string;
-  minutes: number;
-}
 
 export interface Challenge {
   id: string;
   title: string;
   description: string;
+  instructions: string;
   category: CategoryId;
   difficulty: Difficulty;
+  tier: Level;
   minutes: number;
   frequency: Frequency;
-  levels: Record<Level, LevelMission>;
   featured?: boolean;
   custom?: boolean;
   /** Custom challenges only. `pending` = waiting for moderation. */
   visibility?: 'private' | 'pending';
+  archived?: boolean;
+  /** Custom challenges only: HH:MM for an optional reminder. */
+  reminderTime?: string | null;
+  createdOn?: string;
+}
+
+export interface ActiveChallenge {
+  challengeId: string;
+  startedAt: number;
+  startedOn: string;
+  pausedOn?: string | null;
+}
+
+export interface DailyDrop {
+  dateKey: string;
+  ids: Record<Level, string>;
+  selectedId: string | null;
 }
 
 export interface Completion {
@@ -45,6 +58,8 @@ export interface RestSchedule {
   history: { from: string; weekdays: number[] }[];
   /** One-off rest days. */
   dates: string[];
+  /** Planned breaks, inclusive. */
+  breaks?: { from: string; to: string }[];
 }
 
 export interface WeeklyJoin {
@@ -58,8 +73,9 @@ export interface WeeklyChallenge {
   description: string;
   target: number;
   category?: CategoryId;
-  /** `categories` counts distinct categories instead of completions. */
-  metric: 'completions' | 'categories';
+  /** `categories` counts distinct categories; `new` counts missions never done before. */
+  metric: 'completions' | 'categories' | 'new';
+  reward: number;
 }
 
 export interface Member {

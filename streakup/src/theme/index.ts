@@ -28,7 +28,9 @@ export const font = {
 };
 
 /** Flat, muted identity colours for initials avatars. */
-export const AVATAR_COLORS = ['#565080', '#3D5F7C', '#3F6656', '#7A5A45', '#73495F', '#50535F'];
+export const AVATAR_COLORS = ['#565080', '#3D5F7C', '#3F6656', '#7A5A45', '#73495F', '#50535F', '#1F6F70', '#8A5A33'];
+/** Level needed for each avatar colour. */
+export const AVATAR_LEVELS = [1, 1, 1, 1, 1, 1, 2, 4];
 
 export const CIRCLE_LOOKS = ['#232238', '#1B2B36', '#1D2D27', '#32222D', '#302820'];
 

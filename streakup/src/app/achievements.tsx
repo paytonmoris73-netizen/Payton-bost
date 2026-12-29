@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { Badge } from '@/components/Badge';
@@ -12,7 +12,7 @@ import { shortDate, toDateKey } from '@/domain/dates';
 import { useStore } from '@/store';
 import { useToday } from '@/store/hooks';
 import { toast } from '@/store/ui';
-import { space } from '@/theme';
+import { color, space } from '@/theme';
 
 export default function Achievements() {
   const today = useToday();
@@ -21,6 +21,9 @@ export default function Achievements() {
   const joinedWeekly = useStore((s) => s.joinedWeekly);
   const customCount = useStore((s) => s.custom.length);
   const unlocked = useStore((s) => s.unlocked);
+  const seen = useStore((s) => s.seenAchievements);
+  // Marked on leaving, so "new" stays visible while you look.
+  useEffect(() => () => useStore.getState().markAchievementsSeen(), []);
   const showcase = useStore((s) => s.profile.showcase);
   const [open, setOpen] = useState<AchievementId | null>(null);
   const progress = achievementProgress({ completions, rest, joinedWeekly, customCount, today });
@@ -41,7 +44,8 @@ export default function Achievements() {
           return (
             <Animated.View key={a.id} entering={FadeInDown.delay(i * 45)} style={styles.cell}>
               <Touch onPress={() => setOpen(open === a.id ? null : a.id)} accessibilityLabel={`${a.name}. ${a.requirement}`}>
-                <Glass style={styles.card}>
+                <Glass style={[styles.card, !!earned && !seen.includes(a.id) && styles.fresh]}>
+                  {earned && !seen.includes(a.id) ? <Text variant="overline" tone="ice">New</Text> : null}
                   <Animated.View entering={earned ? ZoomIn.delay(150 + i * 45) : undefined}>
                     <Badge def={a} earned={!!earned} />
                   </Animated.View>
@@ -72,4 +76,5 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   cell: { flexBasis: '45%', flexGrow: 1 },
   card: { alignItems: 'center', gap: space.sm },
+  fresh: { borderColor: color.ice },
 });

@@ -14,17 +14,24 @@ import { categoryById } from '@/data/categories';
 import { relayCode, relayLink, relayMessage } from '@/domain/relay';
 import { linkBaseUrl } from '@/services/config';
 import { useStore } from '@/store';
-import { useChallenge } from '@/store/hooks';
+import { useChallenge, useRewards } from '@/store/hooks';
 import { toast } from '@/store/ui';
 import { color, space } from '@/theme';
 
-const DESIGNS = { graphite: '#15161A', indigo: '#1D1C33', slate: '#16242E' } as const;
+const DESIGNS = [
+  { id: 'graphite', label: 'Graphite', fill: '#15161A', level: 1 },
+  { id: 'indigo', label: 'Indigo', fill: '#1D1C33', level: 1 },
+  { id: 'slate', label: 'Slate', fill: '#16242E', level: 1 },
+  { id: 'forest', label: 'Forest', fill: '#14261F', level: 3 },
+  { id: 'plum', label: 'Plum', fill: '#2A1B2C', level: 5 },
+];
 
 export default function ShareChallenge() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const challenge = useChallenge(id);
   const ageBand = useStore((s) => s.profile.ageBand);
-  const [design, setDesign] = useState<keyof typeof DESIGNS>('graphite');
+  const [design, setDesign] = useState('graphite');
+  const level = useRewards().current.level;
   const card = useRef<ComponentRef<typeof View>>(null);
 
   if (ageBand === 'under13' || !challenge || challenge.custom) {
@@ -68,19 +75,19 @@ export default function ShareChallenge() {
   return (
     <Screen maxWidth={480}>
       <Header title="Challenge Relay" subtitle="Pass it on to someone you know" back />
-      <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: DESIGNS[design] }]}>
+      <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: DESIGNS.find((d) => d.id === design)!.fill }, level >= 6 && { borderColor: '#C9B57A', borderWidth: 2 }]}>
         <Wordmark size={15} />
         <View style={{ gap: space.sm }}>
           <Text variant="overline">{categoryById(challenge.category).label} · {challenge.minutes} min</Text>
           <Text variant="display">{challenge.title}</Text>
-          <Text>{challenge.levels.standard.mission}</Text>
+          <Text>{challenge.instructions}</Text>
         </View>
         <View style={styles.footer}>
           <Text variant="heading">Join me. Make today count.</Text>
           <Text variant="caption">Relay code {relayCode(challenge.id)}</Text>
         </View>
       </View>
-      <Segmented value={design} onChange={setDesign} options={[{ id: 'graphite', label: 'Graphite' }, { id: 'indigo', label: 'Indigo' }, { id: 'slate', label: 'Slate' }]} />
+      <Segmented value={design} onChange={setDesign} options={DESIGNS.filter((d) => level >= d.level)} />
       <Button icon={Send} label="Send invitation" onPress={() => void invite()} />
       {Platform.OS !== 'web' ? <Button variant="secondary" icon={ImageIcon} label="Share card as image" onPress={() => void shareImage()} /> : null}
       <Button variant="secondary" icon={Copy} label="Copy invitation" onPress={() => void copy()} />

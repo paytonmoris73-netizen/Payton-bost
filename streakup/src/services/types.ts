@@ -1,4 +1,4 @@
-import type { AgeBand, CategoryId, Challenge, Circle, Completion, ReactionKind, RestSchedule, TimePref, WeeklyJoin } from '@/domain/types';
+import type { ActiveChallenge, DailyDrop, AgeBand, CategoryId, Challenge, Circle, Completion, ReactionKind, RestSchedule, TimePref, WeeklyJoin } from '@/domain/types';
 
 export interface Me {
   uid: string;
@@ -25,7 +25,8 @@ export interface PublicProfile {
   displayName: string;
   username: string;
   bio?: string;
-  streak?: number;
+  /** The server fills in the streak itself. */
+  showStreak?: boolean;
   achievements?: string[];
 }
 
@@ -38,6 +39,11 @@ export interface SyncedState {
   showcase: string[];
   interests: CategoryId[];
   timePref: TimePref;
+  active: ActiveChallenge[];
+  /** Daily Drop offers and selections, newest last. */
+  drops: DailyDrop[];
+  dismissed: string[];
+  feedback: Record<string, 1 | -1>;
   updatedAt: number;
 }
 

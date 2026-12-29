@@ -12,7 +12,7 @@ import { useDailyDrop, useStats } from '@/store/hooks';
 
 export default function Inbox() {
   const inbox = useStore((s) => s.inbox);
-  const drop = useDailyDrop();
+  const { selected } = useDailyDrop();
   const { stats } = useStats();
   // Mark as read on leaving, so new items are still distinguishable while viewing.
   useEffect(() => () => useStore.getState().markInboxRead(), []);
@@ -22,7 +22,7 @@ export default function Inbox() {
       <Header title="Notifications" back />
       {!stats.doneToday ? (
         <Glass>
-          <Row icon={Bell} title="Today’s Daily Drop" detail={drop.title} onPress={() => router.push('/today')} last />
+          <Row icon={Bell} title="Today’s Daily Drop" detail={selected?.title ?? 'Three missions are waiting. Choose one.'} onPress={() => router.push('/today')} last />
         </Glass>
       ) : null}
       {inbox.length ? (
