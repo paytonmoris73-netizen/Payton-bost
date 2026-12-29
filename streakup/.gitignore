@@ -1,0 +1,9 @@
+node_modules
+dist
+.expo
+.env
+.env.local
+*.log
+test-results
+playwright-report
+functions/lib

@@ -84,3 +84,7 @@ src/
 - No authentication, database, or multi-user support — this is a single-player local
   tool. Add those if you deploy it somewhere shared.
 - The Anthropic API key is only ever used server-side; it's never sent to the browser.
+
+## STREAKUP
+
+The STREAKUP mobile app lives in [`streakup/`](./streakup/README.md), separate from BunnyX.
