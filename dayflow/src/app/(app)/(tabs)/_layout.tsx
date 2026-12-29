@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Touch, type IconName } from '@/components/ui';
 import { useAccent } from '@/state/session';
-import { colors } from '@/theme/tokens';
+import { colors, radius } from '@/theme/tokens';
 
 const TABS: { name: string; title: string; on: IconName; off: IconName }[] = [
   { name: 'index', title: 'Home', on: 'home', off: 'home-outline' },
@@ -27,7 +27,7 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
         tabBarActiveTintColor: accent.text,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.bgRaised, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth, height: 62 + inset.bottom, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: '#12141C', borderColor: colors.border, borderWidth: 1, borderTopWidth: 1, borderTopColor: colors.borderStrong, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, height: 62 + inset.bottom, paddingTop: 6 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
       }}
     >

@@ -63,7 +63,7 @@ export const EventRow = memo(function EventRow({ event, onPress, when }: { event
 });
 
 const s = StyleSheet.create({
-  task: { flexDirection: 'row', alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: colors.border },
+  task: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.xs, marginVertical: 3, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderStrong, borderRadius: radius.md },
   check: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center' },
   circle: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   body: { paddingVertical: space.md, gap: 2 },

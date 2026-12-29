@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Backdrop } from '@/components/ui/Backdrop';
 import { BlockView } from '@/components/assistant/Blocks';
 import { Composer } from '@/components/assistant/Composer';
 import { Button, Chip, ChipRow, Empty, Field, Header, IconButton, Loading, text } from '@/components/ui';
@@ -45,6 +46,7 @@ export default function Conversation() {
   const messages = chat?.messages ?? [];
   return (
     <KeyboardAvoidingView style={[s.root, { paddingTop: inset.top + space.sm }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Backdrop />
       <View style={s.column}>
         <Header title={chat?.title ?? 'New conversation'} back right={chat ? (
           <View style={{ flexDirection: 'row' }}>

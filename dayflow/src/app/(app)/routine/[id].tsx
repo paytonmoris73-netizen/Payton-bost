@@ -8,7 +8,7 @@ import { consistency, doneSteps, scheduledOn, stepsOf, toggleStep } from '@/logi
 import { useActions, useData } from '@/state/data';
 import { useAccent } from '@/state/session';
 import { useNow } from '@/state/useNow';
-import { colors, space } from '@/theme/tokens';
+import { radius, colors, space } from '@/theme/tokens';
 
 export default function RoutineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -80,8 +80,8 @@ export default function RoutineScreen() {
 }
 
 const st = StyleSheet.create({
-  step: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.md, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass },
+  step: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 },
-  day: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass },
+  day: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glass },
 });

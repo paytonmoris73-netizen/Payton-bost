@@ -1,3 +1,4 @@
+import { Backdrop } from '@/components/ui/Backdrop';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +10,7 @@ export default function Welcome() {
   const inset = useSafeAreaInsets();
   return (
     <View style={s.root}>
+      <Backdrop />
       <Waves />
       <View style={[s.column, { paddingTop: inset.top + space.xl, paddingBottom: inset.bottom + space.xl }]}>
         <View style={s.hero}>

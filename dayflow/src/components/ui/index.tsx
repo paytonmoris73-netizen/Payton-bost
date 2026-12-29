@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccent } from '@/state/session';
+import { Backdrop } from './Backdrop';
 import { colors, layout, motion, radius, shadow, space, type } from '@/theme/tokens';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -37,6 +38,7 @@ export function Screen({ children, scroll = true, edges = 'top', footer, style }
   };
   return (
     <View style={s.root}>
+      <Backdrop />
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView style={s.flex} contentContainerStyle={[s.column, pad, { paddingBottom: (pad.paddingBottom || 0) + space.xxl }, style]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -212,7 +214,7 @@ const s = StyleSheet.create({
   title: { ...type.title, color: colors.text, flex: 1 },
   iconButton: { width: layout.touch, height: layout.touch, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger },
-  card: { backgroundColor: colors.glass, borderColor: colors.border, borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.sm, ...shadow.card },
+  card: { backgroundColor: colors.glass, borderColor: colors.border, borderWidth: 1, borderTopColor: colors.borderStrong, borderRadius: radius.lg, padding: space.lg, gap: space.sm, ...shadow.card },
   button: { minHeight: 50, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl },
   glassButton: { backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.borderStrong },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -221,7 +223,7 @@ const s = StyleSheet.create({
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass },
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, marginVertical: 3, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderStrong, borderRadius: radius.md },
   rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.glassStrong, overflow: 'hidden' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

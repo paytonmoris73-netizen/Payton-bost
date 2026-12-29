@@ -43,7 +43,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '85%', backgroundColor: colors.bgRaised, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.xl, gap: space.md },
+  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '85%', backgroundColor: colors.glassSolid, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.xl, gap: space.md },
   title: { ...type.title, color: colors.text },
   message: { ...type.body, color: colors.textSoft },
 });

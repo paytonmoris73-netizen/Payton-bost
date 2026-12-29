@@ -9,7 +9,7 @@ import { errorMessage } from '@/logic/validation';
 import { cancelInvite, cancelInvitesFor, invite, removeMember, watchSentInvites } from '@/services/lists';
 import { useActions, useData } from '@/state/data';
 import { useSession } from '@/state/session';
-import { colors, space } from '@/theme/tokens';
+import { colors, space, radius } from '@/theme/tokens';
 import type { Invite, Role, SharedList } from '@/types';
 
 export default function ListScreen() {
@@ -50,7 +50,7 @@ function Detail({ list }: { list: SharedList }) {
       {canEdit && <Field label="Add an item" value={item} onChangeText={setItem} onSubmitEditing={add} submitBehavior="submit" maxLength={200} right={<IconButton icon="add" label="Add item" onPress={add} />} />}
       {!items.length && <Empty icon="list-outline" title="Nothing on this list" />}
       {items.map(([key, i]) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderStrong, borderRadius: radius.md }}>
           <Touch disabled={!canEdit} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={`${i.done ? 'Uncheck' : 'Check'} ${i.title}`} onPress={() => check(key)} style={{ paddingVertical: space.md }}>
             <Icon name={i.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={i.done ? colors.success : colors.textMuted} />
           </Touch>

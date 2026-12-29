@@ -106,5 +106,5 @@ export default function Capture() {
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.scrim },
-  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '90%', backgroundColor: colors.bgRaised, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.lg },
+  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '90%', backgroundColor: colors.glassSolid, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.lg },
 });

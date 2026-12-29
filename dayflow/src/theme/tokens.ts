@@ -1,12 +1,12 @@
-/** DAYFLOW design tokens: graphite on near-black, one restrained accent. */
+/** DAYFLOW design tokens: rounded, translucent glass over near-black, one accent. */
 export const colors = {
   bg: '#08090B',
   bgRaised: '#0F1013',
-  glass: '#131418',
-  glassStrong: '#1B1D22',
-  glassSolid: '#131418',
-  border: 'rgba(255, 255, 255, 0.075)',
-  borderStrong: 'rgba(255, 255, 255, 0.15)',
+  glass: 'rgba(255, 255, 255, 0.065)',
+  glassStrong: 'rgba(255, 255, 255, 0.11)',
+  glassSolid: 'rgba(18, 20, 28, 0.94)',
+  border: 'rgba(255, 255, 255, 0.12)',
+  borderStrong: 'rgba(255, 255, 255, 0.2)',
   text: '#F3F4F7',
   textSoft: '#C2C5CE',
   textMuted: '#868A96',
@@ -25,7 +25,7 @@ export type AccentName = keyof typeof accents;
 export const eventColors = ['#5B7CFA', '#8B6CF6', '#5BD6A2', '#FFC65C', '#FF8A8F'] as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+export const radius = { sm: 16, md: 22, lg: 30, pill: 999 } as const;
 export const border = { hairline: 1 } as const;
 
 export const type = {
