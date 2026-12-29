@@ -9,6 +9,9 @@ namespace UnityEngine
         public static float Min(float a, float b) => a < b ? a : b;
         public static float Max(float a, float b) => a > b ? a : b;
         public static float Exp(float a) => MathF.Exp(a);
+        public static float Clamp01(float a) => a < 0f ? 0f : a > 1f ? 1f : a;
+        public static float InverseLerp(float a, float b, float v) => a == b ? 0f : Clamp01((v - a) / (b - a));
+        public static float MoveTowards(float a, float b, float d) => MathF.Abs(b - a) <= d ? b : a + MathF.Sign(b - a) * d;
         public static float Cos(float a) => MathF.Cos(a);
         public static int CeilToInt(float a) => (int)MathF.Ceiling(a);
     }

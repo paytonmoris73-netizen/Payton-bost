@@ -15,6 +15,9 @@ namespace ProjectWild.Creatures
         public Transform LeftEye { get; private set; }
         public Transform RightEye { get; private set; }
         public Transform Mouth { get; private set; }
+        public Transform Tongue { get; private set; }
+        public Transform LeftCheek { get; private set; }
+        public Transform RightCheek { get; private set; }
         public Transform[] Crest { get; private set; }
 
         Transform root, leftUpper, leftFore, rightUpper, rightFore;
@@ -22,6 +25,8 @@ namespace ProjectWild.Creatures
         CreatureDefinition d;
         System.Random random;
         Color primary, secondary, accent, glow, dark, shade;
+        Vector3 faceEyeRest = Vector3.one, faceMouthRest = Vector3.one, faceCheekRest = Vector3.one, faceTongueRest = Vector3.one;
+        Quaternion faceHeadRest = Quaternion.identity;
 
         public void Build(CreatureDefinition definition)
         {
@@ -55,6 +60,21 @@ namespace ProjectWild.Creatures
                 new Vector3(hr * 0.2f, hr * 0.03f, -hr * 0.04f) }, new[] { 0.002f, hr * 0.035f, 0.002f }),
                 Vector3.zero, Vector3.one, dark);
             Render(Mouth, smile, d.surface);
+
+            // Rosy cheeks: the warm, friendly look the whole family shares.
+            Color blush = Color.Lerp(primary, Shape.Hex("#FF8CA6"), 0.72f);
+            LeftCheek = Cheek(-1f, blush);
+            RightCheek = Cheek(1f, blush);
+
+            // The open mouth and tongue, built full then closed to nothing. The voice opens them
+            // by growing the geometry back, so the mouth never fades: at silence it is simply not there.
+            Tongue = Node("MouthOpen", Head, new Vector3(0f, -hr * 0.46f, hr * 0.9f));
+            var open = new Shape();
+            open.Add(Shape.Ball(10, 6), new Vector3(0f, 0f, -hr * 0.12f),
+                new Vector3(hr * 0.5f, hr * 0.44f, hr * 0.5f), Shape.Hex("#37121F"));          // dark cavity
+            open.Add(Shape.Ball(8, 5), new Vector3(0f, -hr * 0.13f, hr * 0.06f),
+                new Vector3(hr * 0.34f, hr * 0.15f, hr * 0.42f), Shape.Hex("#E8738A"));         // tongue
+            Render(Tongue, open, d.surface);
 
             Crest = new[] { Node("Crest", Head, new Vector3(-hr * 0.55f, hr * 0.72f, -hr * 0.05f)),
                             Node("Crest", Head, new Vector3(hr * 0.55f, hr * 0.72f, -hr * 0.05f)) };
@@ -96,7 +116,53 @@ namespace ProjectWild.Creatures
                 Attach(leftFore, mesh, d.emissive);
                 Attach(rightFore, mesh, d.emissive);
             }
+            faceEyeRest = LeftEye.localScale;
+            faceMouthRest = Mouth.localScale;
+            faceCheekRest = LeftCheek.localScale;
+            faceHeadRest = Head.localRotation;
+            Tongue.localScale = Vector3.zero;   // closed until the voice opens it
+
             StretchArms();
+        }
+
+        /// <summary>
+        /// Poses the face for how loud the player is, 0 (calm) to 1 (shouting), plus a 0..1 blink.
+        /// The eyes bulge, the mouth opens and the tongue flops out, the cheeks puff and the head tilts
+        /// back. Every change is a continuous blend from the rest pose, so the face never pops or fades.
+        /// </summary>
+        public void FacePose(float loudness, float blink)
+        {
+            if (Head == null) return;
+            float l = Mathf.Clamp01(loudness);
+            float open = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((l - 0.06f) / 0.94f));
+
+            float bulge = Mathf.Lerp(1f, 1.85f, l);
+            float lid = 1f - 0.9f * Mathf.Clamp01(blink);
+            var eye = new Vector3(faceEyeRest.x * bulge, faceEyeRest.y * bulge * lid, faceEyeRest.z * bulge);
+            if (LeftEye != null) LeftEye.localScale = eye;
+            if (RightEye != null) RightEye.localScale = eye;
+
+            if (Mouth != null)
+                Mouth.localScale = new Vector3(faceMouthRest.x * (1f + 0.35f * l),
+                                               faceMouthRest.y * (1f + 2.2f * open), faceMouthRest.z);
+            if (Tongue != null) Tongue.localScale = faceTongueRest * open;
+
+            var cheek = faceCheekRest * (1f + 0.55f * l);
+            if (LeftCheek != null) LeftCheek.localScale = cheek;
+            if (RightCheek != null) RightCheek.localScale = cheek;
+
+            Head.localRotation = faceHeadRest * Quaternion.Euler(-13f * l, 0f, 0f);
+        }
+
+        /// <summary>A soft rosy disc on one cheek.</summary>
+        Transform Cheek(float side, Color blush)
+        {
+            float hr = d.headRadius;
+            var node = Node("Cheek", Head, Scalp(side * 42f, -6f, 0.006f));
+            var disc = new Shape();
+            disc.Add(Shape.Ball(8, 5), Vector3.zero, new Vector3(hr * 0.42f, hr * 0.3f, hr * 0.14f), blush);
+            Render(node, disc, d.surface);
+            return node;
         }
 
         public void Clear()

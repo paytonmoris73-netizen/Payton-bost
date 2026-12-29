@@ -30,7 +30,7 @@ namespace ProjectWild.EditorTools
             });
             var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
             {
-                d.primary = "#46207E"; d.secondary = "#7238BC"; d.accent = "#CB63FF"; d.glow = "#F6DDFF";
+                d.primary = "#5A2AA8"; d.secondary = "#8B48D8"; d.accent = "#CE6BFF"; d.glow = "#F6DDFF";
                 d.bodyProfile = new[] { 0.07f, 0.13f, 0.15f, 0.19f, 0.21f, 0.11f };
                 d.headRadius = 0.195f; d.armThickness = 0.08f; d.armLength = 0.4f; d.lean = 0.11f; d.crestSize = 0.16f;
             });

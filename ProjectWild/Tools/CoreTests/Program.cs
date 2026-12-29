@@ -287,6 +287,30 @@ static class Program
         Check("compressed rotations stay within 0.5 degrees", Angle(back.leftRotation, snap.leftRotation) < 0.5f
               && Angle(back.rightRotation, snap.rightRotation) < 0.5f, Angle(back.leftRotation, snap.leftRotation));
 
+        // Voice meter
+        var vm = new VoiceMeter();
+        Check("voice starts silent", vm.Loudness == 0f && vm.Tier == VoiceTier.Quiet);
+        for (int i = 0; i < 200; i++) vm.Push(0.005f, Dt);   // below the floor
+        Check("quiet breath stays quiet", vm.Loudness < 0.02f && vm.Tier == VoiceTier.Quiet, vm.Loudness);
+        for (int i = 0; i < 400; i++) vm.Push(1f, Dt);        // a sustained shout
+        Check("a shout reaches extra loud", vm.Loudness > 0.95f && vm.Tier == VoiceTier.ExtraLoud, vm.Loudness);
+        float shoutPeak = vm.Loudness;
+        for (int i = 0; i < 400; i++) vm.Push(0f, Dt);        // then silence
+        Check("the face relaxes after a shout", vm.Loudness < 0.05f && vm.Loudness < shoutPeak, vm.Loudness);
+        var vm2 = new VoiceMeter();
+        vm2.Push(1f, Dt);
+        float afterOne = vm2.Loudness;
+        vm2.Reset();
+        Check("voice rises over time, not in one frame", afterOne < 0.5f && vm2.Loudness == 0f, afterOne);
+        var vm3 = new VoiceMeter();
+        for (int i = 0; i < 60; i++) vm3.Push(0.14f, Dt);     // a normal speaking level
+        Check("normal speech reads as normal", vm3.Tier == VoiceTier.Normal || vm3.Tier == VoiceTier.Loud, vm3.Loudness);
+        bool bounded = true;
+        var vm4 = new VoiceMeter();
+        var rnd = new Random(1);
+        for (int i = 0; i < 2000; i++) { vm4.Push((float)rnd.NextDouble() * 2f, Dt); if (vm4.Loudness < 0f || vm4.Loudness > 1f) bounded = false; }
+        Check("loudness is always within 0 and 1", bounded, vm4.Loudness);
+
         // Allocation free stepping
         var allocWorld = Settled(Floor());
         long before = GC.GetAllocatedBytesForCurrentThread();

@@ -14,6 +14,7 @@ namespace ProjectWild.EditorTools
             var root = new GameObject("WildPlayer");
             var controller = root.AddComponent<VRPlayerController>(); // pulls in locomotion, climbing, jumping, physics
             root.GetComponent<PlayerLocomotion>().config = movement;
+            root.AddComponent<VoiceLevel>();   // reads the mic; drives the voice-reactive faces
 
             var head = new GameObject("Head") { tag = "MainCamera" };
             head.transform.SetParent(root.transform, false);

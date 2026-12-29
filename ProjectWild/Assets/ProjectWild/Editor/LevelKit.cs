@@ -319,6 +319,10 @@ namespace ProjectWild.EditorTools
                 var display = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 display.transform.SetPositionAndRotation(new Vector3(-2.2f - i * 0.9f, 0.08f, board.z),
                     Quaternion.Euler(0f, 180f, 0f));
+                // Talk and the try-on WILDS pull faces with you: louder is goofier.
+                var voiceFace = display.AddComponent<VoiceFace>();
+                voiceFace.source = player.GetComponent<VoiceLevel>();
+                voiceFace.target = display.GetComponent<WildCreature>();
             }
 
             foreach (var (route, points) in routes)

@@ -30,7 +30,12 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
 - Tracking glitch and recovery protection; respawn with fade
 - Snap or smooth turning, sensitivity, speed vignette, recenter, play area outline, poke-button menus
 - MOSS, EMBER, BUBBLE, ZIP: procedural models with distinct silhouettes and features (leaves and antlers, lava
-  seams and flames, fins and antennae, ears and tail), idle animation, expression presets
+  seams and flames, fins and antennae, ears and tail), rosy cheeks, idle animation and expression presets
+- **Voice-reactive faces**: the louder you talk, the goofier your WILD. A `VoiceMeter` turns the mic level into
+  one smoothed loudness (0-1) in four steps - Quiet, Normal, Loud, Extra Loud - and the face blends with it:
+  eyes bulge, the mouth opens, the tongue flops out, the cheeks puff, the head tilts back. Every change is a
+  continuous blend from the calm pose, so nothing pops or fades. You see it live on the try-on WILDS at any
+  spawn board: talk and all four pull faces with you.
 - Lost Jungle map (layered cliffs, waterfalls, giant trees, plants, crystals, sky and mountains) and a Movement Lab
   with two timed routes. Wind sway and flowing water are shader code that has not been run in Unity yet.
 - **Frostfall** map: a frozen canyon about 76 x 92 m with a central snow base (courtyard, lodge, elevated
@@ -73,6 +78,9 @@ There is no joystick locomotion. The right stick only turns. A button jump exist
 - Climbing anchors to fixed world points, so moving platforms cannot be climbed.
 - The body is a capsule under the head. Legs and arms of the model do not collide.
 - Fast hand motion can leave camera view, where Quest hand tracking loses it. Controllers are recommended.
+- The voice-reactive face needs microphone permission, which the game requests on first run; denied, the face
+  simply stays calm. You cannot see your own avatar's face in VR, so your own reaction shows on the try-on
+  WILDS (a mirror); other players seeing your face is multiplayer, which does not exist yet.
 
 ## Layout
 

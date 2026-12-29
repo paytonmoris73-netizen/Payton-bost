@@ -24,6 +24,20 @@ Nothing below has been run yet. Start in the **Movement Lab**, clear a space, an
 
 Then repeat 1 to 6 in the Lost Jungle and try each bridge, the slide, the grotto behind the waterfall and the high nest.
 
+## Voice-reactive faces
+
+In any scene, stand at the spawn board where the four WILDS are shown.
+
+| # | Test | Pass when |
+|---|---|---|
+| V1 | Allow the microphone when first asked | The game continues either way; denying it just keeps the faces calm |
+| V2 | Stay quiet | The WILDS hold a calm, closed-mouth smile |
+| V3 | Talk at a normal level | Eyes widen a little, the mouth starts to open |
+| V4 | Talk loudly | Eyes bulge, the mouth opens, the tongue shows, the head tilts back |
+| V5 | Shout | Full goofy face: biggest eyes, widest mouth, head right back |
+| V6 | Go from a shout straight to silence | The face eases back to calm over a moment; it does not snap or flicker |
+| V7 | Make a sharp clap or knock | The face jumps to loud at once, then relaxes (fast to react, slow to settle) |
+
 ## Winter Lodge (the lobby)
 
 The game starts here. `Scenes/Lobby.unity`, also first in Build Settings.
