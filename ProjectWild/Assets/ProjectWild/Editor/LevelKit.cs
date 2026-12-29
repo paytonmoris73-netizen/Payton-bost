@@ -21,53 +21,48 @@ namespace ProjectWild.EditorTools
 
         readonly string name;
         readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
-        readonly Mesh cube;
+        readonly Dictionary<string, Mesh> boxes = new Dictionary<string, Mesh>();
 
         public LevelKit(string name)
         {
             this.name = name;
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             World = new GameObject("World").transform;
-            Grass = ProjectBuilder.Stylized("Grass", "#6DA544");
+            Grass = ProjectBuilder.Stylized("Grass", "#6B9A4D");
             Moss = ProjectBuilder.Stylized("MossStone", "#5F7D4A");
-            Bark = ProjectBuilder.Stylized("Bark", "#7A5236");
-            Wood = ProjectBuilder.Stylized("Wood", "#B07C46");
-            Rock = ProjectBuilder.Stylized("Rock", "#7F8488");
+            Bark = ProjectBuilder.Stylized("Bark", "#7A5B45");
+            Wood = ProjectBuilder.Stylized("Wood", "#A8804F");
+            Rock = ProjectBuilder.Stylized("Rock", "#8A8A88");
             DarkRock = ProjectBuilder.Stylized("DarkRock", "#545A66");
-            Leaf = ProjectBuilder.Stylized("Leaf", "#3F8F4A");
-            LeafLight = ProjectBuilder.Stylized("LeafLight", "#86BC4E");
+            Leaf = ProjectBuilder.Stylized("Leaf", "#498050");
+            LeafLight = ProjectBuilder.Stylized("LeafLight", "#84AE59");
             Rope = ProjectBuilder.Stylized("Rope", "#C9A86A");
-            Ice = ProjectBuilder.Stylized("Slide", "#8FE0F0", 0.3f, 0.4f);
-            Bounce = ProjectBuilder.Stylized("Bouncy", "#E2598B", 0.2f, 0.3f);
-            Pad = ProjectBuilder.Stylized("LaunchPad", "#FFC23C", 0.7f);
+            Ice = ProjectBuilder.Stylized("Slide", "#A0D9E6", 0.22f, 0.35f);
+            Bounce = ProjectBuilder.Stylized("Bouncy", "#D4628C", 0.15f, 0.25f);
+            Pad = ProjectBuilder.Stylized("LaunchPad", "#EDB44A", 0.55f);
             Water = ProjectBuilder.Stylized("Water", "#BFEBFF", 0.6f, 0.3f);
             Marker = ProjectBuilder.Stylized("Marker", "#C45CFF", 0.9f);
-            cube = ProjectBuilder.SaveMesh(Cube(), name + "_Cube");
         }
 
-        // A unit cube with baked shading: darker underside and lower edges.
-        static Mesh Cube()
+        /// <summary>
+        /// A rounded box at its real size, cached so repeated sizes share one mesh.
+        /// Shading is baked in: the underside is darker, so edges and contact read without any light in the scene.
+        /// </summary>
+        Mesh RoundBox(Vector3 size)
         {
-            var v = new List<Vector3>();
-            var c = new List<Color>();
-            var t = new List<int>();
-            Vector3[] normals = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
-            foreach (var n in normals)
-            {
-                Vector3 a = Mathf.Abs(n.y) > 0.5f ? Vector3.right : Vector3.up;
-                Vector3 b = Vector3.Cross(n, a);
-                int i = v.Count;
-                v.Add((n - a - b) * 0.5f); v.Add((n + a - b) * 0.5f); v.Add((n + a + b) * 0.5f); v.Add((n - a + b) * 0.5f);
-                for (int k = 0; k < 4; k++) c.Add(Color.Lerp(new Color(0.62f, 0.62f, 0.7f), Color.white, v[i + k].y + 0.5f));
-                t.Add(i); t.Add(i + 1); t.Add(i + 2); t.Add(i); t.Add(i + 2); t.Add(i + 3);
-            }
-            var mesh = new Mesh { name = "Cube" };
-            mesh.SetVertices(v);
-            mesh.SetColors(c);
-            mesh.SetTriangles(t, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
+            string key = "Box" + size.x.ToString("0.00") + "x" + size.y.ToString("0.00") + "x" + size.z.ToString("0.00");
+            if (boxes.TryGetValue(key, out Mesh cached)) return cached;
+            float smallest = Mathf.Min(size.x, Mathf.Min(size.y, size.z));
+            float largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            // Detail follows size. A plank is a plain box: a 2 cm bevel on it would never be seen, and there
+            // are hundreds of them. Only pieces big enough to stand on get rounded edges.
+            int sides = smallest < 0.14f ? 4 : largest < 1.6f ? 6 : 10;
+            int rings = smallest < 0.14f ? 2 : largest < 1.6f ? 4 : 7;
+            var shape = Shape.RoundBox(size, Mathf.Clamp(smallest * 0.18f, 0.01f, 0.09f), sides, rings);
+            // Baked shading: a cool shadow underneath. In Frostfall that reads as blue shade on snow.
+            Color under = Winter ? new Color(0.46f, 0.54f, 0.68f) : new Color(0.58f, 0.6f, 0.66f);
+            shape.Paint(v => Color.Lerp(under, Color.white, Mathf.Clamp01(v.y / Mathf.Max(size.y, 0.001f) + 0.62f)));
+            return boxes[key] = ProjectBuilder.SaveMesh(shape.ToMesh(key), name + "_" + key);
         }
 
         GameObject Visual(string label, Mesh mesh, Material material, Vector3 position, Quaternion rotation, Vector3 scale)
@@ -93,14 +88,14 @@ namespace ProjectWild.EditorTools
         public GameObject Box(string label, Vector3 centre, Vector3 size, Material material, bool climbable = true,
             SurfaceKind kind = SurfaceKind.Normal, Quaternion? rotation = null)
         {
-            var go = Visual(label, cube, material, centre, rotation ?? Quaternion.identity, size);
-            go.AddComponent<BoxCollider>();
+            var go = Visual(label, RoundBox(size), material, centre, rotation ?? Quaternion.identity, Vector3.one);
+            go.AddComponent<BoxCollider>().size = size;
             Surface(go, kind, climbable);
             return go;
         }
 
         public void Decor(Vector3 centre, Vector3 size, Material material, Quaternion? rotation = null) =>
-            Visual("Decor", cube, material, centre, rotation ?? Quaternion.identity, size);
+            Visual("Decor", RoundBox(size), material, centre, rotation ?? Quaternion.identity, Vector3.one);
 
         /// <summary>A thin bar between two points (branches, rails, ropes).</summary>
         public void Beam(Vector3 a, Vector3 b, float thickness, Material material, bool solid)
@@ -133,18 +128,18 @@ namespace ProjectWild.EditorTools
         {
             var trunk = Saved("Trunk", () =>
             {
-                var shape = Shape.Lathe(new[] { 1.25f, 1f, 0.93f, 0.9f, 0.85f }, new[] { 0f, 0.12f, 0.4f, 0.7f, 1f }, 14, 0.05f, 7).Faceted();
-                for (int i = 0; i + 2 < shape.C.Count; i += 3)
+                // Smooth shaded: the ridges come from the colour, not from hard facets.
+                var shape = Shape.Lathe(new[] { 1.3f, 1.02f, 0.94f, 0.9f, 0.86f, 0.84f },
+                    new[] { 0f, 0.1f, 0.3f, 0.55f, 0.8f, 1f }, 20, 0.035f, 7);
+                return shape.Paint(v =>
                 {
-                    Vector3 mid = (shape.V[i] + shape.V[i + 1] + shape.V[i + 2]) / 3f;
-                    float ridge = Noise(Mathf.Atan2(mid.z, mid.x) * 4f, mid.y * 2f);
-                    Color bark = Color.Lerp(Hex("#5A3822"), Hex("#A06D42"), ridge);
-                    if (mid.y < 0.14f) bark = Color.Lerp(bark, Hex("#4F7A30"), 0.5f);
-                    shape.C[i] = shape.C[i + 1] = shape.C[i + 2] = bark;
-                }
-                return shape;
+                    float ridge = Noise(Mathf.Atan2(v.z, v.x) * 5f, v.y * 3f) * 0.6f + Noise(Mathf.Atan2(v.z, v.x) * 13f, v.y) * 0.4f;
+                    Color bark = Color.Lerp(Hex("#584034"), Hex("#9C7A5A"), ridge);
+                    return Color.Lerp(bark, Hex("#5C7F46"), Mathf.Clamp01((0.12f - v.y) * 6f) * 0.55f);
+                });
             });
             Convex("Trunk", trunk, Paint, foot, new Vector3(radius, height, radius), seed * 47f, true);
+            Shadow(foot, radius * 2.6f);
 
             var random = new System.Random(seed);
             float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
@@ -159,10 +154,10 @@ namespace ProjectWild.EditorTools
 
             var near = new Shape();
             var low = new Shape();
-            var clump = Shape.Ball(11, 8, 0.2f, seed).Faceted();
+            var clump = Shape.Ball(11, 8, 0.2f, seed); // smooth: hard facets are what read as "blocky"
             var rough = Shape.Ball(7, 5, 0.1f, seed).Faceted();
             var leaf = Shape.Leaf();
-            Color under = Hex("#3A8A4E"), top = Hex(seed % 2 == 0 ? "#8FCB45" : "#63B04A");
+            Color under = Hex("#3E7B4D"), top = Hex(seed % 2 == 0 ? "#86B853" : "#669E55");
             for (int i = 0; i < 8; i++)
             {
                 float a = i * 2.4f + seed, spread = i == 0 ? 0f : radius * Next(1.2f, 2.7f);
@@ -209,17 +204,20 @@ namespace ProjectWild.EditorTools
         {
             var mesh = Saved("Rock" + seed % 3, () =>
             {
-                var shape = Shape.Lathe(new[] { 1f, 1.05f, 0.88f, 0.5f }, new[] { 0f, 0.35f, 0.75f, 1f }, 9, 0.18f, seed % 3).Faceted();
+                var shape = Shape.Lathe(new[] { 1f, 1.06f, 0.92f, 0.55f }, new[] { 0f, 0.32f, 0.72f, 1f }, 13, 0.13f, seed % 3).Faceted();
                 for (int i = 0; i + 2 < shape.C.Count; i += 3)
                 {
                     float y = (shape.V[i].y + shape.V[i + 1].y + shape.V[i + 2].y) / 3f;
-                    Color stone = Color.Lerp(Hex("#4F5663"), Hex("#8D8C93"), y + Hash(i, seed) * 0.2f);
-                    if (y > 0.8f) stone = Hex("#5F9238") * (0.85f + Hash(i, 3) * 0.3f);
+                    Color stone = Winter
+                        ? Color.Lerp(Hex("#45536B"), Hex("#7E8DA4"), y + Hash(i, seed) * 0.2f)
+                        : Color.Lerp(Hex("#4F5663"), Hex("#8D8C93"), y + Hash(i, seed) * 0.2f);
+                    if (y > 0.8f) stone = Hex(Winter ? "#EEF4FC" : "#5F9238") * (0.85f + Hash(i, 3) * 0.3f);
                     shape.C[i] = shape.C[i + 1] = shape.C[i + 2] = stone;
                 }
                 return shape;
             });
             Convex("Boulder", mesh, Paint, foot, new Vector3(radius, height, radius), seed * 71f, climbable);
+            Shadow(foot, radius * 1.5f);
         }
 
         /// <summary>A sagging plank bridge with rope rails.</summary>
@@ -346,7 +344,7 @@ namespace ProjectWild.EditorTools
             var menu = new GameObject(label).AddComponent<T>();
             menu.player = player;
             menu.buttonMaterial = ProjectBuilder.Stylized("Button", "#35285E", 0.8f, 0f);
-            menu.buttonMesh = cube;
+            menu.buttonMesh = RoundBox(Vector3.one);
             return menu;
         }
     }

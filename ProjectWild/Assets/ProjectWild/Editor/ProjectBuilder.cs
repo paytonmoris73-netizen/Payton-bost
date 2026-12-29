@@ -29,11 +29,13 @@ namespace ProjectWild.EditorTools
 
             MovementLabBuilder.Build(player, creatures);
             LostJungleBuilder.Build(player, creatures);
+            FrostfallBuilder.Build(player, creatures);
 
             EditorBuildSettings.scenes = new[]
             {
                 new EditorBuildSettingsScene(Root + "/Scenes/LostJungle.unity", true),
-                new EditorBuildSettingsScene(Root + "/Scenes/MovementLab.unity", true)
+                new EditorBuildSettingsScene(Root + "/Scenes/MovementLab.unity", true),
+                new EditorBuildSettingsScene(Root + "/Scenes/Frostfall.unity", true)
             };
             AssetDatabase.SaveAssets();
             Debug.Log("Project Wild built. Now enable OpenXR for Android: see docs/SETUP.md, step 4.");
@@ -41,6 +43,9 @@ namespace ProjectWild.EditorTools
 
         [MenuItem("Project Wild/Build APK/Lost Jungle")]
         public static void BuildJungleApk() => BuildApk("LostJungle");
+
+        [MenuItem("Project Wild/Build APK/Frostfall")]
+        public static void BuildFrostfallApk() => BuildApk("Frostfall");
 
         [MenuItem("Project Wild/Build APK/Movement Lab")]
         public static void BuildLabApk() => BuildApk("MovementLab");

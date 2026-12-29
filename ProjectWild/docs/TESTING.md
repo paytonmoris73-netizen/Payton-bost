@@ -24,11 +24,34 @@ Nothing below has been run yet. Start in the **Movement Lab**, clear a space, an
 
 Then repeat 1 to 6 in the Lost Jungle and try each bridge, the slide, the grotto behind the waterfall and the high nest.
 
+## Frostfall
+
+Load `Scenes/Frostfall.unity`. You start in the courtyard, by the board.
+
+| # | Test | Pass when |
+|---|---|---|
+| F1 | Climb a lodge column onto the lodge roof | Grip holds on the timber, not on the snow floor |
+| F2 | Take the north walkway and the west walkway | You can run both and drop off either side safely |
+| F3 | Climb the six ice ledges beside the frozen waterfall | Each is reachable from the one below without a launch pad |
+| F4 | From the top ledge, get onto the shelf behind the fall | The shelf is hidden from the courtyard but reachable |
+| F5 | Run across the frozen basin at the foot of the fall | You slide; you cannot stop on it |
+| F6 | Enter the ice cavern at one mouth and leave by the other | The tunnel floor is slick and the lanterns light it |
+| F7 | Find the hidden ice cave above the cavern | Reachable by the rock holds outside, not by accident |
+| F8 | Cross the seven high ledges by their bridges | A full loop of the canyon rim without touching the floor |
+| F9 | Climb a pine trunk in the forest | Trunks grip, needles do not |
+| F10 | Climb the watchtower to the top and bridge to the ledges | Each level is reachable from the one below |
+| F11 | Take the mountain shoulders to the lookout, then the ice slide down | The slide delivers you to the floor, not off the map |
+| F12 | Climb the ice arch from one foot to the other | The arch is climbable along its whole span |
+| F13 | Each of the three launch pads | Same arc every time, and each one lands you on its target |
+| F14 | As a tagger, chase a runner through the courtyard | At least two escape routes from every corner of the base |
+| F15 | Try to find a spot no one can reach you in | There is none; every perch has a second way up |
+
 ## Performance
 
 Use OVR Metrics Tool or the Unity Profiler over USB. Target: steady 72 FPS, no per-frame GC allocations
 from `ProjectWild` code, under roughly 100 draw calls and 200k triangles in view (working budgets, not measured). The offline preview counts about 190k triangles and 540 mesh objects for the whole
-Lost Jungle before static batching, LOD and culling, so check frame rate there first.
+Lost Jungle before static batching, LOD and culling, so check frame rate there first. Frostfall counts about
+227k triangles and 2190 objects, so profile it too; it is over the working budget and may need cuts.
 
 ## What to report
 

@@ -147,6 +147,24 @@ namespace ProjectWild.Creatures
             return s;
         }
 
+        /// <summary>
+        /// A box with rounded edges: the Minkowski sum of a box and a small sphere.
+        /// Hard cube edges are what make a scene look blocky; a few centimetres of bevel catch the light instead.
+        /// </summary>
+        public static Shape RoundBox(Vector3 size, float bevel, int sides = 12, int rings = 8)
+        {
+            bevel = Mathf.Min(bevel, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.3f);
+            var inner = new Vector3(Mathf.Max(size.x * 0.5f - bevel, 0f), Mathf.Max(size.y * 0.5f - bevel, 0f),
+                Mathf.Max(size.z * 0.5f - bevel, 0f));
+            var s = Ball(sides, rings);
+            for (int i = 0; i < s.V.Count; i++)
+            {
+                Vector3 n = s.V[i].normalized;
+                s.V[i] = new Vector3(Mathf.Sign(n.x) * inner.x, Mathf.Sign(n.y) * inner.y, Mathf.Sign(n.z) * inner.z) + n * bevel;
+            }
+            return s;
+        }
+
         /// <summary>A two sided leaf lying in the XY plane, stem at the origin, tip at +Y, unit long.</summary>
         public static Shape Leaf()
         {

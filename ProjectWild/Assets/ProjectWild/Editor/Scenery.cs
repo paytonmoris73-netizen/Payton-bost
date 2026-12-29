@@ -16,6 +16,13 @@ namespace ProjectWild.EditorTools
     {
         const float Area = 18f;
 
+        /// <summary>Switches the shared scenery (ground, sky, cliffs) to the Frostfall palette.</summary>
+        public bool Winter;
+
+        Vector3 groundCentre;
+        Vector3[] trails = new Vector3[0];
+        bool hasGround;
+
         readonly Dictionary<(Material, int, int), Shape> decor = new Dictionary<(Material, int, int), Shape>();
         Material paint, foliage, shine, falls, sky, far;
         int meshCount;
@@ -72,7 +79,9 @@ namespace ProjectWild.EditorTools
             solid.AddComponent<BoxCollider>().size = V(width, 1f, depth);
             Surface(solid, SurfaceKind.Normal, false);
 
-            Color deep = Hex("#3F7A33"), lush = Hex("#72AE3C"), dry = Hex("#A8B44A"), dirt = Hex("#9A7446");
+            groundCentre = centre;
+            trails = trailEnds;
+            hasGround = true;
             const float step = 1.2f;
             int nx = Mathf.CeilToInt(width / step), nz = Mathf.CeilToInt(depth / step);
             var shape = new Shape();
@@ -80,11 +89,8 @@ namespace ProjectWild.EditorTools
                 for (int k = 0; k <= nz; k++)
                 {
                     var p = V(centre.x - width / 2f + width * i / nx, centre.y, centre.z - depth / 2f + depth * k / nz);
-                    Color c = Color.Lerp(deep, lush, Noise(p.x * 0.17f, p.z * 0.17f) * 1.3f);
-                    c = Color.Lerp(c, dry, Mathf.Clamp01((Noise(p.x * 0.09f + 7f, p.z * 0.09f) - 0.55f) * 3f));
-                    foreach (var end in trailEnds) c = Color.Lerp(c, dirt, Mathf.Clamp01(1.7f - FromTrail(p, end) * 1.1f));
                     shape.V.Add(p);
-                    shape.C.Add(c);
+                    shape.C.Add(GroundColour(p));
                 }
             for (int i = 0; i < nx; i++)
                 for (int k = 0; k < nz; k++)
@@ -94,6 +100,50 @@ namespace ProjectWild.EditorTools
                     shape.T.Add(a); shape.T.Add(b + 1); shape.T.Add(b);
                 }
             Place("Turf", shape, Paint, Vector3.zero);
+        }
+
+        /// <summary>The ground's colour at a point, so decals and shadows can blend into it exactly.</summary>
+        public Color GroundColour(Vector3 p)
+        {
+            Color deep = Winter ? Hex("#AFC2DC") : Hex("#4A7B42");
+            Color lush = Winter ? Hex("#E8EFF8") : Hex("#79A854");
+            Color dry = Winter ? Hex("#FFFFFF") : Hex("#A3AC63");
+            Color worn = Winter ? Hex("#9FB3CE") : Hex("#96785A");
+            Color c = Color.Lerp(deep, lush, Noise(p.x * 0.17f, p.z * 0.17f) * 1.3f);
+            c = Color.Lerp(c, dry, Mathf.Clamp01((Noise(p.x * 0.09f + 7f, p.z * 0.09f) - 0.55f) * 3f));
+            foreach (var end in trails) c = Color.Lerp(c, worn, Mathf.Clamp01(1.7f - FromTrail(p, end) * 1.1f));
+            return c;
+        }
+
+        /// <summary>
+        /// A soft contact shadow painted onto the ground: dark under the object, fading to the exact ground
+        /// colour at the rim so the disc has no visible edge. Nothing grounds an object like a shadow.
+        /// </summary>
+        public void Shadow(Vector3 at, float radius, float strength = 0.45f)
+        {
+            if (!hasGround || Mathf.Abs(at.y - groundCentre.y) > 0.6f) return;
+            const int sides = 18;
+            var shape = new Shape();
+            Vector3 centre = new Vector3(at.x, groundCentre.y + 0.006f, at.z);
+            Color middle = GroundColour(centre) * (1f - strength);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                Vector3 p0 = centre + V(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * radius;
+                Vector3 p1 = centre + V(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * radius;
+                Vector3 m0 = centre + (p0 - centre) * 0.55f, m1 = centre + (p1 - centre) * 0.55f;
+                Color c0 = Color.Lerp(middle, GroundColour(p0), 0.45f), c1 = Color.Lerp(middle, GroundColour(p1), 0.45f);
+                shape.Triangle(centre, m1, m0, middle);
+                shape.C[shape.C.Count - 2] = c1;
+                shape.C[shape.C.Count - 1] = c0;
+                shape.Triangle(m0, m1, p1, c0);
+                shape.C[shape.C.Count - 2] = c1;
+                shape.C[shape.C.Count - 1] = GroundColour(p1);
+                shape.Triangle(m0, p1, p0, c0);
+                shape.C[shape.C.Count - 2] = GroundColour(p1);
+                shape.C[shape.C.Count - 1] = GroundColour(p0);
+            }
+            Bucket(Paint, centre).Add(shape, Vector3.zero, Vector3.one, Color.white);
         }
 
         static float FromTrail(Vector3 p, Vector3 end)
@@ -123,13 +173,13 @@ namespace ProjectWild.EditorTools
             }
             // Alpha is the sway weight: roots stay put, tips move.
             tuft.Paint(v => new Color(0.55f + v.y * 0.6f, 0.55f + v.y * 0.6f, 0.55f + v.y * 0.6f, v.y));
-            Color[] greens = { Hex("#5C9A32"), Hex("#7FB83C"), Hex("#478A3A") };
+            Color[] greens = { Hex("#5E8F43"), Hex("#7CA94C"), Hex("#4E8249") };
             for (int i = 0; i < grass; i++)
                 Put(Foliage, tuft, Spot(), Quaternion.Euler(0f, Next(0f, 360f), 0f), Vector3.one * Next(0.12f, 0.24f), greens[i % 3]);
 
             var leaf = Shape.Leaf();
             var petal = Shape.Lathe(new[] { 0.5f, 0.3f }, new[] { -0.3f, 0.4f }, 5);
-            Color[] blooms = { Hex("#FF5FA8"), Hex("#FFC93C"), Hex("#8E6BFF"), Hex("#FF7A45"), Hex("#6FE3FF") };
+            Color[] blooms = { Hex("#E9709F"), Hex("#E8C055"), Hex("#8E7FD4"), Hex("#E08457"), Hex("#7FD2E6") };
             for (int i = 0; i < grass / 30; i++) // flower patches
             {
                 Vector3 at = Spot();
@@ -169,8 +219,10 @@ namespace ProjectWild.EditorTools
         public void Cliff(float yaw, float half, float distance, float height, int seed)
         {
             var turn = Quaternion.Euler(0f, yaw, 0f);
-            Color[] strata = { Hex("#8F8794"), Hex("#A8988C"), Hex("#85929C"), Hex("#B5A184") };
-            Color mossy = Hex("#558A37");
+            Color[] strata = Winter
+                ? new[] { Hex("#6E7C93"), Hex("#59657D"), Hex("#7C8AA0"), Hex("#4E5A70") }
+                : new[] { Hex("#8E8A8A"), Hex("#A1958A"), Hex("#88908F"), Hex("#AC9E8C") };
+            Color mossy = Winter ? Hex("#EAF1FA") : Hex("#5B8544");
             const int columns = 44, rows = 18;
 
             float Depth(int i, int j)
@@ -211,8 +263,10 @@ namespace ProjectWild.EditorTools
                 if (i % 3 != 0) continue;
                 float drop = Next(1.5f, 6f);
                 for (float y = 0f; y < drop; y += 0.3f)
-                    Put(Foliage, leaf, Point(i, rows - Mathf.FloorToInt(y / (height / rows))) + turn * V(Next(-0.15f, 0.15f), 0f, -0.2f),
-                        turn * Quaternion.Euler(0f, Next(-40f, 40f), Next(140f, 220f)), Vector3.one * Next(0.25f, 0.45f), Hex("#6FA838"));
+                    Put(Winter ? Snow : Foliage, leaf,
+                        Point(i, rows - Mathf.FloorToInt(y / (height / rows))) + turn * V(Next(-0.15f, 0.15f), 0f, -0.2f),
+                        turn * Quaternion.Euler(0f, Next(-40f, 40f), Next(140f, 220f)), Vector3.one * Next(0.25f, 0.45f),
+                        Hex(Winter ? "#DCE8F6" : "#6FA838"));
             }
             for (float x = -half + 2f; x < half; x += Next(3.5f, 6f))
                 FarTree(turn * V(x, height, distance + Next(1f, 4f)), Next(2f, 5f), trunk, ball, Next);
@@ -220,10 +274,19 @@ namespace ProjectWild.EditorTools
 
         void FarTree(Vector3 at, float h, Shape trunk, Shape ball, Func<float, float, float> next)
         {
-            Put(Far, trunk, at, Quaternion.identity, V(1f, h, 1f), Hex("#6B4A35"));
+            Put(Far, trunk, at, Quaternion.identity, V(1f, h, 1f), Hex(Winter ? "#4C4239" : "#6B4A35"));
+            if (Winter)
+            {
+                // Distant pines: stacked cones, snow on the upper tiers.
+                var cone = Shape.Lathe(new[] { 1f, 0.6f, 0.01f }, new[] { 0f, 0.5f, 1f }, 7).Faceted();
+                for (int k = 0; k < 3; k++)
+                    Put(Far, cone, at + V(0f, h * (0.35f + k * 0.42f), 0f), Quaternion.identity,
+                        V(2.3f - k * 0.6f, h * 0.75f - k * 0.1f, 2.3f - k * 0.6f), Hex(k == 2 ? "#D9E6F4" : "#2F4A46"));
+                return;
+            }
             for (int k = 0; k < 3; k++)
                 Put(Far, ball, at + V(next(-1.2f, 1.2f), h + k * 0.7f, next(-1f, 1f)), Quaternion.identity,
-                    V(next(2.6f, 4.2f), next(1.6f, 2.4f), next(2.6f, 4.2f)), Hex(k == 2 ? "#79B04A" : "#3F8A4C"));
+                    V(next(2.6f, 4.2f), next(1.6f, 2.4f), next(2.6f, 4.2f)), Hex(k == 2 ? "#79A557" : "#4A7F52"));
         }
 
         /// <summary>Scenery trees beyond the play area: no collision.</summary>
@@ -241,51 +304,77 @@ namespace ProjectWild.EditorTools
             }
         }
 
-        /// <summary>A sheet of streaked water with foam and a shallow pool. Walk straight through.</summary>
+        /// <summary>
+        /// A falling sheet of water: a smooth vertex coloured curtain with vertical streaks, a lip that curves
+        /// over the edge, mist at the foot and a pool. Walk straight through it.
+        /// </summary>
         public void Waterfall(Vector3 foot, float yaw, float width, float height)
         {
             var turn = Quaternion.Euler(0f, yaw, 0f);
-            Color deep = Hex("#4FB7E6"), pale = Hex("#E8FBFF"), mid = Hex("#86D6F5");
-            int columns = Mathf.CeilToInt(width / 0.25f), rows = Mathf.CeilToInt(height / 0.3f);
+            Color deep = Hex("#3E9FD8"), mid = Hex("#79C9EC"), pale = Hex("#EAF8FF");
+            int columns = Mathf.CeilToInt(width / 0.22f), rows = Mathf.CeilToInt(height / 0.5f);
             var sheet = new Shape();
+
             Vector3 Point(int i, int j)
             {
-                float u = width * i / columns - width / 2f, v = height * j / rows;
-                return foot + turn * V(u, v, Mathf.Sin(u * 5f) * 0.06f + Mathf.Sin(v * 1.7f + u * 2f) * 0.07f);
+                float u = width * i / columns - width * 0.5f, t = (float)j / rows, v = height * (1f - t);
+                // Narrows and leans out as it falls, and curls over the lip at the top.
+                float taper = 1f - t * 0.12f;
+                float lip = Mathf.Clamp01(1f - t * rows * 0.6f);
+                return foot + turn * V(u * taper, v, Mathf.Sin(u * 3.1f) * 0.05f + t * t * 0.35f - lip * 0.45f);
             }
+            Color Streak(int i, int j)
+            {
+                float t = (float)j / rows;
+                // Streaks run down the fall, so the colour varies along the width, not in squares.
+                float band = Noise(i * 0.55f, 0f) * 0.7f + Noise(i * 1.7f, t * 0.6f) * 0.3f;
+                Color c = Color.Lerp(deep, mid, Mathf.Clamp01(band * 1.5f));
+                c = Color.Lerp(c, pale, Mathf.Clamp01((band - 0.62f) * 3.4f));
+                return Color.Lerp(c, pale, Mathf.Clamp01(t * 2.6f - 1.3f) + Mathf.Clamp01(0.45f - t * 4f));
+            }
+            for (int i = 0; i <= columns; i++)
+                for (int j = 0; j <= rows; j++)
+                {
+                    sheet.V.Add(Point(i, j));
+                    sheet.C.Add(Streak(i, j));
+                }
             for (int i = 0; i < columns; i++)
                 for (int j = 0; j < rows; j++)
                 {
-                    float streak = Noise(i * 0.9f, j * 0.22f);
-                    Color colour = streak > 0.62f ? pale : streak > 0.38f ? mid : deep;
-                    if (j < 2) colour = pale;
-                    Vector3 a = Point(i, j), b = Point(i, j + 1), c = Point(i + 1, j + 1), d = Point(i + 1, j);
-                    sheet.Triangle(a, b, c, colour); sheet.Triangle(a, c, d, colour);
-                    sheet.Triangle(a, c, b, colour); sheet.Triangle(a, d, c, colour);
+                    int p = i * (rows + 1) + j, q = p + rows + 1;
+                    sheet.T.Add(p); sheet.T.Add(p + 1); sheet.T.Add(q + 1);
+                    sheet.T.Add(p); sheet.T.Add(q + 1); sheet.T.Add(q);
+                    sheet.T.Add(p); sheet.T.Add(q + 1); sheet.T.Add(p + 1);   // visible from behind too
+                    sheet.T.Add(p); sheet.T.Add(q); sheet.T.Add(q + 1);
                 }
             Place("Waterfall", sheet, Falls, Vector3.zero);
 
-            var foam = Shape.Ball(6, 4);
+            var drop = Shape.Ball(6, 4);
             var random = new System.Random(columns);
             float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
-            for (int i = 0; i < columns * 2; i++)
-                Put(Falls, foam, foot + turn * V(Next(-0.55f, 0.55f) * width, 0.02f, Next(-0.45f, 0.45f)), Quaternion.identity,
-                    V(Next(0.2f, 0.5f), Next(0.1f, 0.28f), Next(0.2f, 0.5f)), pale);
-            var pool = Shape.Lathe(new[] { 1f, 0.98f }, new[] { 0f, 1f }, 28, 0.08f, 3);
-            Put(Falls, pool, foot + turn * V(0f, 0.004f, 0f), turn, V(width * 0.75f, 0.012f, 2.2f), Hex("#3FA8D8"));
-            var stone = Shape.Ball(8, 5, 0.25f, 11).Faceted();
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < columns * 3; i++)   // mist boiling up at the foot
             {
-                float a = i * Mathf.PI / 8f;
-                Put(Paint, stone, foot + turn * V(Mathf.Cos(a) * width * 0.78f, 0f, Mathf.Sin(a) * 2.3f), Quaternion.Euler(0f, i * 57f, 0f),
-                    V(0.5f, Next(0.2f, 0.45f), 0.45f), Hex("#6C7480"));
+                float t = Next(0f, 1f);
+                Put(Falls, drop, foot + turn * V(Next(-0.6f, 0.6f) * width, t * t * 1.5f, Next(-0.8f, 0.5f)),
+                    Quaternion.identity, Vector3.one * Next(0.12f, 0.46f) * (1.1f - t * 0.6f), pale);
+            }
+            var pool = Shape.Lathe(new[] { 1f, 0.98f }, new[] { 0f, 1f }, 28, 0.08f, 3);
+            Put(Falls, pool, foot + turn * V(0f, 0.004f, 0.35f), turn, V(width * 0.8f, 0.012f, 2.4f), Hex("#49A9D6"));
+            var stone = Shape.Ball(9, 6, 0.22f, 11).Faceted();
+            for (int i = 0; i < 14; i++)
+            {
+                float a = i * Mathf.PI / 7f;
+                Put(Paint, stone, foot + turn * V(Mathf.Cos(a) * width * 0.8f, 0f, Mathf.Sin(a) * 2.4f + 0.35f),
+                    Quaternion.Euler(0f, i * 57f, 0f), V(0.55f, Next(0.22f, 0.5f), 0.5f), Hex("#787C78"));
             }
         }
 
         /// <summary>Gradient sky, clouds and distant peaks.</summary>
         public void Horizon()
         {
-            Color zenith = Hex("#3F7FE0"), haze = Hex("#BDE6F2"), warm = Hex("#FFE9C4");
+            Color zenith = Winter ? Hex("#1B4FA8") : Hex("#4E86CE");
+            Color haze = Winter ? Hex("#A9CCEA") : Hex("#CBE4EC");
+            Color warm = Winter ? Hex("#DCEBFB") : Hex("#FBE7CA");
             var dome = Shape.Ball(32, 18);
             for (int i = 0; i + 2 < dome.T.Count; i += 3) // seen from inside
                 (dome.T[i + 1], dome.T[i + 2]) = (dome.T[i + 2], dome.T[i + 1]);
@@ -302,7 +391,8 @@ namespace ProjectWild.EditorTools
 
             // Land out to the mountains, just under the playable ground.
             var disc = new Shape();
-            disc.Add(Shape.Lathe(new[] { 1f, 1f }, new[] { -1f, 0f }, 48), V(0f, -0.08f, 0f), V(160f, 0.1f, 160f), Hex("#4E8A45"));
+            disc.Add(Shape.Lathe(new[] { 1f, 1f }, new[] { -1f, 0f }, 48), V(0f, -0.08f, 0f), V(160f, 0.1f, 160f),
+                Hex(Winter ? "#C3D3E6" : "#4E8A45"));
             Place("FarLand", disc, Far, Vector3.zero);
 
             var random = new System.Random(41);
@@ -315,7 +405,7 @@ namespace ProjectWild.EditorTools
                 var at = V(Mathf.Cos(a) * r, Next(34f, 70f), Mathf.Sin(a) * r);
                 for (int k = 0; k < 5; k++)
                     clouds.Add(puff, at + V(Next(-9f, 9f), Next(-1f, 2f), Next(-9f, 9f)), V(Next(9f, 18f), Next(3f, 7f), Next(9f, 18f)),
-                        Hex("#F4FAFF"));
+                        Hex(Winter ? "#DCE9F7" : "#F4FAFF"));
             }
             Place("Clouds", clouds, Sky, Vector3.zero);
 
@@ -326,7 +416,9 @@ namespace ProjectWild.EditorTools
                 float a = i * 0.349f + Next(-0.1f, 0.1f), r = Next(68f, 100f), h = Next(28f, 52f);
                 var tinted = new Shape();
                 tinted.Add(peak, Vector3.zero, V(Next(12f, 20f), h, Next(12f, 20f)), Color.white);
-                tinted.Paint(v => v.y > h * 0.78f ? Hex("#63A24B") : Color.Lerp(Hex("#4A5F7A"), Hex("#7E90A8"), v.y / h));
+                tinted.Paint(v => v.y > h * (Winter ? 0.42f : 0.78f)
+                    ? Hex(Winter ? "#EDF3FB" : "#63A24B")
+                    : Color.Lerp(Hex(Winter ? "#39507A" : "#4A5F7A"), Hex(Winter ? "#6E86A8" : "#7E90A8"), v.y / h));
                 peaks.Add(tinted, V(Mathf.Cos(a) * r, -2f, Mathf.Sin(a) * r), Vector3.one, Color.white);
             }
             Place("Peaks", peaks, Far, Vector3.zero);
@@ -351,26 +443,78 @@ namespace ProjectWild.EditorTools
                 }
         }
 
-        /// <summary>Dresses a climbable block as rock: shallow lumps on its sides and a mossy cap.</summary>
+        /// <summary>
+        /// Wraps a climbable block in a displaced rock shell. The collider stays the plain box, and the shell
+        /// never strays more than about 12 cm from it, so what you grab is what you see.
+        /// </summary>
         public void RockFace(Vector3 centre, Vector3 size, int seed)
         {
-            var random = new System.Random(seed);
-            float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
-            var lump = Shape.Ball(6, 4, 0.3f, seed).Faceted();
-            Vector3 half = size * 0.5f;
-            for (int i = 0; i < 150; i++)
+            var half = size * 0.5f;
+            var rock = new Shape();
+            Color[] strata = Winter
+                ? new[] { Hex("#4F5C70"), Hex("#64718A"), Hex("#44506A"), Hex("#75849C") }
+                : new[] { Hex("#6E6A64"), Hex("#8D8176"), Hex("#7C8184"), Hex("#A1927C") };
+            const int columns = 14, rows = 16;
+
+            for (int side = 0; side < 4; side++)
             {
-                bool alongX = i % 2 == 0;
-                float sign = i % 4 < 2 ? 1f : -1f;
-                var at = centre + V(alongX ? Next(-half.x, half.x) : sign * half.x, Next(-half.y, half.y),
-                    alongX ? sign * half.z : Next(-half.z, half.z));
-                // At most 8 cm proud of the collider, so hands never visibly sink far.
-                var flat = alongX ? V(Next(0.6f, 1.3f), Next(0.3f, 0.7f), 0.16f) : V(0.16f, Next(0.3f, 0.7f), Next(0.6f, 1.3f));
-                Put(Paint, lump, at, Quaternion.identity, flat, Color.Lerp(Hex("#5C6258"), Hex("#98968C"), Next(0f, 1f)));
+                // Each wall is its own grid of quads, pushed out along that wall's normal.
+                var n = side switch
+                {
+                    0 => new Vector3(0f, 0f, 1f), 1 => new Vector3(1f, 0f, 0f),
+                    2 => new Vector3(0f, 0f, -1f), _ => new Vector3(-1f, 0f, 0f)
+                };
+                var across = new Vector3(-n.z, 0f, n.x);
+                float reach = Mathf.Abs(Vector3.Dot(n, half)), width = Mathf.Abs(Vector3.Dot(across, half));
+
+                float Push(float u, float v)
+                {
+                    float band = Mathf.Repeat(v * 1.3f + Noise(u * 0.5f + side * 3f, seed) * 0.8f, 1f);
+                    float ledge = band < 0.4f ? 0.42f : 0.06f;
+                    float grain = (Noise(u * 1.7f + seed, v * 1.6f + side * 7f) - 0.5f) * 0.5f;
+                    // Fades to nothing at the corners and the foot, so neighbouring walls still meet.
+                    float edge = Mathf.Clamp01((width - Mathf.Abs(u)) * 1.6f) * Mathf.Clamp01(v * 1.2f);
+                    return Mathf.Max(0f, ledge + grain) * edge;
+                }
+                Vector3 Point(int i, int j)
+                {
+                    float u = -width + 2f * width * i / columns, v = size.y * j / rows;
+                    return centre + across * u + n * (reach + Push(u, v)) + Vector3.up * (v - half.y);
+                }
+                for (int i = 0; i < columns; i++)
+                    for (int j = 0; j < rows; j++)
+                    {
+                        float u = -width + 2f * width * i / columns, v = size.y * j / rows;
+                        float band = Mathf.Repeat(v * 1.3f + Noise(u * 0.5f + side * 3f, seed) * 0.8f, 1f);
+                        Color stone = strata[(Mathf.FloorToInt(v * 1.3f) + side) % strata.Length] *
+                            (0.85f + Noise(i * 0.7f, j * 0.7f + seed) * 0.35f);
+                        if (band < 0.1f && j > 1) stone = Hex(Winter ? "#E6EEF9" : "#62904A") * (0.85f + Noise(i, j) * 0.3f);   // snow or moss on the ledges
+                        Vector3 p0 = Point(i, j), p1 = Point(i, j + 1), p2 = Point(i + 1, j + 1), p3 = Point(i + 1, j);
+                        rock.Triangle(p0, p1, p2, stone);
+                        rock.Triangle(p0, p2, p3, stone);
+                    }
             }
-            for (int i = 0; i < 40; i++)
-                Put(Paint, lump, centre + V(Next(-half.x, half.x), half.y, Next(-half.z, half.z)), Quaternion.identity,
-                    V(Next(0.8f, 1.6f), 0.14f, Next(0.8f, 1.6f)), Hex(i % 2 == 0 ? "#5F9A38" : "#7CB543"));
+            // Mossy top, a touch proud of the collider so nothing flickers through it.
+            for (int i = 0; i < columns; i++)
+                for (int j = 0; j < columns; j++)
+                {
+                    Vector3 Top(int a2, int b2) => centre + new Vector3(-half.x + size.x * a2 / columns, half.y + 0.04f,
+                        -half.z + size.z * b2 / columns);
+                    Color moss = Hex(Winter ? "#EDF3FB" : "#5F8C48") * (0.85f + Noise(i * 0.8f + seed, j * 0.8f) * 0.35f);
+                    rock.Triangle(Top(i, j), Top(i, j + 1), Top(i + 1, j + 1), moss);
+                    rock.Triangle(Top(i, j), Top(i + 1, j + 1), Top(i + 1, j), moss);
+                }
+            Place("Crag", rock, Paint, Vector3.zero);
+
+            var leaf = Shape.Leaf();
+            for (int i = 0; i < 26; i++)   // creepers over the lip
+            {
+                float x = (Hash(i, seed) - 0.5f) * size.x, z = i % 2 == 0 ? half.z : -half.z;
+                for (float y = 0f; y < 0.4f + Hash(i, 3) * 1.5f; y += 0.26f)
+                    Put(Winter ? Snow : Foliage, leaf, centre + V(x, half.y - y, z * 1.04f),
+                        Quaternion.Euler(0f, z > 0f ? 0f : 180f, 160f + Hash(i, 7) * 40f), Vector3.one * 0.3f,
+                        Hex(Winter ? "#E8F0FA" : "#6B9E3E"));
+            }
         }
 
         /// <summary>Caps and glowing spots that turn a bounce wall into a giant fungus.</summary>
@@ -381,11 +525,11 @@ namespace ProjectWild.EditorTools
             for (int i = 0; i < 3; i++)
                 Put(Paint, cap, top + V((i - 1) * width * 0.34f, -0.05f, 0f), Quaternion.identity,
                     Vector3.one * (i == 1 ? 1.5f : 1.1f), Hex(i == 1 ? "#FF6FA5" : "#E2598B"));
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 16; i++)
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var at = top + V((Hash(i, 1) - 0.5f) * width * 0.85f, -0.3f - Hash(i, 2) * 2.2f, side * 0.31f);
-                    Put(Shine, spot, at, Quaternion.identity, V(0.16f, 0.16f, 0.03f) * (0.6f + Hash(i, 3)), Hex("#FFD3E4"));
+                    Put(Paint, spot, at, Quaternion.identity, V(0.075f, 0.075f, 0.02f) * (0.6f + Hash(i, 3)), Hex("#F2BFD2"));
                 }
         }
 

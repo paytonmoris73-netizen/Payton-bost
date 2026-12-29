@@ -33,6 +33,12 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
   seams and flames, fins and antennae, ears and tail), idle animation, expression presets
 - Lost Jungle map (layered cliffs, waterfalls, giant trees, plants, crystals, sky and mountains) and a Movement Lab
   with two timed routes. Wind sway and flowing water are shader code that has not been run in Unity yet.
+- **Frostfall** map: a frozen canyon about 76 x 92 m with a central snow base (courtyard, lodge, elevated
+  walkways, lanterns, eight spawns), a frozen waterfall with a climbing route of ice ledges and a shelf
+  hidden behind it, an ice cavern mass with a two-mouthed tunnel and a hidden crystal cave, a pine forest
+  on bridged perches, an abandoned outpost with a four-level watchtower, a stepped snowy mountain with a
+  lookout and a long ice slide, a high ledge network of seven bridged platforms, an ice arch, three launch
+  pads and two timed routes. About 227k triangles and 2190 mesh objects before batching, LOD and culling.
 - Tag and infection rules, compact 46 byte player snapshot, remote avatar interpolation
 
 There is no joystick locomotion. The right stick only turns. A button jump exists but is **off** by default.
@@ -45,11 +51,13 @@ There is no joystick locomotion. The right stick only turns. A button jump exist
 - Audio, music, particles
 - Realtime or baked shadows and textures. The look is vertex colour only, still short of the concept art
 - Selecting a 90/120 Hz display rate; Meta XR SDK features (only OpenXR is used)
-- PC VR build, STORM and VOID, Frostfall, Neon City, Volcanic Island
+- PC VR build, STORM and VOID, Neon City, Volcanic Island
 
 ## Known limitations
 
 - Performance on Quest is unmeasured. The design aims at 72 FPS; only a device profile can confirm it.
+- Frostfall is the heaviest map (about 227k triangles before culling, over the 200k working budget). It needs a
+  device profile before anything else; the cheapest cuts are the pine count and the cliff displacement grids.
 - With hand tracking there is no menu button or stick: open settings from the spawn board; no turning.
 - Climbing anchors to fixed world points, so moving platforms cannot be climbed.
 - The body is a capsule under the head. Legs and arms of the model do not collide.
