@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button, Header, Icon, IconButton, Progress, Screen, Section, Touch, text } from '@/components/ui';
 import { useConfirm } from '@/components/ui/Sheet';
 import { addDays, formatTime, fromKey, toKey, WEEKDAYS } from '@/logic/dates';
+import { success, tick } from '@/services/haptics';
 import { consistency, doneSteps, scheduledOn, stepsOf, toggleStep } from '@/logic/routines';
 import { useActions, useData } from '@/state/data';
 import { useAccent } from '@/state/session';
@@ -47,7 +48,12 @@ export default function RoutineScreen() {
             accessibilityRole="checkbox"
             accessibilityState={{ checked }}
             accessibilityLabel={`${checked ? 'Uncheck' : 'Check'} ${s.title}`}
-            onPress={() => save('routines', toggleStep(r, today, s.id))}
+            onPress={() => {
+              // A stronger buzz for the step that finishes the routine.
+              if (!checked && done.length === stepsOf(r).length - 1) success();
+              else tick();
+              save('routines', toggleStep(r, today, s.id));
+            }}
             style={[st.step, current && { borderColor: accent.solid }]}
           >
             <Icon name={checked ? 'checkmark-circle' : 'ellipse-outline'} size={28} color={checked ? accent.solid : colors.textMuted} />

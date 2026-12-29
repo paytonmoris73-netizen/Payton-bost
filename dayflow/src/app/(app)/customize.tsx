@@ -19,6 +19,7 @@ export default function Customize() {
     <Screen>
       <Header title="Customize Home" back />
       <Toggle label="Compact layout" hint="Tighter spacing, shorter sections" value={prefs.compact} onChange={(compact) => savePrefs({ compact })} />
+      <Toggle label="Vibration" hint="A small buzz when you tick something off or swipe" value={prefs.haptics} onChange={(haptics) => savePrefs({ haptics })} />
       <Section title="Sections, top to bottom" />
       {widgets.map((w, i) => (
         <Row

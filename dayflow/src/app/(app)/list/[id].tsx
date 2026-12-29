@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Chip, Field, Header, Icon, IconButton, Row, Screen, Section, Touch, Wrap, Empty, text } from '@/components/ui';
+import { SwipeRow } from '@/components/ui/SwipeRow';
+import { tick } from '@/services/haptics';
 import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { addItem, roleOf, sortedItems } from '@/logic/lists';
@@ -37,10 +39,13 @@ function Detail({ list }: { list: SharedList }) {
     saveList(addItem(list, newId(), item, uid));
     setItem('');
   };
-  const check = (key: string) => saveList({ ...list, items: { ...list.items, [key]: { ...list.items[key], done: !list.items[key].done } } });
+  const check = (key: string) => (tick(), saveList({ ...list, items: { ...list.items, [key]: { ...list.items[key], done: !list.items[key].done } } }));
+  // The newest copy: someone else may edit the list while the confirmation is open.
+  const latest = useRef(list);
+  latest.current = list;
   const drop = (key: string) => {
-    const { [key]: _gone, ...rest } = list.items;
-    saveList({ ...list, items: rest });
+    const { [key]: _gone, ...rest } = latest.current.items;
+    saveList({ ...latest.current, items: rest });
   };
 
   return (
@@ -50,16 +55,22 @@ function Detail({ list }: { list: SharedList }) {
       {canEdit && <Field label="Add an item" value={item} onChangeText={setItem} onSubmitEditing={add} submitBehavior="submit" maxLength={200} right={<IconButton icon="add" label="Add item" onPress={add} />} />}
       {!items.length && <Empty icon="list-outline" title="Nothing on this list" />}
       {items.map(([key, i]) => (
-        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderStrong, borderRadius: radius.md }}>
-          <Touch disabled={!canEdit} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={`${i.done ? 'Uncheck' : 'Check'} ${i.title}`} onPress={() => check(key)} style={{ paddingVertical: space.md }}>
-            <Icon name={i.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={i.done ? colors.success : colors.textMuted} />
-          </Touch>
-          <View style={{ flex: 1 }}>
-            <Text style={[text.heading, i.done && { textDecorationLine: 'line-through', color: colors.textMuted }]}>{i.title}</Text>
-            {list.members.length > 1 && <Text style={text.caption}>Added by {i.by === uid ? 'you' : list.names[i.by] ?? 'a former member'}</Text>}
+        <SwipeRow
+          key={key}
+          right={canEdit ? { label: i.done ? 'Uncheck' : 'Done', icon: i.done ? 'arrow-undo' : 'checkmark', color: colors.success, run: () => check(key) } : undefined}
+          left={canEdit ? { label: 'Remove', icon: 'trash-outline', color: colors.danger, run: () => confirm({ title: 'Remove this item?', message: i.title, choices: [{ label: 'Remove', danger: true, run: () => drop(key) }] }) } : undefined}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderTopColor: colors.borderStrong, borderRadius: radius.md }}>
+            <Touch disabled={!canEdit} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={`${i.done ? 'Uncheck' : 'Check'} ${i.title}`} onPress={() => check(key)} style={{ paddingVertical: space.md }}>
+              <Icon name={i.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={i.done ? colors.success : colors.textMuted} />
+            </Touch>
+            <View style={{ flex: 1 }}>
+              <Text style={[text.heading, i.done && { textDecorationLine: 'line-through', color: colors.textMuted }]}>{i.title}</Text>
+              {list.members.length > 1 && <Text style={text.caption}>Added by {i.by === uid ? 'you' : list.names[i.by] ?? 'a former member'}</Text>}
+            </View>
+            {canEdit && <IconButton icon="close" label={`Remove ${i.title}`} color={colors.textMuted} onPress={() => drop(key)} />}
           </View>
-          {canEdit && <IconButton icon="close" label={`Remove ${i.title}`} color={colors.textMuted} onPress={() => drop(key)} />}
-        </View>
+        </SwipeRow>
       ))}
 
       {role === 'owner' ? <Sharing list={list} /> : (

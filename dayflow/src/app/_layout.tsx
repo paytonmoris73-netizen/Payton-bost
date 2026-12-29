@@ -6,11 +6,14 @@ import { Loading } from '@/components/ui';
 import { BlurRoot, BlurTarget, useBlurTarget } from '@/components/ui/Frost';
 import { ConfirmProvider } from '@/components/ui/Sheet';
 import { ToastProvider } from '@/components/ui/Toast';
+import { prefsOf } from '@/logic/prefs';
+import { setHaptics } from '@/services/haptics';
 import { SessionProvider, useSession } from '@/state/session';
 import { colors } from '@/theme/tokens';
 
 function Routes() {
   const { user, profile, loading } = useSession();
+  setHaptics(prefsOf(profile).haptics);
   if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>

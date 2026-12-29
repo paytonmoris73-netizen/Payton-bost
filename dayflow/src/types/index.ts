@@ -132,6 +132,7 @@ export interface Prefs {
   priorities: PriorityLevel[];
   widgets: { id: WidgetId; visible: boolean }[];
   compact: boolean;
+  haptics: boolean;
   notify: { tasks: boolean; events: boolean; routines: boolean; reminders: boolean };
   place: WeatherPlace | null;
   unit: 'celsius' | 'fahrenheit';

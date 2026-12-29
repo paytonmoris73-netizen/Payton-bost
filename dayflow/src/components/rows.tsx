@@ -2,10 +2,13 @@ import { memo, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { formatRelative, formatTime } from '@/logic/dates';
 import { isOverdue } from '@/logic/tasks';
+import { useActions } from '@/state/data';
 import { useAccent, usePrefs } from '@/state/session';
 import { colors, motion, radius, space, type } from '@/theme/tokens';
 import type { CalendarEvent, DateKey, Task } from '@/types';
 import { Icon, Touch, text } from './ui';
+import { useConfirm } from './ui/Sheet';
+import { SwipeRow } from './ui/SwipeRow';
 
 export const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen }: { task: Task; today: DateKey; onToggle: (t: Task) => void; onOpen: (t: Task) => void }) {
   const accent = useAccent();
@@ -24,27 +27,35 @@ export const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen }: 
   const overdue = isOverdue(task, today);
   const level = usePrefs().prefs.priorities.find((p) => p.id === task.priority);
   const steps = task.subtasks ?? [];
+  const { remove } = useActions();
+  const confirm = useConfirm();
   return (
-    <View style={s.task}>
-      <Touch onPress={() => onToggle(task)} style={s.check} accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} accessibilityLabel={`${task.done ? 'Reopen' : 'Complete'} ${task.title}`}>
-        <Animated.View style={[s.circle, task.done && { backgroundColor: accent.solid, borderColor: accent.solid }, { transform: [{ scale: pop }] }]}>
-          {task.done && <Icon name="checkmark" size={15} color={colors.text} />}
-        </Animated.View>
-      </Touch>
-      <View style={{ flex: 1 }}>
-        <Touch onPress={() => onOpen(task)} accessibilityLabel={`Edit ${task.title}`} style={s.body}>
-          <Text style={[type.heading, { color: task.done ? colors.textMuted : colors.text, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={2}>{task.title}</Text>
-          <Text style={text.caption}>
-            {overdue && <Text style={{ color: colors.danger }}>Overdue · </Text>}
-            {task.due ? formatRelative(task.due, today) : 'No due date'}
-            {level && <Text style={{ color: level.color }}> · {level.name}</Text>}
-            {task.category ? ` · ${task.category}` : ''}
-            {steps.length ? ` · ${steps.filter((x) => x.done).length}/${steps.length} steps` : ''}
-            {task.repeat && task.repeat !== 'none' ? ` · ${task.repeat}` : ''}
-          </Text>
+    <SwipeRow
+      gap={3}
+      right={{ label: task.done ? 'Reopen' : 'Done', icon: task.done ? 'arrow-undo' : 'checkmark', color: colors.success, run: () => onToggle(task) }}
+      left={{ label: 'Delete', icon: 'trash-outline', color: colors.danger, run: () => confirm({ title: 'Delete this task?', message: task.title, choices: [{ label: 'Delete', danger: true, run: () => remove('tasks', task.id) }] }) }}
+    >
+      <View style={s.task}>
+        <Touch onPress={() => onToggle(task)} style={s.check} accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} accessibilityLabel={`${task.done ? 'Reopen' : 'Complete'} ${task.title}`}>
+          <Animated.View style={[s.circle, task.done && { backgroundColor: accent.solid, borderColor: accent.solid }, { transform: [{ scale: pop }] }]}>
+            {task.done && <Icon name="checkmark" size={15} color={colors.text} />}
+          </Animated.View>
         </Touch>
+        <View style={{ flex: 1 }}>
+          <Touch onPress={() => onOpen(task)} accessibilityLabel={`Edit ${task.title}`} style={s.body}>
+            <Text style={[type.heading, { color: task.done ? colors.textMuted : colors.text, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={2}>{task.title}</Text>
+            <Text style={text.caption}>
+              {overdue && <Text style={{ color: colors.danger }}>Overdue · </Text>}
+              {task.due ? formatRelative(task.due, today) : 'No due date'}
+              {level && <Text style={{ color: level.color }}> · {level.name}</Text>}
+              {task.category ? ` · ${task.category}` : ''}
+              {steps.length ? ` · ${steps.filter((x) => x.done).length}/${steps.length} steps` : ''}
+              {task.repeat && task.repeat !== 'none' ? ` · ${task.repeat}` : ''}
+            </Text>
+          </Touch>
+        </View>
       </View>
-    </View>
+    </SwipeRow>
   );
 });
 
