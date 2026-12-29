@@ -56,7 +56,10 @@ There is no joystick locomotion. The right stick only turns. A button jump exist
 
 ## Not implemented
 
-- **Multiplayer.** No networking library, rooms, voice or matchmaking. See [docs/NETWORKING.md](docs/NETWORKING.md).
+- **Multiplayer is not playable yet.** The game layer is built and tested - player snapshots (with a
+  synced voice face), smooth remote-avatar playback, and host-authoritative tag/infection rules - but the
+  transport that carries data between two headsets is not written, and nothing has connected two devices.
+  The plan is one host plus a free relay ("just 1 server"). See [docs/NETWORKING.md](docs/NETWORKING.md).
 - Tag and infection in a live match (rules exist and are tested, nothing drives them yet)
 - **PVP and MINING have no rules at all.** Their kiosks load the chosen map so you can roam it; nothing
   scores, times or ends a round. TAG and DOOM map onto the tag and infection rules, which are unit tested

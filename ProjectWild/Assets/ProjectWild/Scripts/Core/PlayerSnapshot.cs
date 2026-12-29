@@ -8,7 +8,7 @@ namespace ProjectWild.Core
     public struct PlayerSnapshot
     {
         /// <summary>Bytes on the wire. Head is full precision, hands are millimetre offsets from it.</summary>
-        public const int Size = 4 + 4 + 12 + 4 + 2 * (6 + 4) + 1 + 1;
+        public const int Size = 4 + 4 + 12 + 4 + 2 * (6 + 4) + 1 + 1 + 1;
 
         public int playerId;
         public float time;
@@ -16,6 +16,8 @@ namespace ProjectWild.Core
         public Quaternion headRotation, leftRotation, rightRotation;
         public byte creature;
         public PlayerRole role;
+        /// <summary>Voice loudness 0..255, so a remote WILD pulls the same face you do.</summary>
+        public byte voice;
 
         public void Write(BinaryWriter w)
         {
@@ -27,6 +29,7 @@ namespace ProjectWild.Core
             WriteOffset(w, rightHand - head); w.Write(Pack(rightRotation));
             w.Write(creature);
             w.Write((byte)role);
+            w.Write(voice);
         }
 
         public static PlayerSnapshot Read(BinaryReader r)
@@ -38,6 +41,7 @@ namespace ProjectWild.Core
             s.rightHand = s.head + ReadOffset(r); s.rightRotation = Unpack(r.ReadUInt32());
             s.creature = r.ReadByte();
             s.role = (PlayerRole)r.ReadByte();
+            s.voice = r.ReadByte();
             return s;
         }
 

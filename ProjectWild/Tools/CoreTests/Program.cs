@@ -318,6 +318,42 @@ static class Program
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         Check("movement step allocates no memory", bytes == 0, bytes);
 
+        // --- Multiplayer: snapshot voice sync ---
+        var qid = new Quaternion(0f, 0f, 0f, 1f);
+        var snapV = new PlayerSnapshot {
+            playerId = 7, time = 1.5f,
+            head = new Vector3(1f, 1.6f, -2f), headRotation = qid,
+            leftHand = new Vector3(0.7f, 1.2f, -1.9f), leftRotation = qid,
+            rightHand = new Vector3(1.3f, 1.2f, -1.9f), rightRotation = qid,
+            creature = 3, role = PlayerRole.Tagger, voice = 200,
+        };
+        var msV = new System.IO.MemoryStream();
+        using (var w = new System.IO.BinaryWriter(msV, System.Text.Encoding.UTF8, true)) snapV.Write(w);
+        Check("a snapshot is exactly Size bytes on the wire", msV.Length == PlayerSnapshot.Size, msV.Length);
+        msV.Position = 0;
+        PlayerSnapshot backV;
+        using (var r = new System.IO.BinaryReader(msV)) backV = PlayerSnapshot.Read(r);
+        Check("voice survives the round trip", backV.voice == 200 && backV.role == PlayerRole.Tagger && backV.creature == 3, backV.voice);
+
+        // --- Multiplayer: a tagger's hand reaching a runner ---
+        var taggerSnap = new PlayerSnapshot { playerId = 1, head = new Vector3(0, 1.6f, 0),
+            leftHand = new Vector3(0, 1.6f, 0), rightHand = new Vector3(5, 1.6f, 0) };
+        var closeRunner = new PlayerSnapshot { playerId = 2, head = new Vector3(0.2f, 1.6f, 0) };
+        var farRunner = new PlayerSnapshot { playerId = 3, head = new Vector3(4, 1.6f, 0) };
+        Check("a hand on the runner's head is in reach", TagDetection.InReach(taggerSnap, closeRunner, TagDetection.Reach));
+        Check("a runner across the map is not", !TagDetection.InReach(taggerSnap, farRunner, TagDetection.Reach));
+
+        // --- Multiplayer: tag transfers the role through the rules ---
+        var match = new MatchRules { countdownSeconds = 0f };
+        match.AddPlayer(1); match.AddPlayer(2);
+        match.Start(MatchMode.Tag, 1);
+        match.Tick(0.01f); // leave countdown -> player 1 is the tagger
+        bool wasTagged = false;
+        if (TagDetection.InReach(taggerSnap, closeRunner, TagDetection.Reach))
+            wasTagged = match.TryTag(1, 2);
+        Check("reaching a runner makes them the new tagger",
+            wasTagged && match.RoleOf(2) == PlayerRole.Tagger && match.RoleOf(1) == PlayerRole.Runner);
+
         Console.WriteLine($"\n{passed} passed, {failed} failed");
         return failed == 0 ? 0 : 1;
     }

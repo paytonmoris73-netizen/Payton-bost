@@ -27,6 +27,16 @@ namespace ProjectWild.Player
         public bool InputSuspended { get; set; }
         public event Action MenuToggled;
 
+        // --- What multiplayer reads off the local player each frame ---
+        /// <summary>Which WILD this player wears (0..3), for remote avatars to match.</summary>
+        public byte CreatureId { get; set; }
+        public Vector3 HeadWorld => head != null ? head.position : transform.position;
+        public Quaternion HeadRotationWorld => head != null ? head.rotation : transform.rotation;
+        public Vector3 LeftHandWorld => leftHand != null ? transform.TransformPoint(leftHand.LocalPosition) : transform.position;
+        public Vector3 RightHandWorld => rightHand != null ? transform.TransformPoint(rightHand.LocalPosition) : transform.position;
+        public Quaternion LeftHandRotationWorld => leftHand != null ? transform.rotation * leftHand.LocalRotation : transform.rotation;
+        public Quaternion RightHandRotationWorld => rightHand != null ? transform.rotation * rightHand.LocalRotation : transform.rotation;
+
         PlayerLocomotion locomotion;
         PlayerClimbing climbing;
         PlayerJumping jumping;

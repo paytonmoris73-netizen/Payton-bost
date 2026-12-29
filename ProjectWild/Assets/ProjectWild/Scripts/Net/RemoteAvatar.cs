@@ -54,6 +54,12 @@ namespace ProjectWild.Net
                 Quaternion.Slerp(from.leftRotation, to.leftRotation, t));
             look.RightHand.SetPositionAndRotation(Vector3.Lerp(from.rightHand, to.rightHand, t),
                 Quaternion.Slerp(from.rightRotation, to.rightRotation, t));
+
+            if (creature.Animation != null)
+                creature.Animation.Loudness = Mathf.Lerp(from.voice, to.voice, t) / 255f;
         }
+
+        public PlayerRole Role { get; private set; }
+        public void SetRole(PlayerRole role) => Role = role;
     }
 }
