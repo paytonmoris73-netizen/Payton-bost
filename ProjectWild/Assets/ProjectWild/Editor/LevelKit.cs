@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectWild.Core;
 using ProjectWild.Creatures;
@@ -12,7 +13,7 @@ using UnityEngine;
 namespace ProjectWild.EditorTools
 {
     /// <summary>Building blocks shared by the maps. Every solid gets a collider matching what you see.</summary>
-    public class LevelKit
+    public partial class LevelKit
     {
         public readonly Transform World;
         public readonly List<LaunchPad> Pads = new List<LaunchPad>();
@@ -57,7 +58,7 @@ namespace ProjectWild.EditorTools
                 Vector3 b = Vector3.Cross(n, a);
                 int i = v.Count;
                 v.Add((n - a - b) * 0.5f); v.Add((n + a - b) * 0.5f); v.Add((n + a + b) * 0.5f); v.Add((n - a + b) * 0.5f);
-                for (int k = 0; k < 4; k++) c.Add(Color.Lerp(new Color(0.72f, 0.72f, 0.76f), Color.white, v[i + k].y + 0.5f));
+                for (int k = 0; k < 4; k++) c.Add(Color.Lerp(new Color(0.62f, 0.62f, 0.7f), Color.white, v[i + k].y + 0.5f));
                 t.Add(i); t.Add(i + 1); t.Add(i + 2); t.Add(i); t.Add(i + 2); t.Add(i + 3);
             }
             var mesh = new Mesh { name = "Cube" };
@@ -110,11 +111,10 @@ namespace ProjectWild.EditorTools
             else Decor((a + b) * 0.5f, size, material, rotation);
         }
 
-        Mesh Lathe(string key, float[] radius, float[] height, int sides, float wobble, int seed)
+        Mesh Saved(string key, Func<Shape> build)
         {
             if (!meshes.TryGetValue(key, out Mesh mesh))
-                meshes[key] = mesh = ProjectBuilder.SaveMesh(CreatureMeshes.Lathe(radius, height, sides,
-                    new Color(0.65f, 0.65f, 0.7f), Color.white, wobble, seed), name + "_" + key);
+                meshes[key] = mesh = ProjectBuilder.SaveMesh(build().ToMesh(key), name + "_" + key);
             return mesh;
         }
 
@@ -128,43 +128,98 @@ namespace ProjectWild.EditorTools
             return go;
         }
 
-        /// <summary>A giant tree: flared trunk plus a two level of detail canopy.</summary>
+        /// <summary>A giant tree: ridged trunk, roots, hanging moss and a two level of detail canopy.</summary>
         public void Tree(Vector3 foot, float radius, float height, int seed)
         {
-            var trunk = Lathe("Trunk", new[] { 1.25f, 1f, 0.85f }, new[] { 0f, 0.12f, 1f }, 12, 0.06f, 7);
-            Convex("Trunk", trunk, Bark, foot, new Vector3(radius, height, radius), seed * 47f, true);
-
-            var near = Lathe("Canopy", new[] { 0.4f, 0.9f, 1f, 0.75f, 0.2f }, new[] { -0.45f, -0.25f, 0f, 0.3f, 0.5f }, 11, 0.16f, 3);
-            var far = Lathe("CanopyFar", new[] { 0.5f, 1f, 0.3f }, new[] { -0.4f, 0f, 0.5f }, 6, 0.1f, 3);
-            var random = new System.Random(seed);
-            for (int i = 0; i < 3; i++)
+            var trunk = Saved("Trunk", () =>
             {
-                float a = i * 2.1f + seed;
-                var at = foot + new Vector3(Mathf.Cos(a) * radius * 1.6f, height + 0.6f + i * 0.8f, Mathf.Sin(a) * radius * 1.6f);
-                float r = radius * (2.4f - i * 0.35f) + (float)random.NextDouble() * 0.4f;
-                var scale = new Vector3(r, r * 0.9f, r);
-                var material = i == 1 ? LeafLight : Leaf;
-                var group = new GameObject("Canopy");
-                group.transform.SetParent(World, false);
-                group.transform.position = at;
-                var high = Visual("High", near, material, at, Quaternion.identity, scale);
-                var low = Visual("Low", far, material, at, Quaternion.identity, scale);
-                high.transform.SetParent(group.transform, true);
-                low.transform.SetParent(group.transform, true);
-                var lod = group.AddComponent<LODGroup>();
-                lod.SetLODs(new[]
+                var shape = Shape.Lathe(new[] { 1.25f, 1f, 0.93f, 0.9f, 0.85f }, new[] { 0f, 0.12f, 0.4f, 0.7f, 1f }, 14, 0.05f, 7).Faceted();
+                for (int i = 0; i + 2 < shape.C.Count; i += 3)
                 {
-                    new LOD(0.25f, new[] { high.GetComponent<Renderer>() }),
-                    new LOD(0.01f, new[] { low.GetComponent<Renderer>() })
-                });
-                lod.RecalculateBounds();
+                    Vector3 mid = (shape.V[i] + shape.V[i + 1] + shape.V[i + 2]) / 3f;
+                    float ridge = Noise(Mathf.Atan2(mid.z, mid.x) * 4f, mid.y * 2f);
+                    Color bark = Color.Lerp(Hex("#5A3822"), Hex("#A06D42"), ridge);
+                    if (mid.y < 0.14f) bark = Color.Lerp(bark, Hex("#4F7A30"), 0.5f);
+                    shape.C[i] = shape.C[i + 1] = shape.C[i + 2] = bark;
+                }
+                return shape;
+            });
+            Convex("Trunk", trunk, Paint, foot, new Vector3(radius, height, radius), seed * 47f, true);
+
+            var random = new System.Random(seed);
+            float Next(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 1.047f + Next(-0.3f, 0.3f);
+                var out1 = V(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Put(Paint, Shape.Tube(new[] { out1 * radius * 0.95f + Vector3.up * 0.9f, out1 * radius * 1.45f + Vector3.up * 0.2f,
+                        out1 * radius * Next(1.9f, 2.5f) }, new[] { radius * 0.22f, radius * 0.14f, 0.02f }, 7),
+                    foot, Quaternion.identity, Vector3.one, Hex("#6E472B"));
+            }
+
+            var near = new Shape();
+            var low = new Shape();
+            var clump = Shape.Ball(11, 8, 0.2f, seed).Faceted();
+            var rough = Shape.Ball(7, 5, 0.1f, seed).Faceted();
+            var leaf = Shape.Leaf();
+            Color under = Hex("#3A8A4E"), top = Hex(seed % 2 == 0 ? "#8FCB45" : "#63B04A");
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * 2.4f + seed, spread = i == 0 ? 0f : radius * Next(1.2f, 2.7f);
+                var at = V(Mathf.Cos(a) * spread, Next(-0.4f, 1.6f) + (i == 0 ? 1.4f : 0f), Mathf.Sin(a) * spread);
+                var size = V(1f, 0.62f, 1f) * radius * Next(2f, 2.9f);
+                var blob = new Shape();
+                blob.Add(clump, at, size, Color.white);
+                blob.Paint(v => Color.Lerp(under, top, Mathf.Clamp01((v.y - at.y) / size.y + 0.55f)));
+                near.Add(blob, Vector3.zero, Vector3.one, Color.white);
+                if (i < 4) low.Add(rough, at, size * 1.15f, Color.Lerp(under, top, 0.55f));
+                for (int n = 0; n < 34; n++) // leaves break up the outline
+                {
+                    var dir = V(Next(-1f, 1f), Next(-0.7f, 1f), Next(-1f, 1f)).normalized;
+                    near.Add(leaf, at + Vector3.Scale(dir, size) * 0.47f,
+                        Quaternion.FromToRotation(Vector3.up, (dir + Vector3.down * 0.5f).normalized), Vector3.one * Next(0.35f, 0.65f),
+                        Color.Lerp(under, top, dir.y * 0.5f + 0.65f));
+                }
+            }
+            var crown = new GameObject("Canopy");
+            crown.transform.SetParent(World, false);
+            crown.transform.position = foot + Vector3.up * (height + 0.7f);
+            var high = Place("Leaves", near, Paint, crown.transform.position);
+            var distant = Place("LeavesFar", low, Paint, crown.transform.position);
+            high.transform.SetParent(crown.transform, true);
+            distant.transform.SetParent(crown.transform, true);
+            var lod = crown.AddComponent<LODGroup>();
+            lod.SetLODs(new[]
+            {
+                new LOD(0.25f, new[] { high.GetComponent<Renderer>() }),
+                new LOD(0.01f, new[] { distant.GetComponent<Renderer>() })
+            });
+            lod.RecalculateBounds();
+
+            for (int i = 0; i < 7; i++) // hanging moss
+            {
+                float a = Next(0f, 6.28f), r = radius * Next(1.6f, 2.8f), drop = Next(0.8f, 2.6f);
+                var from = foot + V(Mathf.Cos(a) * r, height + Next(0f, 0.6f), Mathf.Sin(a) * r);
+                for (float y = 0f; y < drop; y += 0.22f)
+                    Put(Foliage, leaf, from + Vector3.down * y, Quaternion.Euler(0f, y * 200f, 165f), Vector3.one * 0.27f, Hex("#7DB640"));
             }
         }
 
-        public void Boulder(Vector3 foot, float radius, float height, int seed, Material material = null, bool climbable = true)
+        public void Boulder(Vector3 foot, float radius, float height, int seed, bool climbable = true)
         {
-            var mesh = Lathe("Rock" + seed % 3, new[] { 1f, 1.05f, 0.85f, 0.45f }, new[] { 0f, 0.35f, 0.75f, 1f }, 9, 0.18f, seed % 3);
-            Convex("Boulder", mesh, material != null ? material : Rock, foot, new Vector3(radius, height, radius), seed * 71f, climbable);
+            var mesh = Saved("Rock" + seed % 3, () =>
+            {
+                var shape = Shape.Lathe(new[] { 1f, 1.05f, 0.88f, 0.5f }, new[] { 0f, 0.35f, 0.75f, 1f }, 9, 0.18f, seed % 3).Faceted();
+                for (int i = 0; i + 2 < shape.C.Count; i += 3)
+                {
+                    float y = (shape.V[i].y + shape.V[i + 1].y + shape.V[i + 2].y) / 3f;
+                    Color stone = Color.Lerp(Hex("#4F5663"), Hex("#8D8C93"), y + Hash(i, seed) * 0.2f);
+                    if (y > 0.8f) stone = Hex("#5F9238") * (0.85f + Hash(i, 3) * 0.3f);
+                    shape.C[i] = shape.C[i + 1] = shape.C[i + 2] = stone;
+                }
+                return shape;
+            });
+            Convex("Boulder", mesh, Paint, foot, new Vector3(radius, height, radius), seed * 71f, climbable);
         }
 
         /// <summary>A sagging plank bridge with rope rails.</summary>
@@ -281,6 +336,7 @@ namespace ProjectWild.EditorTools
                 r.board.transform.position = points[0] + Vector3.up * 1.2f;
             }
 
+            Flush();
             StaticOcclusionCulling.Compute();
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ProjectBuilder.Root + "/Scenes/" + name + ".unity");
         }

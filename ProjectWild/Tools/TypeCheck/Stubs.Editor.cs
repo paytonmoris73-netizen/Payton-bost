@@ -29,6 +29,7 @@ namespace UnityEditor
     {
         public static Build.Reporting.BuildReport BuildPlayer(string[] s, string p, BuildTarget t, BuildOptions o) => null;
     }
+    public static class EditorUtility { public static void SetDirty(UnityEngine.Object o) { } }
     public static class AssetDatabase
     {
         public static void SaveAssets() { }

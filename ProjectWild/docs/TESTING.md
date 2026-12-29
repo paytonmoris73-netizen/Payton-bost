@@ -27,7 +27,8 @@ Then repeat 1 to 6 in the Lost Jungle and try each bridge, the slide, the grotto
 ## Performance
 
 Use OVR Metrics Tool or the Unity Profiler over USB. Target: steady 72 FPS, no per-frame GC allocations
-from `ProjectWild` code, under roughly 100 draw calls and 200k triangles in view (working budgets, not measured).
+from `ProjectWild` code, under roughly 100 draw calls and 200k triangles in view (working budgets, not measured). The offline preview counts about 190k triangles and 540 mesh objects for the whole
+Lost Jungle before static batching, LOD and culling, so check frame rate there first.
 
 ## What to report
 

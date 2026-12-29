@@ -19,7 +19,7 @@ namespace ProjectWild.EditorTools
             head.transform.SetParent(root.transform, false);
             var camera = head.AddComponent<Camera>();
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 150f;
+            camera.farClipPlane = 400f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.45f, 0.68f, 0.9f);
             head.AddComponent<AudioListener>();

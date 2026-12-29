@@ -9,8 +9,8 @@ namespace ProjectWild.World
         public VRPlayerController player;
         public LaunchPad[] launchPads;
         public Color fogColor = new Color(0.62f, 0.8f, 0.82f);
-        public float fogStart = 25f;
-        public float fogEnd = 95f;
+        public float fogStart = 30f;
+        public float fogEnd = 130f;
         public float preferredRefreshRate = 72f;
 
         void Start()

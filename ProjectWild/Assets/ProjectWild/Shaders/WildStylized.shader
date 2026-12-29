@@ -10,6 +10,9 @@ Shader "ProjectWild/Stylized"
         _SunDirection ("Sun direction", Vector) = (0.4,0.8,-0.3,0)
         _Rim ("Rim light", Range(0,1)) = 0.15
         _Glow ("Self glow", Range(0,1)) = 0
+        _Sway ("Wind sway (weighted by vertex alpha)", Range(0,0.3)) = 0
+        _Flow ("Flowing bands", Range(0,1)) = 0
+        _Fog ("Fog amount", Range(0,1)) = 1
     }
     SubShader
     {
@@ -27,7 +30,7 @@ Shader "ProjectWild/Stylized"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor, _SkyColor, _GroundColor, _SunColor;
                 float4 _SunDirection;
-                half _Rim, _Glow;
+                half _Rim, _Glow, _Sway, _Flow, _Fog;
             CBUFFER_END
 
             struct Attributes
@@ -51,6 +54,7 @@ Shader "ProjectWild/Stylized"
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 world = TransformObjectToWorld(v.positionOS.xyz);
+                world.x += sin(_Time.y * 1.7 + world.x * 0.9 + world.z * 0.7) * _Sway * v.color.a;
                 half3 n = TransformObjectToWorldNormal(v.normalOS);
                 half3 view = normalize(GetWorldSpaceViewDir(world));
                 half sun = saturate(dot(n, normalize(_SunDirection.xyz)) * 0.8 + 0.2);
@@ -59,6 +63,7 @@ Shader "ProjectWild/Stylized"
                 o.positionCS = TransformWorldToHClip(world);
                 // Lit per vertex: cheap, and the meshes are dense enough for it.
                 o.color = v.color.rgb * _BaseColor.rgb * lerp(light, half3(1.25, 1.25, 1.25), _Glow) + rim * _SkyColor.rgb;
+                o.color *= 1.0 + _Flow * sin(world.y * 4.0 + _Time.y * 9.0 + world.x * 2.3 + world.z * 3.1);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -66,7 +71,7 @@ Shader "ProjectWild/Stylized"
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                return half4(MixFog(i.color, i.fog), 1);
+                return half4(lerp(i.color, MixFog(i.color, i.fog), _Fog), 1);
             }
             ENDHLSL
         }

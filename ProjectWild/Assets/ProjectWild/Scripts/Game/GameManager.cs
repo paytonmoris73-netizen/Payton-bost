@@ -27,16 +27,15 @@ namespace ProjectWild.Game
             index = Mathf.Clamp(index, 0, creatures.Length - 1);
             Local.creature = index;
             PlayerPrefs.SetInt(CreatureKey, index);
-            var ball = CreatureMeshes.Ball(12, 8);
-            Dress(player.leftHand, creatures[index], ball);
-            Dress(player.rightHand, creatures[index], ball);
+            Dress(player.leftHand, creatures[index]);
+            Dress(player.rightHand, creatures[index]);
         }
 
-        static void Dress(VRHandController hand, CreatureDefinition d, Mesh ball)
+        static void Dress(VRHandController hand, CreatureDefinition d)
         {
             if (hand == null || hand.visual == null || d == null) return;
             for (int i = hand.visual.childCount - 1; i >= 0; i--) Destroy(hand.visual.GetChild(i).gameObject);
-            CreatureAppearance.BuildPaw(hand.visual, d, ball);
+            CreatureAppearance.BuildPaw(hand.visual, d);
         }
     }
 }

@@ -98,11 +98,12 @@ namespace ProjectWild.EditorTools
             return asset;
         }
 
-        public static Material Material(string name, string shaderName, Color color, float glow = 0f, float rim = 0.15f)
+        public static Material Material(string name, string shaderName, Color color, float glow = 0f, float rim = 0.15f,
+            float sway = 0f, float flow = 0f, float fog = 1f)
         {
             string path = Root + "/Materials/" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material != null) return material;
+            if (material != null) return material; // delete the Materials folder to regenerate looks
             var shader = Shader.Find(shaderName);
             if (shader == null) throw new System.InvalidOperationException("Missing shader " + shaderName);
             material = new Material(shader) { enableInstancing = true };
@@ -110,14 +111,18 @@ namespace ProjectWild.EditorTools
             else material.SetColor("_Color", color);
             if (material.HasProperty("_Glow")) material.SetFloat("_Glow", glow);
             if (material.HasProperty("_Rim")) material.SetFloat("_Rim", rim);
+            if (material.HasProperty("_Sway")) material.SetFloat("_Sway", sway);
+            if (material.HasProperty("_Flow")) material.SetFloat("_Flow", flow);
+            if (material.HasProperty("_Fog")) material.SetFloat("_Fog", fog);
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
 
-        public static Material Stylized(string name, string hex, float glow = 0f, float rim = 0.15f)
+        public static Material Stylized(string name, string hex, float glow = 0f, float rim = 0.15f,
+            float sway = 0f, float flow = 0f, float fog = 1f)
         {
             ColorUtility.TryParseHtmlString(hex, out Color color);
-            return Material(name, "ProjectWild/Stylized", color, glow, rim);
+            return Material(name, "ProjectWild/Stylized", color, glow, rim, sway, flow, fog);
         }
 
         public static Mesh SaveMesh(Mesh mesh, string name)

@@ -2,39 +2,37 @@ using UnityEngine;
 
 namespace ProjectWild.Creatures
 {
-    public enum CrestStyle { Antlers, FlameHorns, Antennae, TallEars }
+    public enum CreatureKind { Moss, Ember, Bubble, Zip }
     public enum Expression { Neutral, Happy, Surprised, Focused }
 
-    /// <summary>Everything that makes one WILD look different from another.</summary>
+    /// <summary>Everything that makes one WILD look different from another. Edit to customise.</summary>
     [CreateAssetMenu(menuName = "Project Wild/Creature")]
     public class CreatureDefinition : ScriptableObject
     {
         public string displayName = "Moss";
         [TextArea] public string personality;
+        public CreatureKind kind;
 
         [Header("Body")]
-        [Tooltip("Radius of the body at evenly spaced heights, bottom to top.")]
-        public float[] bodyProfile = { 0.05f, 0.24f, 0.28f, 0.24f, 0.05f };
-        public float bodyHeight = 0.55f;
+        [Tooltip("Radius of the torso at evenly spaced heights, bottom to top.")]
+        public float[] bodyProfile = { 0.1f, 0.17f, 0.2f, 0.25f, 0.27f, 0.14f };
+        public float bodyHeight = 0.52f;
+        public float lean = 0.08f;       // how far the chest pushes forward
         public float headRadius = 0.2f;
-        public float armLength = 0.34f;
-        public float armThickness = 0.09f;
-        public float handSize = 0.11f;
+        public float armLength = 0.38f;  // shoulder to hand, sideways
+        public float armThickness = 0.1f;
+        public float handSize = 0.12f;
         public float eyeSize = 0.05f;
-        [Tooltip("Small clumps over the body: leaves on MOSS.")]
-        public int tufts;
-        [Tooltip("Glowing seams: lava cracks on EMBER.")]
-        public int glowSeams;
-
-        [Header("Crest")]
-        public CrestStyle crest;
         public float crestSize = 0.18f;
 
+        [Header("Colours (sRGB hex)")]
+        public string primary = "#4E8B2A";
+        public string secondary = "#8FC43F";
+        public string accent = "#8A6235";
+        public string glow = "#F4FFE8";
+
         [Header("Materials")]
-        public Material primary;
-        public Material secondary;
-        public Material accent;
-        public Material glow;   // eyes and seams
-        public Material dark;   // mouth
+        public Material surface;   // white tint: colour comes from the vertices
+        public Material emissive;  // same, self lit
     }
 }

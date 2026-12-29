@@ -9,28 +9,30 @@ namespace ProjectWild.EditorTools
     {
         public static CreatureDefinition[] Build()
         {
-            var moss = Define("Moss", "Curious forest wanderer.", "#4E8B2A", "#7DB83A", "#8A6235", "#F4FFE8", d =>
+            var moss = Define("Moss", "Curious forest wanderer.", CreatureKind.Moss, 0.2f, d =>
             {
-                d.bodyProfile = new[] { 0.12f, 0.24f, 0.29f, 0.26f, 0.14f };
-                d.bodyHeight = 0.5f; d.headRadius = 0.21f; d.crest = CrestStyle.Antlers; d.crestSize = 0.16f; d.tufts = 34;
+                d.primary = "#4F8F27"; d.secondary = "#9BCB3C"; d.accent = "#8A5B2E"; d.glow = "#F2FFD9";
+                d.bodyProfile = new[] { 0.09f, 0.18f, 0.21f, 0.25f, 0.27f, 0.13f };
+                d.headRadius = 0.21f; d.crestSize = 0.17f;
             });
-            var ember = Define("Ember", "Never stops moving.", "#3A2420", "#5A2E20", "#FF8A1E", "#FFB347", d =>
+            var ember = Define("Ember", "Never stops moving.", CreatureKind.Ember, 0.12f, d =>
             {
-                d.bodyProfile = new[] { 0.08f, 0.17f, 0.25f, 0.33f, 0.18f };
-                d.bodyHeight = 0.55f; d.headRadius = 0.18f; d.armThickness = 0.11f; d.handSize = 0.13f;
-                d.crest = CrestStyle.FlameHorns; d.crestSize = 0.14f; d.glowSeams = 16;
+                d.primary = "#3B2521"; d.secondary = "#5C352A"; d.accent = "#FF7A14"; d.glow = "#FFA51F";
+                d.bodyProfile = new[] { 0.07f, 0.13f, 0.17f, 0.27f, 0.31f, 0.15f };
+                d.bodyHeight = 0.55f; d.headRadius = 0.18f; d.armThickness = 0.125f; d.handSize = 0.14f; d.crestSize = 0.16f;
             });
-            var bubble = Define("Bubble", "Playful splash chaser.", "#1E78E6", "#5CC8FF", "#8FE3FF", "#FFFFFF", d =>
+            var bubble = Define("Bubble", "Playful splash chaser.", CreatureKind.Bubble, 0.75f, d =>
             {
-                d.bodyProfile = new[] { 0.1f, 0.25f, 0.23f, 0.15f, 0.08f };
-                d.bodyHeight = 0.46f; d.headRadius = 0.25f; d.armThickness = 0.08f; d.handSize = 0.12f; d.eyeSize = 0.062f;
-                d.crest = CrestStyle.Antennae; d.crestSize = 0.14f;
-            }, 0.6f);
-            var zip = Define("Zip", "First to every hidden corner.", "#4A2380", "#6B34B5", "#C45CFF", "#F3DCFF", d =>
+                d.primary = "#1F7FE8"; d.secondary = "#63CFFF"; d.accent = "#A6ECFF"; d.glow = "#FFFFFF";
+                d.bodyProfile = new[] { 0.1f, 0.22f, 0.22f, 0.18f, 0.17f, 0.09f };
+                d.bodyHeight = 0.46f; d.headRadius = 0.235f; d.armThickness = 0.09f; d.handSize = 0.135f; d.eyeSize = 0.06f;
+                d.lean = 0.05f; d.crestSize = 0.16f;
+            });
+            var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
             {
-                d.bodyProfile = new[] { 0.07f, 0.16f, 0.19f, 0.21f, 0.1f };
-                d.bodyHeight = 0.52f; d.headRadius = 0.19f; d.armThickness = 0.07f; d.armLength = 0.38f;
-                d.crest = CrestStyle.TallEars; d.crestSize = 0.15f;
+                d.primary = "#46207E"; d.secondary = "#7238BC"; d.accent = "#CB63FF"; d.glow = "#F6DDFF";
+                d.bodyProfile = new[] { 0.07f, 0.13f, 0.15f, 0.19f, 0.21f, 0.11f };
+                d.headRadius = 0.195f; d.armThickness = 0.08f; d.armLength = 0.4f; d.lean = 0.11f; d.crestSize = 0.16f;
             });
 
             var all = new[] { moss, ember, bubble, zip };
@@ -44,18 +46,19 @@ namespace ProjectWild.EditorTools
             return all;
         }
 
-        static CreatureDefinition Define(string name, string personality, string primary, string secondary,
-            string accent, string glow, System.Action<CreatureDefinition> shape, float rim = 0.2f) =>
-            ProjectBuilder.Asset<CreatureDefinition>("Creatures/" + name + ".asset", d =>
-            {
-                d.displayName = name;
-                d.personality = personality;
-                d.primary = ProjectBuilder.Stylized(name + "Primary", primary, 0f, rim);
-                d.secondary = ProjectBuilder.Stylized(name + "Secondary", secondary, 0f, rim);
-                d.accent = ProjectBuilder.Stylized(name + "Accent", accent, name == "Ember" ? 0.7f : 0.15f, rim);
-                d.glow = ProjectBuilder.Stylized(name + "Glow", glow, 1f, 0f);
-                d.dark = ProjectBuilder.Stylized("CreatureDark", "#141018", 0f, 0f);
-                shape(d);
-            });
+        // Looks are regenerated on every build; duplicate an asset to keep a custom variant.
+        static CreatureDefinition Define(string name, string personality, CreatureKind kind, float rim,
+            System.Action<CreatureDefinition> shape)
+        {
+            var d = ProjectBuilder.Asset<CreatureDefinition>("Creatures/" + name + ".asset", _ => { });
+            d.displayName = name;
+            d.personality = personality;
+            d.kind = kind;
+            d.surface = ProjectBuilder.Stylized(name + "Surface", "#FFFFFF", 0f, rim);
+            d.emissive = ProjectBuilder.Stylized(name + "Emissive", "#FFFFFF", 1f, 0f);
+            shape(d);
+            EditorUtility.SetDirty(d);
+            return d;
+        }
     }
 }

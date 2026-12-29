@@ -12,7 +12,11 @@ namespace ProjectWild.EditorTools
         public static void Build(GameObject player, CreatureDefinition[] creatures)
         {
             var k = new LevelKit("MovementLab");
-            k.Box("Ground", V(0, -0.5f, 10), V(50, 1, 60), k.Grass, false);
+            k.Ground(V(0, 0, 10), 50, 60);
+            k.Plants(V(-23, 0, 10), 4, 56, 300, 8);
+            k.Plants(V(23, 0, 10), 4, 56, 300, 9);
+            k.Horizon();
+            k.TreeLine(V(0, 0, 10), 25, 30, 46, 6);
             for (int m = 5; m <= 30; m += 5) k.Decor(V(0, 0.005f, m), V(6, 0.01f, 0.1f), k.Rope); // distance marks
 
             // Walls of 1, 2, 3 and 5 metres: left row.

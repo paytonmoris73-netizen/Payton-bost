@@ -29,8 +29,10 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
 - Climbing, wall bouncing, vine swinging, jumping (arms or physical), slide surfaces, launch pads
 - Tracking glitch and recovery protection; respawn with fade
 - Snap or smooth turning, sensitivity, speed vignette, recenter, play area outline, poke-button menus
-- MOSS, EMBER, BUBBLE, ZIP: procedural models with distinct silhouettes, idle animation, expression presets
-- Lost Jungle map and a Movement Lab with two timed routes
+- MOSS, EMBER, BUBBLE, ZIP: procedural models with distinct silhouettes and features (leaves and antlers, lava
+  seams and flames, fins and antennae, ears and tail), idle animation, expression presets
+- Lost Jungle map (layered cliffs, waterfalls, giant trees, plants, crystals, sky and mountains) and a Movement Lab
+  with two timed routes. Wind sway and flowing water are shader code that has not been run in Unity yet.
 - Tag and infection rules, compact 46 byte player snapshot, remote avatar interpolation
 
 There is no joystick locomotion. The right stick only turns. A button jump exists but is **off** by default.
@@ -41,8 +43,7 @@ There is no joystick locomotion. The right stick only turns. A button jump exist
 - Tag and infection in a live match (rules exist and are tested, nothing drives them yet)
 - In-game creature customization (bodies and colours are editable assets only); expressions have no gameplay triggers
 - Audio, music, particles
-- Realtime or baked shadows, textures, animated water. The look is flat-shaded vertex colour, a first pass
-  that is well short of the concept art
+- Realtime or baked shadows and textures. The look is vertex colour only, still short of the concept art
 - Selecting a 90/120 Hz display rate; Meta XR SDK features (only OpenXR is used)
 - PC VR build, STORM and VOID, Frostfall, Neon City, Volcanic Island
 
