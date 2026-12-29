@@ -52,7 +52,8 @@ namespace ProjectWild.EditorTools
             var k = new LevelKit("Lobby") { Winter = true };
             var modes = Modes();
 
-            k.Ground(Vector3.zero, 66f, 66f);
+            k.Ground(Vector3.zero, 66f, 66f,
+                Ring(0f, 23f), Ring(90f, 23f), Ring(135f, 24f), Ring(180f, 23f), Ring(225f, 24f), Ring(270f, 23f));
             k.Horizon();
 
             // --- the plaza: two squares crossed, so it reads as an eight sided court ---
@@ -136,6 +137,15 @@ namespace ProjectWild.EditorTools
                 k.Pine(Ring(angle, radius), 4.5f + (i % 5) * 1.3f, 300 + i, i % 3 == 0);
             }
             for (int i = 0; i < 10; i++) k.Drift(Ring(i * 36f + 18f, 21f + (i % 3) * 3f), 2.4f, 60 + i);
+            // Braziers: the warm light sources at ground level.
+            for (int i = 0; i < 4; i++)
+            {
+                var at = Ring(i * 90f + 45f, 9.2f, 0.25f);
+                k.Box("Brazier", at + Vector3.up * 0.4f, V(0.9f, 0.8f, 0.9f), k.ColdRock, true);
+                k.Decor(at + Vector3.up * 0.85f, V(0.72f, 0.2f, 0.72f), k.Pad);
+                k.Crystals(at + Vector3.up * 0.95f, "#FFB65C", 0.4f);
+            }
+
             k.SnowFolk(V(-6.5f, 0f, 9.5f), 1.8f, 11);
             k.SnowFolk(V(8.5f, 0f, -7.5f), 1.6f, 12);
 
@@ -200,7 +210,10 @@ namespace ProjectWild.EditorTools
                 posts[i] = at;
                 k.Box("Terrace", at + Vector3.up * 0.45f, V(7.4f, 0.9f, 2.6f), k.SnowBlock, true,
                     SurfaceKind.Normal, Quaternion.Euler(0f, angle, 0f));
-                k.CandyPost(at + Ring(angle, 1.5f), 3.2f);
+                var post = at + Ring(angle, 1.5f);
+                k.CandyPost(post, 3.2f);
+                k.Decor(post + Ring(angle, 0.17f) + Vector3.up * 2.1f, V(0.7f, 1.3f, 0.06f),
+                    i % 2 == 0 ? k.FestiveRed : k.FestiveGreen, Quaternion.Euler(0f, angle, 0f));
             }
             for (int i = 0; i < 8; i++)
             {
@@ -233,9 +246,37 @@ namespace ProjectWild.EditorTools
                         SurfaceKind.Normal, turn);
                 }
 
-            var roof = centre + Vector3.up * (height + 0.25f);
-            k.Box(sign + " Roof", roof, V(width + 1.4f, 0.5f, depth + 1.4f), k.TimberBlock, true, SurfaceKind.Normal, turn);
-            k.SnowCap(roof + Vector3.up * 0.25f, V(width + 1.4f, 0f, depth + 1.4f), (int)angle);
+            // A back wall, so the lodge reads as a building and the lit windows carry at night.
+            var wall = centre + back * (depth * 0.5f) + Vector3.up * (height * 0.5f + 0.2f);
+            k.Box(sign + " Wall", wall, V(width + 0.8f, height * 0.9f, 0.4f), k.TimberBlock, true, SurfaceKind.Normal, turn);
+            for (int w = -1; w <= 1; w += 2)
+            {
+                var window = wall - back * 0.22f + right * (width * 0.26f * w) + Vector3.up * (height * 0.12f);
+                k.Decor(window, V(1.1f, 1.3f, 0.12f), k.Lantern, turn);
+                k.Decor(window, V(1.34f, 1.54f, 0.08f), k.FestiveGreen, turn);
+            }
+
+            // A pitched roof: two slopes to a ridge, each one snowed over and climbable.
+            float pitch = 34f;   // steep, so snow reads as a ridge and not a white field
+            float run = depth * 0.33f;
+            float rise = run * Mathf.Tan(pitch * Mathf.Deg2Rad);
+            var roof = centre + Vector3.up * (height + 0.3f + rise);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var slope = turn * Quaternion.Euler(pitch * s, 0f, 0f);
+                var at = centre + back * (run * s) + Vector3.up * (height + 0.3f + rise * 0.5f);
+                k.Box(sign + " Roof", at, V(width + 0.9f, 0.34f, depth * 0.72f), k.TimberBlock, true, SurfaceKind.Normal, slope);
+                // Snow sits short of the eave, so a band of dark timber edges the roof.
+                k.Decor(at + slope * V(0f, 0.25f, -0.12f * s), V(width + 0.92f, 0.16f, depth * 0.62f), k.Snow, slope);
+                k.Decor(at + slope * V(0f, 0.04f, depth * 0.36f * s), V(width + 0.94f, 0.3f, 0.18f), k.Bark, slope);
+            }
+            k.Box(sign + " Ridge", roof, V(width + 1.1f, 0.3f, 0.34f), k.Bark, true, SurfaceKind.Normal, turn);
+            k.Decor(roof + Vector3.up * 0.2f, V(width + 1.1f, 0.14f, 0.4f), k.Snow, turn);
+
+            // Icicles along the front eave.
+            var eaveY = height + 0.3f + rise * 0.5f - run * Mathf.Tan(pitch * Mathf.Deg2Rad) * 0.5f;
+            k.Icicles(centre + right * (width * 0.46f) - back * (depth * 0.52f) + Vector3.up * eaveY,
+                centre - right * (width * 0.46f) - back * (depth * 0.52f) + Vector3.up * eaveY, 0.5f, (int)angle + 9);
             k.Garland(roof + right * (width * 0.5f) - back * (depth * 0.5f) + Vector3.down * 0.3f,
                 roof - right * (width * 0.5f) - back * (depth * 0.5f) + Vector3.down * 0.3f, (int)angle + 3);
             k.Wreath(centre - back * (depth * 0.5f + 0.1f) + Vector3.up * (height * 0.72f), angle + 180f, 0.55f);
@@ -243,7 +284,9 @@ namespace ProjectWild.EditorTools
             k.LanternPost(centre - right * (width * 0.5f - 0.2f) - back * (depth * 0.5f - 0.2f) + Vector3.up * 2.3f, 1f);
 
             // The hanging sign board, lit, facing the plaza.
-            var plate = centre - back * (depth * 0.5f + 0.25f) + Vector3.up * (height * 0.9f);
+            var plate = centre - back * (depth * 0.5f + 0.3f) + Vector3.up * (height * 0.82f);
+            k.Beam(plate + right * (width * 0.28f) + Vector3.up * 0.5f, plate + right * (width * 0.28f), 0.07f, k.Rope, false);
+            k.Beam(plate - right * (width * 0.28f) + Vector3.up * 0.5f, plate - right * (width * 0.28f), 0.07f, k.Rope, false);
             k.Decor(plate, V(width * 0.6f, 0.7f, 0.18f), k.FestiveGreen, turn);
             var label = WorldButton.Label(k.World, Vector3.zero, sign.ToUpperInvariant());
             label.transform.SetPositionAndRotation(plate - back * 0.12f, Quaternion.Euler(0f, angle + 180f, 0f));
