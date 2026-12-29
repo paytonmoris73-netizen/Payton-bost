@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DateField, TimeField } from '@/components/forms/pickers';
 import { Button, Chip, ChipRow, Field, Wrap, text } from '@/components/ui';
+import { Frost } from '@/components/ui/Frost';
 import { useToast } from '@/components/ui/Toast';
 import { formatRelative, formatTime, toKey } from '@/logic/dates';
 import { addItem, newList, roleOf } from '@/logic/lists';
@@ -81,6 +82,7 @@ export default function Capture() {
     <KeyboardAvoidingView style={s.scrim} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close capture" />
       <View style={[s.sheet, { paddingBottom: inset.bottom + space.lg }]} accessibilityViewIsModal>
+        <Frost />
         <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">
           <ChipRow>{KINDS.map(([k, label]) => <Chip key={k} label={label} active={kind === k} onPress={() => setKind(k)} />)}</ChipRow>
           <Field label="Capture anything…" value={input} onChangeText={setInput} autoFocus maxLength={kind === 'note' || kind === 'idea' ? 5000 : 200} multiline={kind === 'note' || kind === 'idea'} onSubmitEditing={kind === 'note' || kind === 'idea' ? undefined : submit} />
@@ -106,5 +108,5 @@ export default function Capture() {
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.scrim },
-  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '90%', backgroundColor: colors.glassSolid, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.lg },
+  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '90%', overflow: 'hidden', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.lg },
 });

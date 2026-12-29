@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { TaskRow } from '@/components/rows';
-import { Chip, ChipRow, Empty, Field, Header, IconButton, Loading, Screen } from '@/components/ui';
+import { Chip, ChipRow, Empty, Field, Header, IconButton, Loading, Screen, useTabSpace } from '@/components/ui';
 import { toKey } from '@/logic/dates';
 import { filterTasks, type TaskFilter, type TaskSort } from '@/logic/tasks';
 import { useData } from '@/state/data';
@@ -17,6 +17,7 @@ const FILTERS: [TaskFilter, string][] = [['all', 'All'], ['today', 'Today'], ['u
 const SORTS: [TaskSort, string][] = [['smart', 'Sort: Smart'], ['due', 'Due date'], ['priority', 'Priority'], ['created', 'Newest'], ['title', 'A–Z']];
 
 export default function Tasks() {
+  const tabSpace = useTabSpace();
   const today = toKey(useNow());
   const { items, ready } = useData('tasks');
   const [filter, setFilter] = useState<TaskFilter>('all');
@@ -54,7 +55,7 @@ export default function Tasks() {
             keyExtractor={(t) => t.id}
             renderItem={({ item }) => <TaskRow task={item} today={today} onToggle={toggle} onOpen={open} />}
             ListEmptyComponent={<Empty icon="checkbox-outline" title={items.length ? 'No matching tasks' : 'No tasks yet'} hint={items.length ? 'Try another filter.' : 'Add the first thing on your mind.'} />}
-            contentContainerStyle={{ paddingBottom: 90 + space.lg }}
+            contentContainerStyle={{ paddingBottom: 90 + space.lg + tabSpace }}
             keyboardShouldPersistTaps="handled"
           />
         )}

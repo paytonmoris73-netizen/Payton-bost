@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { Card, Chip, ChipRow, Empty, Field, Header, Icon, IconButton, Loading, Screen, text } from '@/components/ui';
+import { Card, Chip, ChipRow, Empty, Field, Header, Icon, IconButton, Loading, Screen, text, useTabSpace } from '@/components/ui';
 import { filterNotes } from '@/logic/notes';
 import { useData } from '@/state/data';
 import { useAccent } from '@/state/session';
@@ -23,6 +23,7 @@ const NoteCard = memo(function NoteCard({ note }: { note: Note }) {
 });
 
 export default function Notes() {
+  const tabSpace = useTabSpace();
   const { items, ready } = useData('notes');
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function Notes() {
             keyExtractor={(n) => n.id}
             renderItem={({ item }) => <NoteCard note={item} />}
             ListEmptyComponent={<Empty icon="document-text-outline" title={items.length ? 'No matching notes' : 'No notes yet'} hint="Ideas, lists, class notes — all searchable." />}
-            contentContainerStyle={{ gap: space.md, paddingBottom: 90 + space.lg }}
+            contentContainerStyle={{ gap: space.md, paddingBottom: 90 + space.lg + tabSpace }}
             keyboardShouldPersistTaps="handled"
           />
         )}

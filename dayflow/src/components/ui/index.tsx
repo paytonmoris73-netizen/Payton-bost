@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
@@ -27,11 +27,16 @@ export function Touch({ style, children, onPress, disabled, ...rest }: Omit<Pres
   );
 }
 
+/** Height of the frosted tab bar that tab screens scroll underneath; 0 elsewhere. */
+export const TabSpace = createContext(0);
+export const useTabSpace = () => useContext(TabSpace);
+
 /** Page shell: background light, safe areas, centred column, optional scrolling. */
 export function Screen({ children, scroll = true, edges = 'top', footer, style }: {
   children: ReactNode; scroll?: boolean; edges?: 'top' | 'all' | 'none'; footer?: ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const inset = useSafeAreaInsets();
+  const tabs = useTabSpace();
   const pad = {
     paddingTop: edges === 'none' ? 0 : inset.top + space.sm,
     paddingBottom: edges === 'all' ? inset.bottom + space.lg : 0,
@@ -41,7 +46,7 @@ export function Screen({ children, scroll = true, edges = 'top', footer, style }
       <Backdrop />
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
-          <ScrollView style={s.flex} contentContainerStyle={[s.column, pad, { paddingBottom: (pad.paddingBottom || 0) + space.xxl }, style]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <ScrollView style={s.flex} contentContainerStyle={[s.column, pad, { paddingBottom: (pad.paddingBottom || 0) + space.xxl }, style, tabs > 0 && { paddingBottom: ((StyleSheet.flatten(style)?.paddingBottom as number | undefined) ?? space.xxl) + tabs }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {children}
           </ScrollView>
         ) : (

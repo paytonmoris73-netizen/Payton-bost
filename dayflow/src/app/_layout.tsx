@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Loading } from '@/components/ui';
+import { BlurRoot, BlurTarget, useBlurTarget } from '@/components/ui/Frost';
 import { ConfirmProvider } from '@/components/ui/Sheet';
 import { ToastProvider } from '@/components/ui/Toast';
 import { SessionProvider, useSession } from '@/state/session';
@@ -33,16 +34,21 @@ function Routes() {
 }
 
 export default function RootLayout() {
+  const content = useBlurTarget();
   return (
     <SafeAreaProvider>
+      <BlurRoot target={content}>
       <ToastProvider>
         <SessionProvider>
           <ConfirmProvider>
             <StatusBar style="light" />
-            <Routes />
+            <BlurTarget>
+              <Routes />
+            </BlurTarget>
           </ConfirmProvider>
         </SessionProvider>
       </ToastProvider>
+      </BlurRoot>
     </SafeAreaProvider>
   );
 }

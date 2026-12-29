@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, layout, radius, space, type } from '@/theme/tokens';
 import { Button } from '.';
+import { Frost } from './Frost';
 
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   return (
@@ -9,6 +10,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
       <View style={s.scrim}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
         <View style={s.sheet} accessibilityViewIsModal>
+          <Frost />
           <Text style={s.title}>{title}</Text>
           <ScrollView contentContainerStyle={{ gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
@@ -43,7 +45,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end', alignItems: 'center' },
-  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '85%', backgroundColor: colors.glassSolid, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.xl, gap: space.md },
+  sheet: { width: '100%', maxWidth: layout.maxWidth, maxHeight: '85%', overflow: 'hidden', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: space.xl, gap: space.md },
   title: { ...type.title, color: colors.text },
   message: { ...type.body, color: colors.textSoft },
 });

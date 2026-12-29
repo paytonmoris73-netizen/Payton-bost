@@ -13,7 +13,9 @@ export const colors = {
   danger: '#FF6B72',
   success: '#5BD6A2',
   warning: '#FFC65C',
-  scrim: 'rgba(0, 0, 0, 0.72)',
+  /** Tint laid over a blur so text on it stays readable. */
+  frost: 'rgba(20, 22, 32, 0.55)',
+  scrim: 'rgba(0, 0, 0, 0.5)',
 } as const;
 
 export const accents = {
