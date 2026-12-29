@@ -19,7 +19,7 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
 ## Quick start
 
 1. Open this folder (`ProjectWild/`) in Unity 6.3 LTS with Android Build Support.
-2. Menu **Project Wild > Build Everything**. This generates materials, creatures, the player prefab and both maps.
+2. Menu **Project Wild > Build Everything**. This generates materials, creatures, the player prefab, the lobby and every map.
 3. Enable OpenXR for Android and build: [docs/SETUP.md](docs/SETUP.md).
 
 ## Implemented (code complete, awaiting in-headset testing)
@@ -39,6 +39,12 @@ cloud container without Unity. Nothing here counts as "working in VR" until you 
   on bridged perches, an abandoned outpost with a four-level watchtower, a stepped snowy mountain with a
   lookout and a long ice slide, a high ledge network of seven bridged platforms, an ice arch, three launch
   pads and two timed routes. About 227k triangles and 2190 mesh objects before batching, LOD and culling.
+- **Winter Lodge lobby**: a snowed-in timber village around a lit tree, and the scene the game starts in.
+  Four mode kiosks (TAG, PVP, MINING, DOOM), each with a poke PLAY button; map boards that choose where to
+  play; the try-on stand for the WILDS; a market, a standings board and a winter-event corner, all of which
+  say plainly that they are decoration. The village is a real level: columns, roofs, candy posts and the
+  tree are climbable, six rope bridges link the roofs, and a launch pad returns you to the high route.
+  Christmas dressing throughout: strung lights, garlands, wreaths, gifts, snow folk, lanterns.
 - Tag and infection rules, compact 46 byte player snapshot, remote avatar interpolation
 
 There is no joystick locomotion. The right stick only turns. A button jump exists but is **off** by default.
@@ -47,6 +53,11 @@ There is no joystick locomotion. The right stick only turns. A button jump exist
 
 - **Multiplayer.** No networking library, rooms, voice or matchmaking. See [docs/NETWORKING.md](docs/NETWORKING.md).
 - Tag and infection in a live match (rules exist and are tested, nothing drives them yet)
+- **PVP and MINING have no rules at all.** Their kiosks load the chosen map so you can roam it; nothing
+  scores, times or ends a round. TAG and DOOM map onto the tag and infection rules, which are unit tested
+  but not yet driven by a live match either. The kiosks print which is which.
+- Shop, currency, cosmetics, leaderboards, friends, daily rewards and events: the lobby has the places for
+  them and says each is empty
 - In-game creature customization (bodies and colours are editable assets only); expressions have no gameplay triggers
 - Audio, music, particles
 - Realtime or baked shadows and textures. The look is vertex colour only, still short of the concept art

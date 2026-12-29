@@ -24,6 +24,24 @@ Nothing below has been run yet. Start in the **Movement Lab**, clear a space, an
 
 Then repeat 1 to 6 in the Lost Jungle and try each bridge, the slide, the grotto behind the waterfall and the high nest.
 
+## Winter Lodge (the lobby)
+
+The game starts here. `Scenes/Lobby.unity`, also first in Build Settings.
+
+| # | Test | Pass when |
+|---|---|---|
+| L1 | Poke the PLAY button on the TAG kiosk with no map chosen | It refuses and the readout says to pick a map |
+| L2 | Poke CHOOSE on the Frostfall board, then PLAY on TAG | Frostfall loads, and you keep your chosen WILD |
+| L3 | Come back and poke PLAY on PVP | The map loads and the kiosk says the rules are not built |
+| L4 | Read all four kiosks and both notice boards | Text faces the plaza and is readable, not mirrored |
+| L5 | Climb a lodge column onto its roof | Grip holds on timber; the deck itself does not |
+| L6 | Cross all six rope bridges around the roofs | A full circuit of the village without touching the ground |
+| L7 | Climb the tree by its trunk and stub branches | Trunk and branches grip; the needles do not |
+| L8 | Climb a candy post | It grips, and the lantern on top does not block the grab |
+| L9 | Step on the plaza launch pad | Same arc, landing on the pavilion roof |
+| L10 | Pick each WILD at the try-on stand | Your paws change at once |
+| L11 | Stand under the tree and look around | The readout shows the chosen mode and map |
+
 ## Frostfall
 
 Load `Scenes/Frostfall.unity`. You start in the courtyard, by the board.

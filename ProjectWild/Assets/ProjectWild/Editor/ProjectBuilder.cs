@@ -30,15 +30,29 @@ namespace ProjectWild.EditorTools
             MovementLabBuilder.Build(player, creatures);
             LostJungleBuilder.Build(player, creatures);
             FrostfallBuilder.Build(player, creatures);
+            LobbyBuilder.Build(player, creatures);
 
+            // The lobby is first, so the game starts there and the maps load from its kiosks.
             EditorBuildSettings.scenes = new[]
             {
+                new EditorBuildSettingsScene(Root + "/Scenes/Lobby.unity", true),
                 new EditorBuildSettingsScene(Root + "/Scenes/LostJungle.unity", true),
                 new EditorBuildSettingsScene(Root + "/Scenes/MovementLab.unity", true),
                 new EditorBuildSettingsScene(Root + "/Scenes/Frostfall.unity", true)
             };
             AssetDatabase.SaveAssets();
             Debug.Log("Project Wild built. Now enable OpenXR for Android: see docs/SETUP.md, step 4.");
+        }
+
+        /// <summary>The real build: the lobby plus every map it can load.</summary>
+        [MenuItem("Project Wild/Build APK/Game (lobby and all maps)")]
+        public static void BuildGameApk()
+        {
+            Directory.CreateDirectory("Builds");
+            var scenes = new[] { "Lobby", "LostJungle", "Frostfall", "MovementLab" };
+            for (int i = 0; i < scenes.Length; i++) scenes[i] = Root + "/Scenes/" + scenes[i] + ".unity";
+            var report = BuildPipeline.BuildPlayer(scenes, "Builds/ProjectWild.apk", BuildTarget.Android, BuildOptions.None);
+            Debug.Log("APK build: " + report.summary.result);
         }
 
         [MenuItem("Project Wild/Build APK/Lost Jungle")]

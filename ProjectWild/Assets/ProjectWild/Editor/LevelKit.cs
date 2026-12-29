@@ -16,6 +16,10 @@ namespace ProjectWild.EditorTools
     public partial class LevelKit
     {
         public readonly Transform World;
+
+        /// <summary>Runs inside Finish, once the player and managers exist and before the scene is saved.
+        /// The lobby uses it to wire its kiosks to the player's hands.</summary>
+        public Action<VRPlayerController, GameManager> OnReady;
         public readonly List<LaunchPad> Pads = new List<LaunchPad>();
         public readonly Material Grass, Moss, Bark, Wood, Rock, DarkRock, Leaf, LeafLight, Rope, Ice, Bounce, Pad, Water, Marker;
 
@@ -334,9 +338,19 @@ namespace ProjectWild.EditorTools
                 r.board.transform.position = points[0] + Vector3.up * 1.2f;
             }
 
+            OnReady?.Invoke(player, game);
+
             Flush();
             StaticOcclusionCulling.Compute();
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ProjectBuilder.Root + "/Scenes/" + name + ".unity");
+        }
+
+        /// <summary>A poke panel placed in the world: the lobby's mode kiosks and map boards.</summary>
+        public T Panel<T>(string label, VRPlayerController player, Vector3 position, float yaw) where T : MenuPanel
+        {
+            var panel = Menu<T>(label, player);
+            panel.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            return panel;
         }
 
         T Menu<T>(string label, VRPlayerController player) where T : MenuPanel
