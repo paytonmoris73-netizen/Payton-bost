@@ -78,7 +78,7 @@ npm run test:rules
 | `src/components` | Reusable UI, forms, rows |
 | `src/theme` | Design tokens |
 | `src/logic` | Pure business rules: dates, recurrence, search, reminders, merging |
-| `src/assistant` | On-device assistant and the provider interface |
+| `src/assistant` | On-device assistant engine, scheduler and the provider interface |
 | `src/services` | Firebase, auth, notifications, offline write queue |
 | `src/state` | Session and synced data |
 | `src/types` | Shared types |
@@ -114,7 +114,7 @@ Location is requested only when you tap "Use my location".
 
 ## Not built
 
-- AI language model (the assistant is rule-based).
+- AI language model (the assistant is rule-based; see [docs/ASSISTANT.md](docs/ASSISTANT.md)).
 - Push notifications (needs a server; see docs/COSTS.md).
 - Native home-screen widgets (see docs/WIDGETS.md).
 - Subscriptions.

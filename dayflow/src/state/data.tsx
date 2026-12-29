@@ -8,12 +8,15 @@ import { errorMessage } from '@/logic/validation';
 import { firebase } from '@/services/firebase';
 import { Outbox, overlay, type Entry } from '@/services/outbox';
 import { send } from '@/services/sync';
-import type { CollectionName, Collections, Notice, SharedList } from '@/types';
+import type { Chat, CollectionName, Collections, Notice, SharedList } from '@/types';
 import { profileKey, useSession } from './session';
 
-const NAMES: CollectionName[] = ['events', 'tasks', 'notes', 'routines', 'reminders', 'projects', 'notifications'];
+const NAMES: Exclude<CollectionName, 'chats'>[] = ['events', 'tasks', 'notes', 'routines', 'reminders', 'projects', 'notifications'];
 type SliceName = CollectionName | 'lists';
-const SLICES: SliceName[] = [...NAMES, 'lists'];
+type EagerName = Exclude<SliceName, 'chats'>;
+// Conversations are read only when the assistant is opened, so they aren't in NAMES.
+const SLICES: EagerName[] = [...NAMES, 'lists'];
+const OWNED: CollectionName[] = [...NAMES, 'chats'];
 const cacheKey = (uid: string, name: SliceName) => `dayflow:cache:${uid}:${name}`;
 const outboxKey = (uid: string) => `dayflow:outbox:${uid}`;
 const searchKey = (uid: string) => `dayflow:searches:${uid}`;
@@ -23,7 +26,7 @@ type Item<N extends SliceName> = N extends CollectionName ? Collections[N] : Sha
 interface Slice<T> { items: T[]; ready: boolean }
 
 // One context per collection, so editing a note doesn't re-render the calendar.
-const contexts = Object.fromEntries(SLICES.map((n) => [n, createContext<Slice<{ id: string }>>({ items: [], ready: false })])) as Record<SliceName, Context<Slice<{ id: string }>>>;
+const contexts = Object.fromEntries(SLICES.map((n) => [n, createContext<Slice<{ id: string }>>({ items: [], ready: false })])) as Record<EagerName, Context<Slice<{ id: string }>>>;
 
 interface Actions {
   save: <N extends CollectionName>(name: N, item: Collections[N]) => void;
@@ -33,13 +36,16 @@ interface Actions {
   newId: () => string;
   /** Deletes everything this user owns. Needs a connection. */
   eraseAll: () => Promise<void>;
+  /** Deletes every conversation, including ones not loaded. Needs a connection. */
+  clearChats: () => Promise<void>;
   exportAll: () => Promise<string>;
 }
 
 const ActionsCtx = createContext<Actions | null>(null);
+const StoreCtx = createContext<{ uid: string; store: Store; pending: Entry[]; failed: Set<string> } | null>(null);
 const SyncCtx = createContext({ pending: 0, offline: false });
 
-export const useData = <N extends SliceName>(name: N) => useContext(contexts[name]) as unknown as Slice<Item<N>>;
+export const useData = <N extends EagerName>(name: N) => useContext(contexts[name]) as unknown as Slice<Item<N>>;
 export const useActions = () => useContext(ActionsCtx)!;
 export const useSync = () => useContext(SyncCtx);
 
@@ -47,7 +53,13 @@ export const useSync = () => useContext(SyncCtx);
 class Store {
   private data = new Map<string, { id: string }[]>();
   private listeners = new Set<() => void>();
+  /** Single documents being viewed that may be older than the loaded page. */
+  private pinned = new Map<string, { id: string }>();
   get = (name: SliceName) => this.data.get(name) ?? EMPTY;
+  find = (name: SliceName, id: string) => this.get(name).find((x) => x.id === id) ?? this.pinned.get(`${name}/${id}`);
+  pin(name: SliceName, item: { id: string }) {
+    this.pinned.set(`${name}/${item.id}`, item);
+  }
   set(name: SliceName, items: { id: string }[]) {
     this.data.set(name, items);
     this.listeners.forEach((l) => l());
@@ -62,7 +74,7 @@ const EMPTY: { id: string }[] = [];
 const nameOf = (path: string): SliceName => (path.startsWith('lists/') ? 'lists' : (path.split('/')[2] as CollectionName));
 
 function CollectionProvider({ name, uid, store, pending, onCache, children }: {
-  name: SliceName; uid: string; store: Store; pending: Entry[];
+  name: EagerName; uid: string; store: Store; pending: Entry[];
   onCache: (name: SliceName, fromCache: boolean) => void; children: ReactNode;
 }) {
   const toast = useToast();
@@ -113,7 +125,7 @@ function CollectionProvider({ name, uid, store, pending, onCache, children }: {
 
   const items = useMemo(() => overlay(base, pending, name === 'lists' ? 'lists/' : `users/${uid}/${name}/`), [base, pending, name, uid]);
   const value = useMemo(() => ({ items, ready }), [items, ready]);
-  const Ctx = contexts[name];
+  const Ctx = contexts[name as EagerName];
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -137,7 +149,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           const id = path.slice(path.lastIndexOf('/') + 1);
           const rest = store.get(name).filter((x) => x.id !== id);
           store.set(name, result.data ? [...rest, { ...result.data, id }] : rest);
-          if (!result.conflicts.length) return;
+          // A conversation edited on two devices just merges its messages.
+          if (!result.conflicts.length || name === 'chats') return;
           const title = String(data?.title ?? result.data?.title ?? 'An item');
           toast(`“${title}” was also changed elsewhere. Kept the newer version.`);
           // Never lose written text: keep my version of a note as a second copy.
@@ -190,14 +203,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const current = (name: SliceName, p: string, id: string): Doc | null => {
       const queued = outbox.pending().find((e) => e.path === p);
       if (queued) return queued.data;
-      const found = store.get(name).find((x) => x.id === id);
+      const found = store.find(name, id);
       if (!found) return null;
       const { id: _id, ...data } = found;
       return data;
     };
     const write = (name: SliceName, p: string, id: string, data: Doc | null) => void outbox.write(p, data, current(name, p, id));
     const ownedDocs = async () => {
-      const own = await Promise.all(NAMES.map(async (n) => [n, await getDocsFromServer(collection(db(), 'users', uid, n))] as const));
+      const own = await Promise.all(OWNED.map(async (n) => [n, await getDocsFromServer(collection(db(), 'users', uid, n))] as const));
       const lists = await getDocsFromServer(query(collection(db(), 'lists'), where('members', 'array-contains', uid)));
       return { own, lists };
     };
@@ -207,6 +220,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveList: ({ id, ...data }) => write('lists', `lists/${id}`, id, data as unknown as Doc),
       removeList: (id) => write('lists', `lists/${id}`, id, null),
       newId: () => doc(collection(db(), 'users', uid, 'tasks')).id,
+      clearChats: async () => {
+        const all = await getDocsFromServer(collection(db(), 'users', uid, 'chats'));
+        await Promise.all(all.docs.map((d) => deleteDoc(d.ref)));
+        outbox.drop(`users/${uid}/chats/`);
+        store.set('chats', []);
+        await AsyncStorage.removeItem(cacheKey(uid, 'chats'));
+      },
       eraseAll: async () => {
         const { own, lists } = await ownedDocs();
         for (const [, snap] of own) await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
@@ -239,7 +259,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const sync = useMemo(() => ({ pending: pending.length, offline }), [pending.length, offline]);
 
+  const access = useMemo(() => ({ uid, store, pending, failed: outbox.failed }), [uid, store, pending, outbox]);
+
   return (
+    <StoreCtx.Provider value={access}>
     <ActionsCtx.Provider value={actions}>
       <SyncCtx.Provider value={sync}>
         {SLICES.reduceRight<ReactNode>(
@@ -252,7 +275,75 @@ export function DataProvider({ children }: { children: ReactNode }) {
         )}
       </SyncCtx.Provider>
     </ActionsCtx.Provider>
+    </StoreCtx.Provider>
   );
+}
+
+/** Which saved documents are still waiting for the server, or were refused. */
+export function useWriteStatus() {
+  const { uid, pending, failed } = useContext(StoreCtx)!;
+  return useMemo(() => {
+    const waiting = new Set(pending.map((e) => e.path));
+    const path = (name: CollectionName | 'lists', id: string) => (name === 'lists' ? `lists/${id}` : `users/${uid}/${name}/${id}`);
+    return {
+      waiting: (name: CollectionName | 'lists', id: string) => waiting.has(path(name, id)),
+      failed: (name: CollectionName | 'lists', id: string) => failed.has(path(name, id)),
+    };
+  }, [uid, pending, failed]);
+}
+
+export const CHAT_PAGE = 20;
+
+/** The most recent conversations, newest first. Older ones are fetched only when asked for. */
+export function useChats(max = CHAT_PAGE, openId?: string) {
+  const { uid, store, pending } = useContext(StoreCtx)!;
+  const toast = useToast();
+  const [base, setBase] = useState(() => store.get('chats') as Chat[]);
+  const [opened, setOpened] = useState<Chat | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => store.subscribe(() => setBase(store.get('chats') as Chat[])), [store]);
+
+  useEffect(() => {
+    if (!firebase) return;
+    let live = true, fromServer = false;
+    void AsyncStorage.getItem(cacheKey(uid, 'chats')).then((raw) => {
+      if (!live || fromServer || !raw) return;
+      store.set('chats', JSON.parse(raw));
+      setReady(true);
+    });
+    const timer = setTimeout(() => setReady(true), 3000);
+    const stop = onSnapshot(
+      query(collection(firebase.db, 'users', uid, 'chats'), orderBy('updatedAt', 'desc'), limit(max)),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (snap.metadata.fromCache) return;
+        fromServer = true;
+        const items = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        store.set('chats', items);
+        setReady(true);
+        void AsyncStorage.setItem(cacheKey(uid, 'chats'), JSON.stringify(items.slice(0, CHAT_PAGE)));
+      },
+      (e) => { setReady(true); toast(errorMessage(e)); },
+    );
+    return () => { live = false; clearTimeout(timer); stop(); };
+  }, [uid, store, max, toast]);
+
+  useEffect(() => {
+    if (!firebase || !openId) return;
+    return onSnapshot(doc(firebase.db, 'users', uid, 'chats', openId), (snap) => {
+      if (snap.metadata.fromCache || !snap.exists()) return;
+      const chat = { ...(snap.data() as Chat), id: openId };
+      store.pin('chats', chat);
+      setOpened(chat);
+    }, () => {});
+  }, [uid, store, openId]);
+
+  const items = useMemo(() => {
+    const extra = opened && !base.some((c) => c.id === opened.id) ? [opened] : [];
+    return overlay([...base, ...extra], pending, `users/${uid}/chats/`).sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [base, opened, pending, uid]);
+  return { items, ready, more: base.length >= max };
 }
 
 export const recentSearches = {
@@ -262,5 +353,5 @@ export const recentSearches = {
 
 /** Removes readable copies of the user's data from the device; unsent changes are kept. */
 export async function clearLocalCache(uid: string) {
-  await Promise.all([profileKey(uid), searchKey(uid), `dayflow:weather:${uid}`, ...SLICES.map((n) => cacheKey(uid, n))].map((k) => AsyncStorage.removeItem(k)));
+  await Promise.all([profileKey(uid), searchKey(uid), `dayflow:weather:${uid}`, cacheKey(uid, 'chats'), ...SLICES.map((n) => cacheKey(uid, n))].map((k) => AsyncStorage.removeItem(k)));
 }

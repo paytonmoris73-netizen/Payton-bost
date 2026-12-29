@@ -13,6 +13,7 @@ import { colors, space, type } from '@/theme/tokens';
 const ROWS: [string, IconName, string][] = [
   ['account', 'person-circle-outline', 'Profile & account'],
   ['notifications', 'notifications-outline', 'Notifications'],
+  ['assistant', 'sparkles-outline', 'Assistant'],
   ['appearance', 'color-palette-outline', 'Appearance'],
   ['privacy', 'lock-closed-outline', 'Privacy & data'],
   ['subscription', 'card-outline', 'Subscription'],

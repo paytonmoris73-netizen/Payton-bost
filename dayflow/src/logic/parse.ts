@@ -35,6 +35,19 @@ export function parseWhen(input: string, now = new Date()): Suggestion {
       time = `${two(at.getHours())}:${two(at.getMinutes())}`;
     }
   }
+  const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const md = !date ? (take(new RegExp(`\\b(?:on )?${MONTH} (\\d{1,2})(?:st|nd|rd|th)?\\b`, 'i')) ?? take(new RegExp(`\\b(?:on )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${MONTH}\\b`, 'i'))) : null;
+  if (md) {
+    const [name, num] = /^\d/.test(md[1]) ? [md[2], md[1]] : [md[1], md[2]];
+    const month = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(name.slice(0, 3).toLowerCase());
+    let d = new Date(now.getFullYear(), month, Number(num), 12);
+    if (toKey(d) < today) d = new Date(now.getFullYear() + 1, month, Number(num), 12);
+    if (d.getMonth() === month) date = toKey(d);
+  }
+  if (take(/\b(?:at )?noon\b/i)) {
+    time = '12:00';
+    date ??= today;
+  }
   const word = take(/\b(today|tonight|tomorrow|next week)\b/i)?.[1].toLowerCase();
   if (word) {
     date = word === 'tomorrow' ? addDays(today, 1) : word === 'next week' ? addDays(today, 7) : today;

@@ -13,7 +13,6 @@ import { atLocal, diffSchedule, planReminders } from '../src/logic/reminders';
 import { consistency, doneSteps, toggleStep } from '../src/logic/routines';
 import { buildIndex, highlight, search } from '../src/logic/search';
 import { forecastUrl, parseForecast } from '../src/logic/weather';
-import { answer, briefing, freeTime } from '../src/assistant/local';
 import type { Context } from '../src/assistant/types';
 import { DEFAULT_PRIORITIES } from '../src/logic/prefs';
 import type { CalendarEvent, Note, Routine, Task } from '../src/types';
@@ -211,27 +210,3 @@ test('preferences: stored widget order is kept and new widgets appear', () => {
   assert.equal(prefs.widgets.length, 10);
 });
 
-const context = (p: Partial<Context>): Context => ({ today: '2026-12-28', time: '09:00', tasks: [], events: [], routines: [], notes: [], priorities: DEFAULT_PRIORITIES, categories: ['School'], ...p });
-
-test('assistant: plans from real data and finds open time', () => {
-  const c = context({ events: [event({ title: 'Class', date: '2026-12-28', start: '12:00', end: '13:00' })], tasks: [task({ title: 'Essay', due: '2026-12-27' })] });
-  assert.deepEqual(freeTime(c, '2026-12-28'), [['09:00', '12:00'], ['13:00', '21:00']]);
-  const plan = answer('Plan my day', c).text;
-  assert.match(plan, /Class/);
-  assert.match(plan, /Essay \(overdue\)/);
-  assert.match(briefing(c), /1 overdue/);
-  assert.match(briefing(context({})), /Nothing else on your calendar/);
-  assert.match(answer('what is the meaning of life', c).text, /rules on your device/);
-});
-
-test('assistant: proposes changes without making them', () => {
-  const tasks = [task({ id: 'x', title: 'Math test revision', due: '2026-12-27' })];
-  const [p] = answer('organize my tasks', context({ tasks })).proposals;
-  assert.ok(p.type === 'update');
-  assert.deepEqual([p.task.due, p.task.category, p.task.priority], ['2026-12-28', 'School', 'high']);
-  assert.equal(tasks[0].due, '2026-12-27'); // the original is untouched
-  const list = answer('checklist for camping: tent, torch', context({})).proposals[0];
-  assert.ok(list.type === 'create' && list.title === 'Camping' && list.subtasks.length === 2);
-  const study = answer('study for Spanish test on friday', context({})).proposals[0];
-  assert.ok(study.type === 'create' && study.title === 'Study for Spanish test' && study.due === '2027-01-01' && study.subtasks.length === 4);
-});

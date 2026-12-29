@@ -1,72 +1,53 @@
-import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
-import { assistant } from '@/assistant';
-import type { Proposal, Reply } from '@/assistant/types';
-import { Button, Chip, Field, Header, IconButton, Row, Screen, Wrap, text } from '@/components/ui';
-import { useToast } from '@/components/ui/Toast';
-import { errorMessage } from '@/logic/validation';
-import { useAssistantContext } from '@/state/useAssistantContext';
-import { useActions } from '@/state/data';
-import { colors, radius, space } from '@/theme/tokens';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Text } from 'react-native';
+import { assistantName, externalConfigured } from '@/assistant';
+import { Composer } from '@/components/assistant/Composer';
+import { Button, Chip, Empty, Field, Header, IconButton, Loading, Row, Screen, Section, Wrap, text } from '@/components/ui';
+import { formatRelative, greeting, toKey } from '@/logic/dates';
+import { CHAT_PAGE, useChats } from '@/state/data';
+import { useSession } from '@/state/session';
 
-const PROMPTS = ['Plan my day', 'Summarize this week', 'Organize my tasks', 'What’s overdue?', 'Checklist for packing', 'Study help'];
+const PLANNING = ['Plan my day', 'Help me plan tomorrow', 'Plan my weekend', 'Make room for studying'];
+const PROMPTS = ['Summarize my week', 'Organize my tasks', 'Build a morning routine', 'Help me plan a project', 'Find something on my calendar'];
+const BRIEFINGS: [string, string][] = [['Morning briefing', 'morning briefing'], ['Evening recap', 'evening recap'], ['Weekly overview', 'weekly overview']];
 
-interface Turn extends Reply { id: number; question: string; applied: number[] }
+const start = (params: { q?: string; voice?: string; id?: string } = {}) => router.push({ pathname: '/chat', params });
 
-export default function Assistant() {
-  const context = useAssistantContext();
-  const { save, newId } = useActions();
-  const toast = useToast();
-  const [input, setInput] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const busy = useRef(false);
-  const next = useRef(0);
+export default function AssistantHome() {
+  const { profile, user } = useSession();
+  const [max, setMax] = useState(CHAT_PAGE);
+  const { items, ready, more } = useChats(max);
+  const [query, setQuery] = useState('');
+  const today = toKey(new Date());
+  const name = (profile?.name || user?.displayName || '').split(' ')[0];
 
-  const ask = async (question: string) => {
-    if (!question.trim() || busy.current) return;
-    busy.current = true;
-    setInput('');
-    try {
-      const reply = await assistant.respond(question, context);
-      // Newest first, so the answer is in view; keep a short history.
-      setTurns((t) => [{ ...reply, id: ++next.current, question, applied: [] }, ...t].slice(0, 10));
-    } catch (e) {
-      toast(errorMessage(e));
-    } finally {
-      busy.current = false;
-    }
-  };
-
-  const apply = (turn: Turn, p: Proposal, i: number) => {
-    if (turn.applied.includes(i)) return;
-    if (p.type === 'update') save('tasks', p.task);
-    else {
-      save('tasks', {
-        id: newId(), title: p.title.slice(0, 200), priority: context.priorities[Math.floor(context.priorities.length / 2)].id, due: p.due, category: '',
-        done: false, completedAt: null, createdAt: Date.now(), subtasks: p.subtasks.map((title) => ({ id: newId(), title: title.slice(0, 200), done: false })),
-      });
-    }
-    setTurns((all) => all.map((t) => (t.id === turn.id ? { ...t, applied: [...t.applied, i] } : t)));
-    toast('Done.');
-  };
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? items.filter((c) => c.title.toLowerCase().includes(q) || c.messages.some((m) => m.text.toLowerCase().includes(q))) : items;
+  }, [items, query]);
 
   return (
     <Screen>
-      <Header title="Assistant" icon="sparkles" />
-      <Text style={text.caption}>{assistant.disclosure}</Text>
-      <Field label="Ask about your day…" value={input} onChangeText={setInput} onSubmitEditing={() => ask(input)} maxLength={500}
-        right={<IconButton icon="arrow-up-circle" label="Ask" onPress={() => ask(input)} />} />
-      <Wrap>{PROMPTS.map((p) => <Chip key={p} label={p} onPress={() => ask(p)} />)}</Wrap>
-      {turns.map((turn) => (
-        <View key={turn.id} style={{ gap: space.sm }} accessibilityLiveRegion="polite">
-          <Text style={[text.label, { alignSelf: 'flex-end', backgroundColor: colors.glassStrong, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: space.sm, overflow: 'hidden' }]}>{turn.question}</Text>
-          <Text style={text.body} selectable>{turn.text}</Text>
-          {turn.proposals.map((p, i) => (
-            <Row key={i} title={p.why} right={turn.applied.includes(i) ? <Text style={[text.label, { color: colors.success }]}>Applied</Text> : <Chip label="Apply" onPress={() => apply(turn, p, i)} />} />
-          ))}
-          {turn.proposals.length > 1 && turn.applied.length < turn.proposals.length && <Button title="Apply all" variant="glass" onPress={() => turn.proposals.forEach((p, i) => apply(turn, p, i))} />}
-        </View>
-      ))}
+      <Header title="DAYFLOW AI" icon="sparkles" right={<IconButton icon="settings-outline" label="Assistant settings" onPress={() => router.push({ pathname: '/settings/[section]', params: { section: 'assistant' } })} />} />
+      <Text style={text.heading}>{greeting(new Date().getHours())}{name ? `, ${name}` : ''}.</Text>
+      <Text style={text.caption}>{assistantName}: follows set commands on your device. Not an AI language model{externalConfigured ? '; an external provider can be switched on in settings' : ', and nothing is sent anywhere'}.</Text>
+      <Composer onSend={(q) => { start({ q }); }} />
+      <Button title="New conversation" variant="glass" icon="add" onPress={() => start()} />
+
+      <Section title="Daily briefing" />
+      <Wrap>{BRIEFINGS.map(([label, q]) => <Chip key={label} label={label} onPress={() => start({ q })} />)}</Wrap>
+      <Section title="Quick planning" />
+      <Wrap>{PLANNING.map((q) => <Chip key={q} label={q} onPress={() => start({ q })} />)}</Wrap>
+      <Section title="Try asking" />
+      <Wrap>{PROMPTS.map((q) => <Chip key={q} label={q} onPress={() => start({ q })} />)}</Wrap>
+
+      <Section title="Recent conversations" />
+      {items.length > 0 && <Field label="Search conversations" icon="search" value={query} onChangeText={setQuery} />}
+      {!ready && !items.length ? <Loading />
+        : !shown.length ? <Empty icon="chatbubbles-outline" title={query ? 'No matching conversations' : 'No conversations yet'} />
+        : shown.map((c) => <Row key={c.id} title={c.title} subtitle={formatRelative(toKey(new Date(c.updatedAt)), today)} label={`conversation: ${c.title}`} onPress={() => start({ id: c.id })} />)}
+      {more && <Button title="Show older conversations" variant="text" onPress={() => setMax((m) => m + CHAT_PAGE)} />}
     </Screen>
   );
 }

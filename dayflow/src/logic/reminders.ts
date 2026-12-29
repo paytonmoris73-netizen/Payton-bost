@@ -18,6 +18,7 @@ export interface Sources {
   events: CalendarEvent[];
   routines: Routine[];
   reminders: Reminder[];
+  briefings?: Prefs['assistant']['notify'];
 }
 
 /** Local wall-clock time on this device. */
@@ -70,6 +71,15 @@ export function planReminders(src: Sources, notify: Prefs['notify'], from: numbe
         if (!occursOn(rule, day)) continue;
         add({ id: `reminder-${r.id}-${stamp(day, r.time)}`, kind: 'reminder', sourceId: r.id, title: r.title, body: `Reminder for ${formatTime(r.time)}`, at: atLocal(day, r.time) });
       }
+    }
+  }
+  for (const [kind, set] of Object.entries(src.briefings ?? {})) {
+    if (!set.on) continue;
+    for (const day of days) {
+      if (kind === 'weekly' && fromKey(day).getDay() !== 0) continue;
+      // The text stays generic: it's written ahead of time and can show on a lock screen.
+      const name = kind === 'morning' ? 'morning briefing' : kind === 'evening' ? 'evening recap' : 'weekly overview';
+      add({ id: `briefing-${kind}-${stamp(day, set.time)}`, kind: 'briefing', sourceId: kind, title: `Your ${name}`, body: 'Open DAYFLOW to see it', at: atLocal(day, set.time) });
     }
   }
   return out.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));

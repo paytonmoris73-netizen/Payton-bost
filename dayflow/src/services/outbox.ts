@@ -35,6 +35,8 @@ export const isPermanent = (e: unknown) => PERMANENT.includes((e as { code?: str
 export class Outbox {
   private entries = new Map<string, Entry>();
   private listeners = new Set<() => void>();
+  /** Paths the server refused since the app started. */
+  readonly failed = new Set<string>();
   private seq = Date.now();
   private saving: Promise<void> = Promise.resolve();
   private loaded: Promise<void>;
@@ -58,6 +60,7 @@ export class Outbox {
 
   write(path: string, data: Doc | null, base: Doc | null): Promise<void> {
     const queued = this.entries.get(path);
+    this.failed.delete(path);
     // Keep the original starting point while edits stack up offline.
     this.entries.set(path, { path, data, base: queued ? queued.base : base, seq: ++this.seq });
     this.emit();
@@ -83,6 +86,7 @@ export class Outbox {
             this.retry = setTimeout(() => void this.flush(), this.retryMs);
             break;
           }
+          this.failed.add(entry.path);
           this.handlers.rejected(entry, error);
         }
         const current = this.entries.get(entry.path);
@@ -109,6 +113,13 @@ export class Outbox {
   start() {
     this.stopped = false;
     void this.flush();
+  }
+
+  /** Forgets unsent changes under a path, e.g. after deleting everything there. */
+  drop(prefix: string) {
+    for (const path of this.entries.keys()) if (path.startsWith(prefix)) this.entries.delete(path);
+    this.emit();
+    void this.persist();
   }
 
   pending = () => [...this.entries.values()];

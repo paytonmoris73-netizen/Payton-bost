@@ -217,7 +217,7 @@ const s = StyleSheet.create({
   glassButton: { backgroundColor: colors.glassStrong, borderWidth: 1, borderColor: colors.borderStrong },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   field: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: space.lg, minHeight: 52 },
-  input: { ...type.body, outlineStyle: 'solid', outlineWidth: 0, lineHeight: undefined, color: colors.text, flex: 1, paddingVertical: space.sm },
+  input: { ...type.body, outlineStyle: 'solid', outlineWidth: 0, lineHeight: undefined, color: colors.text, flex: 1, minWidth: 0, paddingVertical: space.sm },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass },
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },

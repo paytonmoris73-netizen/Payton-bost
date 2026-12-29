@@ -1,7 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
-import { Button, Card, Chip, Field, Header, Screen, Toggle, text } from '@/components/ui';
+import { externalConfigured } from '@/assistant';
+import { TimeField } from '@/components/forms/pickers';
+import { Button, Card, Chip, Field, Header, Screen, Section, Toggle, text } from '@/components/ui';
 import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/logic/validation';
@@ -10,6 +12,7 @@ import { canAlert, clearSchedule, notificationsSupported, permissionGranted, req
 import { useActions } from '@/state/data';
 import { usePrefs, useSession } from '@/state/session';
 import { colors, space, type AccentName } from '@/theme/tokens';
+import type { AssistantPrefs, BriefingKind, BriefingSection } from '@/types';
 
 function Account() {
   const { profile, saveProfile } = useSession();
@@ -95,7 +98,7 @@ function Privacy() {
   const remove = () =>
     confirm({
       title: 'Delete your account?',
-      message: 'This permanently removes your tasks, events, notes, routines, reminders, projects, lists you own and sign-in. It can’t be undone.',
+      message: 'This permanently removes your tasks, events, notes, routines, reminders, projects, conversations, lists you own and sign-in. It can’t be undone.',
       choices: [{
         label: 'Delete everything', danger: true, run: () => run(async () => {
           // Confirm identity first, so a wrong password can't leave a half-deleted account.
@@ -111,7 +114,7 @@ function Privacy() {
     <>
       <Card>
         <Text style={text.heading}>Your data is private</Text>
-        <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. Nothing is sent to AI. Weather lookups send the chosen location, not your identity, to Open-Meteo. A copy is kept on this device for offline use and removed when you sign out.</Text>
+        <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. The assistant runs on your device and sends nothing to an AI service unless you switch on an external provider. Weather lookups send the chosen location, not your identity, to Open-Meteo. A copy is kept on this device for offline use and removed when you sign out.</Text>
       </Card>
       <Button title="Export my data" variant="glass" icon="download-outline" busy={busy} onPress={() => run(async () => { await Share.share({ message: await exportAll() }); })} />
       <Text style={[text.heading, { color: colors.danger, marginTop: space.lg }]}>Delete account</Text>
@@ -134,7 +137,7 @@ function Help() {
   const faq: [string, string][] = [
   
     ['How do I delete one repeat of an event?', 'Open the event from that day, then choose Delete and “Delete only” that date.'],
-    ['Is the assistant AI?', 'No. The assistant and daily briefing follow rules on your device and send nothing anywhere.'],
+    ['Is the assistant AI?', 'No. The assistant and daily briefing follow rules on your device. Voice input uses your device or browser, which may send audio to its maker.'],
   ];
   return (
     <>
@@ -146,7 +149,56 @@ function Help() {
   );
 }
 
+const SECTION_NAMES: [BriefingSection, string][] = [['calendar', 'Today’s calendar'], ['upcoming', 'Upcoming events'], ['priorities', 'Suggested priorities'], ['tasks', 'Tasks'], ['reminders', 'Reminders'], ['routines', 'Routine progress'], ['weather', 'Weather, when available']];
+const SCHEDULES: [BriefingKind, string][] = [['morning', 'Morning briefing alert'], ['evening', 'Evening recap alert'], ['weekly', 'Weekly overview alert (Sundays)']];
+
+function AssistantSettings() {
+  const { prefs, savePrefs } = usePrefs();
+  const { saveProfile } = useSession();
+  const { clearChats } = useActions();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const a = prefs.assistant;
+  const set = (patch: Partial<AssistantPrefs>) => savePrefs({ assistant: { ...a, ...patch } });
+  const schedule = async (kind: BriefingKind, patch: { on?: boolean; time?: string }) => {
+    if (patch.on) {
+      if (canAlert() && !(await requestPermission())) toast('Allow notifications in your device settings to be alerted.');
+      // One morning nudge is enough.
+      if (kind === 'morning') saveProfile({ dailyReminder: false });
+    }
+    set({ notify: { ...a.notify, [kind]: { ...a.notify[kind], ...patch } } });
+  };
+  return (
+    <>
+      <Section title="Planning hours" />
+      <TimeField label="Day starts" value={a.dayStart} onChange={(dayStart) => dayStart < a.dayEnd ? set({ dayStart }) : toast('The day has to start before it ends.')} />
+      <TimeField label="Day ends" value={a.dayEnd} onChange={(dayEnd) => dayEnd > a.dayStart ? set({ dayEnd }) : toast('The day has to end after it starts.')} />
+      <Section title="In your briefing" />
+      {SECTION_NAMES.map(([key, label]) => <Toggle key={key} label={label} value={a.sections.includes(key)} onChange={(on) => set({ sections: on ? [...a.sections, key] : a.sections.filter((x) => x !== key) })} />)}
+      <Section title="Briefing alerts" />
+      {SCHEDULES.map(([kind, label]) => (
+        <View key={kind} style={{ gap: space.sm }}>
+          <Toggle label={label} value={a.notify[kind].on} onChange={(on) => void schedule(kind, { on })} />
+          {a.notify[kind].on && <TimeField label="Alert time" value={a.notify[kind].time} onChange={(time) => void schedule(kind, { time })} />}
+        </View>
+      ))}
+      <Section title="Voice" />
+      <Toggle label="Read replies aloud" hint="Uses your device’s built-in voice" value={a.spokenReplies} onChange={(spokenReplies) => set({ spokenReplies })} />
+      <Section title="Your data" />
+      <Toggle label="Save conversation history" hint="Off: new conversations are forgotten when you close the app" value={a.saveHistory} onChange={(saveHistory) => set({ saveHistory })} />
+      {externalConfigured
+        ? <Toggle label="Use external AI for unsupported requests" hint="Sends the message you typed, and nothing else, to this app’s AI server" value={a.external} onChange={(external) => set({ external })} />
+        : <Text style={text.caption}>No external AI is configured. Nothing you type leaves your account.</Text>}
+      <Button title="Delete all conversations" variant="danger" onPress={() => confirm({
+        title: 'Delete all conversations?', message: 'This can’t be undone. Your tasks, events and notes stay.',
+        choices: [{ label: 'Delete conversations', danger: true, run: () => void clearChats().then(() => toast('Conversations deleted.'), (e) => toast(errorMessage(e))) }],
+      })} />
+    </>
+  );
+}
+
 const SECTIONS: Record<string, [string, () => ReactNode]> = {
+  assistant: ['Assistant', AssistantSettings],
   account: ['Profile & account', Account],
   notifications: ['Notifications', NotificationSettings],
   appearance: ['Appearance', Appearance],

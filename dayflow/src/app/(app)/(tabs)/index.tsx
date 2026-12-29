@@ -12,7 +12,7 @@ import { doneSteps, isActive, scheduledOn, stepsOf } from '@/logic/routines';
 import { compareTasks, dayProgress, isOverdue, rankOf } from '@/logic/tasks';
 import { ago, condition } from '@/logic/weather';
 import { watchMyInvites } from '@/services/lists';
-import { briefing } from '@/assistant/local';
+import { briefing } from '@/assistant/briefing';
 import { weatherEnabled } from '@/services/weather';
 import { useAssistantContext } from '@/state/useAssistantContext';
 import { useData } from '@/state/data';
@@ -64,7 +64,7 @@ export default function Home() {
   const first = profile?.name.split(' ')[0];
   const open = useCallback((t: Task) => router.push({ pathname: '/task', params: { id: t.id } }), []);
 
-  const assistantContext = useAssistantContext();
+  const { context: assistantContext } = useAssistantContext();
 
   const widgets: Record<WidgetId, () => ReactNode> = {
     progress: () => (

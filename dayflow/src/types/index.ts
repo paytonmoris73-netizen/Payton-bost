@@ -1,3 +1,4 @@
+import type { Block, Awaiting } from '@/assistant/types';
 import type { AccentName } from '@/theme/tokens';
 
 /** Dates are local "YYYY-MM-DD" and times "HH:mm": a 3pm class stays 3pm in any time zone. */
@@ -101,7 +102,7 @@ export interface Project {
 /** A delivered reminder or app message. */
 export interface Notice {
   id: string;
-  kind: 'task' | 'event' | 'routine' | 'reminder' | 'sync';
+  kind: 'task' | 'event' | 'routine' | 'reminder' | 'sync' | 'briefing';
   sourceId: string;
   title: string;
   body: string;
@@ -134,6 +135,24 @@ export interface Prefs {
   notify: { tasks: boolean; events: boolean; routines: boolean; reminders: boolean };
   place: WeatherPlace | null;
   unit: 'celsius' | 'fahrenheit';
+  assistant: AssistantPrefs;
+}
+
+export type BriefingKind = 'morning' | 'evening' | 'weekly';
+export type BriefingSection = 'calendar' | 'upcoming' | 'tasks' | 'reminders' | 'routines' | 'weather' | 'priorities';
+
+export interface AssistantPrefs {
+  /** Hours the schedule builder may use. */
+  dayStart: TimeKey;
+  dayEnd: TimeKey;
+  /** Off = conversations are kept only until the app closes. */
+  saveHistory: boolean;
+  spokenReplies: boolean;
+  /** Only meaningful when the developer has configured an external provider. */
+  external: boolean;
+  sections: BriefingSection[];
+  /** Weekly is sent on Sunday. */
+  notify: Record<BriefingKind, { on: boolean; time: TimeKey }>;
 }
 
 export interface Profile {
@@ -156,6 +175,7 @@ export interface Collections {
   reminders: Reminder;
   projects: Project;
   notifications: Notice;
+  chats: Chat;
 }
 export type CollectionName = keyof Collections;
 
@@ -189,4 +209,23 @@ export interface Invite {
   to: string;
   role: Role;
   createdAt: number;
+}
+
+export interface Message {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  at: number;
+  blocks?: Block[];
+  /** A question the assistant is waiting for an answer to. */
+  awaiting?: Awaiting | null;
+}
+
+/** users/{uid}/chats/{id}: one conversation with the assistant. */
+export interface Chat {
+  id: string;
+  title: string;
+  createdAt: number;
+  updatedAt: number;
+  messages: Message[];
 }

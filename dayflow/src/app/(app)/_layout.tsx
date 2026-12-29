@@ -26,6 +26,7 @@ export default function AppLayout() {
       <ReminderEngine />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="chat" />
         <Stack.Screen name="event" options={modal} />
         <Stack.Screen name="task" options={modal} />
         <Stack.Screen name="reminder" options={modal} />

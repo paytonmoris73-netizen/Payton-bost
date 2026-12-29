@@ -36,6 +36,13 @@
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "DAYFLOW uses the microphone only while you dictate to the assistant.",
+          "speechRecognitionPermission": "DAYFLOW turns your speech into text for the assistant."
+        }
       ]
     ],
     "scheme": "dayflow",

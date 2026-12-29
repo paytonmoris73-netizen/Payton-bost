@@ -95,11 +95,21 @@ service cloud.firestore {
           && (request.resource.data.due == null || day(request.resource.data.due));
       }
 
+      // Assistant conversations: private, bounded, deletable.
+      match /chats/{id} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && shape(request.resource.data, ['title', 'createdAt', 'updatedAt', 'messages'], [])
+          && str(request.resource.data.title, 100)
+          && request.resource.data.createdAt is number && request.resource.data.updatedAt is number
+          && request.resource.data.messages is list && request.resource.data.messages.size() <= 100;
+      }
+
       match /notifications/{id} {
         allow read, delete: if owns(uid);
         allow create, update: if owns(uid)
           && shape(request.resource.data, ['kind', 'sourceId', 'title', 'body', 'at', 'read'], [])
-          && request.resource.data.kind in ['task', 'event', 'routine', 'reminder', 'sync']
+          && request.resource.data.kind in ['task', 'event', 'routine', 'reminder', 'sync', 'briefing']
           && str(request.resource.data.title, 200) && str(request.resource.data.body, 300)
           && request.resource.data.at is number && request.resource.data.read is bool;
       }

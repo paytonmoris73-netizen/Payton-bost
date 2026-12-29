@@ -14,6 +14,7 @@ export const openSource = (kind: string, id: string) => {
   else if (kind === 'event') router.push({ pathname: '/event', params: { id } });
   else if (kind === 'routine') router.push({ pathname: '/routine/[id]', params: { id } });
   else if (kind === 'reminder') router.push({ pathname: '/reminder', params: { id } });
+  else if (kind === 'briefing') router.push({ pathname: '/chat', params: { q: id === 'morning' ? 'morning briefing' : id === 'evening' ? 'evening recap' : 'weekly overview' } });
   else router.push('/notifications');
 };
 
@@ -33,9 +34,10 @@ export function useUpcoming(days = 7) {
 
 /** Records reminders as they come due and keeps the phone's scheduled notifications in step. */
 export function ReminderEngine() {
-  const src = useSources();
+  const sources = useSources();
   const history = useData('notifications');
   const { prefs } = usePrefs();
+  const src = useMemo(() => ({ ...sources, briefings: prefs.assistant.notify }), [sources, prefs.assistant.notify]);
   const daily = useSession().profile?.dailyReminder ?? false;
   const { save } = useActions();
   const toast = useToast();
@@ -65,6 +67,8 @@ export function ReminderEngine() {
     for (const d of due) {
       // Nothing from before the item existed.
       if (known.has(d.id) || written.current.has(d.id) || d.at < (created.get(d.sourceId) ?? 0) - 60_000) continue;
+      // Briefings aren't back-filled: a missed one is simply stale.
+      if (d.kind === 'briefing' && d.at < startedAt.current - 60_000) continue;
       written.current.add(d.id);
       save('notifications', { ...d, title: d.title.slice(0, 200), read: false });
       if (d.at >= startedAt.current - 60_000) {

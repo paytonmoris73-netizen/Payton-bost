@@ -54,6 +54,18 @@ test('firestore rules', async (t) => {
     }
   });
 
+  await t.test('conversations are private, bounded and well formed', async () => {
+    const chat = { title: 'Plan', createdAt: 1, updatedAt: 2, messages: [{ id: 'm', role: 'user', text: 'hi', at: 1 }] };
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/chats/1'), chat));
+    await assertFails(getDoc(doc(mallory, 'users/alice/chats/1')));
+    await assertFails(getDocs(collection(mallory, 'users/alice/chats')));
+    await assertFails(setDoc(doc(mallory, 'users/alice/chats/2'), chat));
+    await assertFails(setDoc(doc(alice, 'users/alice/chats/3'), { ...chat, extra: 1 }));
+    await assertFails(setDoc(doc(alice, 'users/alice/chats/4'), { ...chat, messages: Array(101).fill({ id: 'm' }) }));
+    await assertSucceeds(setDoc(doc(alice, 'users/alice/notifications/b'), { kind: 'briefing', sourceId: 'morning', title: 'T', body: '', at: 1, read: false }));
+    await assertSucceeds(deleteDoc(doc(alice, 'users/alice/chats/1')));
+  });
+
   const verified = (uid: string, email: string, ok = true) => env.authenticatedContext(uid, { email, email_verified: ok }).firestore();
   const owner = verified('alice', 'alice@example.com');
   const bob = verified('bob', 'bob@example.com');
