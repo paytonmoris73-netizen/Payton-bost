@@ -1,7 +1,8 @@
+import { router, usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '@/components/ui';
+import { Icon, Touch, type IconName } from '@/components/ui';
 import { useAccent } from '@/state/session';
 import { colors } from '@/theme/tokens';
 
@@ -16,7 +17,9 @@ const TABS: { name: string; title: string; on: IconName; off: IconName }[] = [
 export default function TabsLayout() {
   const accent = useAccent();
   const inset = useSafeAreaInsets();
+  const path = usePathname();
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -32,5 +35,13 @@ export default function TabsLayout() {
         <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title, tabBarIcon: ({ focused, color }) => <Icon name={focused ? t.on : t.off} size={22} color={color as string} /> }} />
       ))}
     </Tabs>
+      {path !== '/ai' && (
+        <View style={{ position: 'absolute', right: 16, bottom: 74 + inset.bottom }}>
+          <Touch accessibilityLabel="Quick Capture" onPress={() => router.push('/capture')} style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: accent.solid, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="add" size={28} color={colors.text} />
+          </Touch>
+        </View>
+      )}
+    </View>
   );
 }

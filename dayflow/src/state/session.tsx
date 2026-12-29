@@ -1,11 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { firebase } from '@/services/firebase';
 import { accents } from '@/theme/tokens';
-import type { Profile } from '@/types';
+import type { Prefs, Profile } from '@/types';
+import { prefsOf } from '@/logic/prefs';
 import { errorMessage } from '@/logic/validation';
+import type { Doc } from '@/logic/merge';
+import { Outbox } from '@/services/outbox';
+import { send } from '@/services/sync';
 import { useToast } from '@/components/ui/Toast';
 
 interface Session {
@@ -18,6 +23,13 @@ interface Session {
 const Ctx = createContext<Session | null>(null);
 export const useSession = () => useContext(Ctx)!;
 export const useAccent = () => accents[useContext(Ctx)?.profile?.accent ?? 'blue'];
+
+export function usePrefs() {
+  const { profile, saveProfile } = useSession();
+  const prefs = useMemo(() => prefsOf(profile), [profile]);
+  const savePrefs = useCallback((patch: Partial<Prefs>) => saveProfile({ prefs: { ...profile?.prefs, ...patch } }), [profile, saveProfile]);
+  return { prefs, savePrefs };
+}
 
 export const profileKey = (uid: string) => `dayflow:profile:${uid}`;
 
@@ -46,11 +58,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const box = useRef<Outbox | null>(null);
+
   useEffect(() => {
     if (!firebase || !user) return;
     let live = true;
     let fromServer = false;
+    let server: Profile | null = null;
     const ref = doc(firebase.db, 'users', user.uid);
+    const show = (p: Profile) => {
+      setProfile(p);
+      void AsyncStorage.setItem(profileKey(user.uid), JSON.stringify(p));
+    };
+    // Settings changed offline are queued like any other edit.
+    const queue = new Outbox(AsyncStorage, `dayflow:outbox-profile:${user.uid}`, {
+      send,
+      committed: (_e, result) => {
+        if (result.data && live) show((server = { ...defaults(user), ...(result.data as unknown as Profile) }));
+      },
+      rejected: (_e, e) => toast(`Not saved: ${errorMessage(e)}`),
+    });
+    box.current = queue;
+    queue.start();
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && void queue.flush());
     void AsyncStorage.getItem(profileKey(user.uid)).then((raw) => {
       if (live && !fromServer && raw) setProfile(JSON.parse(raw));
     });
@@ -59,10 +89,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       { includeMetadataChanges: true },
       (snap) => {
         if (snap.exists()) {
+          if (snap.metadata.fromCache) return;
           fromServer = true;
-          const next = { ...defaults(user), ...(snap.data() as Partial<Profile>) };
-          setProfile(next);
-          void AsyncStorage.setItem(profileKey(user.uid), JSON.stringify(next));
+          server = { ...defaults(user), ...(snap.data() as Partial<Profile>) };
+          const queued = queue.pending()[0]?.data as unknown as Profile | undefined;
+          show(queued ?? server);
+          void queue.flush();
         } else if (!snap.metadata.fromCache && !fromServer) {
           // Confirmed by the server that this is a new account.
           fromServer = true;
@@ -77,19 +109,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
     return () => {
       live = false;
+      sub.remove();
       stop();
+      queue.stop();
+      box.current = null;
     };
   }, [user, toast]);
 
   const saveProfile = useCallback(
     (patch: Partial<Profile>) => {
-      if (!firebase || !user || !profile) return;
-      const next = { ...profile, ...patch };
-      setProfile(next);
-      void AsyncStorage.setItem(profileKey(user.uid), JSON.stringify(next));
-      setDoc(doc(firebase.db, 'users', user.uid), next).catch((e) => toast(errorMessage(e)));
+      if (!user) return;
+      setProfile((current) => {
+        if (!current) return current;
+        const next = { ...current, ...patch };
+        void AsyncStorage.setItem(profileKey(user.uid), JSON.stringify(next));
+        void box.current?.write(`users/${user.uid}`, next as unknown as Doc, current as unknown as Doc);
+        return next;
+      });
     },
-    [user, profile, toast],
+    [user],
   );
 
   const loading = !authReady || (!!user && !profile);

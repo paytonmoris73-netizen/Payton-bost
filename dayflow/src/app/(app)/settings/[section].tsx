@@ -1,14 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Linking, Share, StyleSheet, Switch, Text, View } from 'react-native';
-import { Button, Card, Chip, Field, Header, Screen, text } from '@/components/ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Share, Text, View } from 'react-native';
+import { Button, Card, Chip, Field, Header, Screen, Toggle, text } from '@/components/ui';
 import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/logic/validation';
 import { deleteCurrentUser, reauthenticate, resetPassword, usesPassword } from '@/services/auth';
-import { notificationsSupported, requestPermission, setDailyReminder } from '@/services/notifications';
+import { canAlert, clearSchedule, notificationsSupported, permissionGranted, requestPermission } from '@/services/notifications';
 import { useActions } from '@/state/data';
-import { useAccent, useSession } from '@/state/session';
+import { usePrefs, useSession } from '@/state/session';
 import { colors, space, type AccentName } from '@/theme/tokens';
 
 function Account() {
@@ -28,26 +28,35 @@ function Account() {
 
 function NotificationSettings() {
   const { profile, saveProfile } = useSession();
-  const accent = useAccent();
+  const { prefs, savePrefs } = usePrefs();
   const toast = useToast();
-  const toggle = async (on: boolean) => {
-    try {
-      if (on && !(await requestPermission())) return toast('Allow notifications in your device settings first.');
-      await setDailyReminder(on);
-      saveProfile({ dailyReminder: on });
-    } catch (e) {
-      toast(errorMessage(e));
-    }
+  const [granted, setGranted] = useState<boolean | null>(null);
+  useEffect(() => { void permissionGranted().then(setGranted); }, []);
+
+  const allow = async () => {
+    const ok = await requestPermission();
+    setGranted(ok);
+    if (!ok) toast('Allow notifications in your device settings.');
+    return ok;
   };
-  if (!notificationsSupported) return <Text style={text.body}>Reminders are available in the iOS and Android apps.</Text>;
+  const daily = async (on: boolean) => {
+    if (on && !(await allow())) return;
+    saveProfile({ dailyReminder: on });
+  };
+  const kinds = [['tasks', 'Task reminders'], ['events', 'Event reminders'], ['routines', 'Routine reminders'], ['reminders', 'Custom reminders']] as const;
+
   return (
-    <Card style={s.row}>
-      <View style={{ flex: 1 }}>
-        <Text style={text.heading}>Daily plan reminder</Text>
-        <Text style={text.caption}>Every day at 8:00 AM on this device</Text>
-      </View>
-      <Switch accessibilityLabel="Daily plan reminder" value={!!profile?.dailyReminder} onValueChange={toggle} trackColor={{ true: accent.solid }} />
-    </Card>
+    <>
+      <Text style={text.body}>
+        {!canAlert() ? 'This platform can’t show alerts. Reminders still appear in your notification history.'
+          : notificationsSupported ? 'Alerts are scheduled on this device, in its local time. Open DAYFLOW at least once a month to keep repeats scheduled.'
+          : 'In the browser, alerts only appear while DAYFLOW is open.'}
+      </Text>
+      {canAlert() && granted === false && <Button title="Allow notifications" onPress={allow} />}
+      {kinds.map(([key, label]) => <Toggle key={key} label={label} value={prefs.notify[key]} onChange={(v) => savePrefs({ notify: { ...prefs.notify, [key]: v } })} />)}
+      {notificationsSupported && <Toggle label="Daily plan reminder" hint="Every day at 8:00 AM" value={!!profile?.dailyReminder} onChange={daily} />}
+      <Text style={text.caption}>DAYFLOW never sends promotional notifications.</Text>
+    </>
   );
 }
 
@@ -86,12 +95,12 @@ function Privacy() {
   const remove = () =>
     confirm({
       title: 'Delete your account?',
-      message: 'This permanently removes your tasks, events, notes, routines and sign-in. It can’t be undone.',
+      message: 'This permanently removes your tasks, events, notes, routines, reminders, projects, lists you own and sign-in. It can’t be undone.',
       choices: [{
         label: 'Delete everything', danger: true, run: () => run(async () => {
           // Confirm identity first, so a wrong password can't leave a half-deleted account.
           await reauthenticate(password);
-          await setDailyReminder(false);
+          await clearSchedule();
           await eraseAll();
           await deleteCurrentUser();
         }),
@@ -102,7 +111,7 @@ function Privacy() {
     <>
       <Card>
         <Text style={text.heading}>Your data is private</Text>
-        <Text style={text.label}>Database rules only let your own signed-in account read or change your data. Nothing is shared or sent to AI. A copy is kept on this device for offline use and removed when you sign out.</Text>
+        <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. Nothing is sent to AI. Weather lookups send the chosen location, not your identity, to Open-Meteo. A copy is kept on this device for offline use and removed when you sign out.</Text>
       </Card>
       <Button title="Export my data" variant="glass" icon="download-outline" busy={busy} onPress={() => run(async () => { await Share.share({ message: await exportAll() }); })} />
       <Text style={[text.heading, { color: colors.danger, marginTop: space.lg }]}>Delete account</Text>
@@ -123,9 +132,9 @@ function Help() {
   const toast = useToast();
   const email = process.env.EXPO_PUBLIC_SUPPORT_EMAIL;
   const faq: [string, string][] = [
-    ['Does DAYFLOW work offline?', 'Yes. Saved data stays readable and changes sync when you reconnect.'],
+  
     ['How do I delete one repeat of an event?', 'Open the event from that day, then choose Delete and “Delete only” that date.'],
-    ['Are the weather and briefing real?', 'Not yet. Both are labelled sample data.'],
+    ['Is the assistant AI?', 'No. The assistant and daily briefing follow rules on your device and send nothing anywhere.'],
   ];
   return (
     <>
@@ -156,5 +165,3 @@ export default function Settings() {
     </Screen>
   );
 }
-
-const s = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center' } });

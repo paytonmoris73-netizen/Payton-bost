@@ -2,12 +2,10 @@ import { memo, useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { formatRelative, formatTime } from '@/logic/dates';
 import { isOverdue } from '@/logic/tasks';
-import { useAccent } from '@/state/session';
+import { useAccent, usePrefs } from '@/state/session';
 import { colors, motion, radius, space, type } from '@/theme/tokens';
 import type { CalendarEvent, DateKey, Task } from '@/types';
 import { Icon, Touch, text } from './ui';
-
-const priorityColor = { high: colors.danger, medium: colors.warning, low: colors.textMuted };
 
 export const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen }: { task: Task; today: DateKey; onToggle: (t: Task) => void; onOpen: (t: Task) => void }) {
   const accent = useAccent();
@@ -24,6 +22,8 @@ export const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen }: 
     wasDone.current = task.done;
   }, [task.done, pop]);
   const overdue = isOverdue(task, today);
+  const level = usePrefs().prefs.priorities.find((p) => p.id === task.priority);
+  const steps = task.subtasks ?? [];
   return (
     <View style={s.task}>
       <Touch onPress={() => onToggle(task)} style={s.check} accessibilityRole="checkbox" accessibilityState={{ checked: task.done }} accessibilityLabel={`${task.done ? 'Reopen' : 'Complete'} ${task.title}`}>
@@ -36,8 +36,11 @@ export const TaskRow = memo(function TaskRow({ task, today, onToggle, onOpen }: 
           <Text style={[type.heading, { color: task.done ? colors.textMuted : colors.text, textDecorationLine: task.done ? 'line-through' : 'none' }]} numberOfLines={2}>{task.title}</Text>
           <Text style={text.caption}>
             {overdue && <Text style={{ color: colors.danger }}>Overdue · </Text>}
-            {task.due ? formatRelative(task.due, today) : 'No due date'} · <Text style={{ color: priorityColor[task.priority] }}>{task.priority[0].toUpperCase() + task.priority.slice(1)}</Text>
+            {task.due ? formatRelative(task.due, today) : 'No due date'}
+            {level && <Text style={{ color: level.color }}> · {level.name}</Text>}
             {task.category ? ` · ${task.category}` : ''}
+            {steps.length ? ` · ${steps.filter((x) => x.done).length}/${steps.length} steps` : ''}
+            {task.repeat && task.repeat !== 'none' ? ` · ${task.repeat}` : ''}
           </Text>
         </Touch>
       </View>

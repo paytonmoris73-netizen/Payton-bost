@@ -1,9 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,14 +31,12 @@ export function Screen({ children, scroll = true, edges = 'top', footer, style }
   children: ReactNode; scroll?: boolean; edges?: 'top' | 'all' | 'none'; footer?: ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const inset = useSafeAreaInsets();
-  const accent = useAccent();
   const pad = {
     paddingTop: edges === 'none' ? 0 : inset.top + space.sm,
     paddingBottom: edges === 'all' ? inset.bottom + space.lg : 0,
   };
   return (
     <View style={s.root}>
-      <LinearGradient pointerEvents="none" colors={[accent.soft, 'transparent']} style={s.light} />
       <KeyboardAvoidingView style={s.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView style={s.flex} contentContainerStyle={[s.column, pad, { paddingBottom: (pad.paddingBottom || 0) + space.xxl }, style]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -156,13 +153,49 @@ export const Loading = () => {
   return <ActivityIndicator style={{ padding: space.xl }} color={accent.text} />;
 };
 
-export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
+export function Row({ icon, title, subtitle, right, onPress, label }: {
+  icon?: IconName; title: ReactNode; subtitle?: ReactNode; right?: ReactNode; onPress?: () => void; label?: string;
+}) {
+  const body = (
+    <>
+      {icon && <Icon name={icon} color={colors.textMuted} />}
+      <View style={s.flex}>
+        <Text style={[type.heading, { color: colors.text }]} numberOfLines={2}>{title}</Text>
+        {!!subtitle && <Text style={[type.caption, { color: colors.textMuted }]} numberOfLines={2}>{subtitle}</Text>}
+      </View>
+    </>
+  );
+  // The pressable area and any trailing control are siblings, so buttons are never nested.
   return (
-    <View style={s.fab} pointerEvents="box-none">
-      <Button title={label} icon="add" onPress={onPress} />
+    <View style={s.listRow}>
+      {onPress ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={label ?? (typeof title === 'string' ? title : undefined)} onPress={onPress} style={({ pressed }) => [s.rowPress, pressed && { opacity: 0.6 }]}>
+          {body}
+          {!right && <Icon name="chevron-forward" size={16} color={colors.textMuted} />}
+        </Pressable>
+      ) : (
+        <View style={s.rowPress}>{body}</View>
+      )}
+      {right}
     </View>
   );
 }
+
+export function Progress({ ratio, label }: { ratio: number; label: string }) {
+  const accent = useAccent();
+  return (
+    <View style={s.track} accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: accent.solid, width: `${Math.round(ratio * 100)}%` }} />
+    </View>
+  );
+}
+
+export function Toggle({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  const accent = useAccent();
+  return <Row title={label} subtitle={hint} right={<Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: accent.solid }} />} />;
+}
+
+export const Wrap = ({ children }: { children: ReactNode }) => <View style={s.wrap}>{children}</View>;
 
 export const text = StyleSheet.create({
   body: { ...type.body, color: colors.textSoft },
@@ -173,7 +206,6 @@ export const text = StyleSheet.create({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  light: { position: 'absolute', top: 0, left: 0, right: 0, height: 260, opacity: 0.7 },
   flex: { flex: 1 },
   column: { width: '100%', maxWidth: layout.maxWidth, alignSelf: 'center', paddingHorizontal: space.lg, gap: space.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: layout.touch },
@@ -189,5 +221,8 @@ const s = StyleSheet.create({
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass },
   section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.sm },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl, paddingHorizontal: space.lg },
-  fab: { position: 'absolute', right: space.lg, bottom: space.lg },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.glassStrong, overflow: 'hidden' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
 });

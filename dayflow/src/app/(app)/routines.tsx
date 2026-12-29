@@ -1,56 +1,60 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { Card, Empty, Field, Header, Icon, IconButton, Screen, Touch, text } from '@/components/ui';
-import { useConfirm } from '@/components/ui/Sheet';
-import { addDays, toKey } from '@/logic/dates';
-import { useActions, useData } from '@/state/data';
-import { useAccent } from '@/state/session';
+import { View } from 'react-native';
+import { Button, Chip, ChipRow, Empty, Header, IconButton, Loading, Progress, Row, Screen, Section } from '@/components/ui';
+import { formatTime, toKey } from '@/logic/dates';
+import { consistency, doneSteps, isActive, scheduledOn, stepsOf } from '@/logic/routines';
+import { useData } from '@/state/data';
 import { useNow } from '@/state/useNow';
-import { colors, space } from '@/theme/tokens';
+import type { Routine } from '@/types';
+
+type View_ = 'today' | 'all' | 'archived';
 
 export default function Routines() {
   const today = toKey(useNow());
-  const accent = useAccent();
-  const confirm = useConfirm();
-  const { items } = useData('routines');
-  const { save, remove, newId } = useActions();
-  const [title, setTitle] = useState('');
-  const sorted = [...items].sort((a, b) => a.createdAt - b.createdAt);
+  const { items, ready } = useData('routines');
+  const [view, setView] = useState<View_>('today');
+  const sorted = [...items].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.createdAt - b.createdAt);
+  const shown = sorted.filter((r) =>
+    view === 'archived' ? r.status === 'archived' : view === 'all' ? r.status !== 'archived' : isActive(r) && scheduledOn(r, today));
 
-  const add = () => {
-    if (!title.trim()) return;
-    save('routines', { id: newId(), title: title.trim(), doneOn: [], createdAt: Date.now() });
-    setTitle('');
+  const week = items.filter(isActive).reduce(
+    (sum, r) => {
+      const c = consistency(r, today, 7, toKey(new Date(r.createdAt)));
+      return { done: sum.done + c.done, scheduled: sum.scheduled + c.scheduled };
+    },
+    { done: 0, scheduled: 0 },
+  );
+
+  const row = (r: Routine) => {
+    const total = stepsOf(r).length;
+    const done = doneSteps(r, today).length;
+    const bits = [r.status === 'paused' && 'Paused', r.time && formatTime(r.time), r.duration && `${r.duration} min`, `${done}/${total} today`].filter(Boolean);
+    return (
+      <View key={r.id} style={{ gap: 6 }}>
+        <Row title={r.title} subtitle={bits.join(' · ')} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} />
+        {view === 'today' && <Progress ratio={done / total} label={`${r.title} progress`} />}
+      </View>
+    );
   };
 
   return (
     <Screen>
-      <Header title="Routines" back />
-      <Field label="New daily habit" value={title} onChangeText={setTitle} onSubmitEditing={add} maxLength={100} right={<IconButton icon="add" label="Add habit" onPress={add} />} />
-      {!sorted.length && <Empty icon="repeat-outline" title="No routines yet" hint="Add something you want to do every day." />}
-      {sorted.map((r) => {
-        const done = r.doneOn.includes(today);
-        let streak = 0;
-        for (let d = done ? today : addDays(today, -1); r.doneOn.includes(d); d = addDays(d, -1)) streak++;
-        return (
-          <Card key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Touch
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: done }}
-              accessibilityLabel={`${done ? 'Undo' : 'Complete'} ${r.title}`}
-              // Keep a year of history; enough for streaks without unbounded documents.
-              onPress={() => save('routines', { ...r, doneOn: done ? r.doneOn.filter((d) => d !== today) : [...r.doneOn, today].slice(-366) })}
-            >
-              <Icon name={done ? 'checkmark-circle' : 'ellipse-outline'} size={30} color={done ? accent.solid : colors.textMuted} />
-            </Touch>
-            <View style={{ flex: 1 }}>
-              <Text style={text.heading}>{r.title}</Text>
-              <Text style={text.caption}>{streak ? `${streak}-day streak` : 'Start a streak today'}</Text>
-            </View>
-            <IconButton icon="trash-outline" label={`Delete ${r.title}`} color={colors.textMuted} onPress={() => confirm({ title: `Delete “${r.title}”?`, choices: [{ label: 'Delete', danger: true, run: () => remove('routines', r.id) }] })} />
-          </Card>
-        );
-      })}
+      <Header title="Routines" back right={<IconButton icon="add" label="New routine" onPress={() => router.push('/routine-editor')} />} />
+      <ChipRow>
+        {(['today', 'all', 'archived'] as const).map((v) => <Chip key={v} label={v[0].toUpperCase() + v.slice(1)} active={view === v} onPress={() => setView(v)} />)}
+      </ChipRow>
+      {week.scheduled > 0 && (
+        <>
+          <Section title={`This week: ${week.done} of ${week.scheduled} done`} />
+          <Progress ratio={week.done / week.scheduled} label="Weekly routine completion" />
+        </>
+      )}
+      {!ready ? <Loading /> : shown.map(row)}
+      {ready && !shown.length && (
+        <Empty icon="repeat-outline" title={view === 'archived' ? 'Nothing archived' : items.length ? 'Nothing scheduled today' : 'No routines yet'} hint={items.length ? undefined : 'A morning, school or fitness routine is a good start.'} />
+      )}
+      {!items.length && <Button title="Create a routine" onPress={() => router.push('/routine-editor')} />}
     </Screen>
   );
 }

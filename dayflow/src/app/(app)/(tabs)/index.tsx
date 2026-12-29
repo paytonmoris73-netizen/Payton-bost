@@ -1,28 +1,41 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { EventRow, TaskRow } from '@/components/rows';
-import { Card, Empty, Icon, IconButton, Loading, Screen, Section, Touch, text, type IconName } from '@/components/ui';
+import { Button, Empty, Icon, IconButton, Loading, Progress, Row, Screen, Section, Touch, text, type IconName } from '@/components/ui';
 import { Logo, Ring } from '@/components/ui/art';
-import { formatLong, formatRelative, greeting, nowTime, toKey } from '@/logic/dates';
+import { addDays, formatLong, formatRelative, formatTime, greeting, nowTime, toKey } from '@/logic/dates';
+import { weekSummary } from '@/logic/insights';
 import { sortNotes } from '@/logic/notes';
 import { eventsOn, nextEvent } from '@/logic/recurrence';
-import { compareTasks, dayProgress, isOverdue } from '@/logic/tasks';
-import { useActions, useData, useSync } from '@/state/data';
-import { useAccent, useSession } from '@/state/session';
-import { colors, radius, space, type } from '@/theme/tokens';
-import type { Task } from '@/types';
+import { doneSteps, isActive, scheduledOn, stepsOf } from '@/logic/routines';
+import { compareTasks, dayProgress, isOverdue, rankOf } from '@/logic/tasks';
+import { ago, condition } from '@/logic/weather';
+import { watchMyInvites } from '@/services/lists';
+import { briefing } from '@/assistant/local';
+import { weatherEnabled } from '@/services/weather';
+import { useAssistantContext } from '@/state/useAssistantContext';
+import { useData } from '@/state/data';
+import { openSource, useUpcoming } from '@/state/reminders';
+import { useAccent, usePrefs, useSession } from '@/state/session';
 import { useNow } from '@/state/useNow';
+import { useToggleTask } from '@/state/useToggleTask';
+import { useWeather } from '@/state/useWeather';
+import { colors, radius, space, type } from '@/theme/tokens';
+import type { Task, WidgetId } from '@/types';
 
-const ACTIONS: { label: string; icon: IconName; go: () => void }[] = [
-  { label: 'Add Task', icon: 'checkbox-outline', go: () => router.push('/task') },
-  { label: 'Add Event', icon: 'calendar-outline', go: () => router.push('/event') },
-  { label: 'New Note', icon: 'create-outline', go: () => router.push('/note/new') },
-  { label: 'Ask AI', icon: 'sparkles-outline', go: () => router.push('/ai') },
+const EXPLORE: [string, IconName, () => void][] = [
+  ['Lists', 'list-outline', () => router.push('/lists')],
+  ['Projects', 'folder-open-outline', () => router.push('/projects')],
+  ['Routines', 'repeat-outline', () => router.push('/routines')],
+  ['Reminders', 'alarm-outline', () => router.push('/reminders')],
+  ['Insights', 'stats-chart-outline', () => router.push('/insights')],
+  ['Weather', 'partly-sunny-outline', () => router.push('/weather')],
 ];
 
 export default function Home() {
   const { profile } = useSession();
+  const { prefs } = usePrefs();
   const accent = useAccent();
   const now = useNow();
   const today = toKey(now);
@@ -30,130 +43,168 @@ export default function Home() {
   const { items: tasks, ready: tasksReady } = useData('tasks');
   const { items: notes } = useData('notes');
   const { items: routines } = useData('routines');
-  const { save } = useActions();
-  const { offline, pending } = useSync();
+  const { items: notices } = useData('notifications');
+  const upcoming = useUpcoming(1);
+  const toggle = useToggleTask();
 
   const todays = useMemo(() => eventsOn(events, today), [events, today]);
-  const upcoming = useMemo(() => nextEvent(events, today, nowTime(now)), [events, today, now]);
+  const next = useMemo(() => nextEvent(events, today, nowTime(now)), [events, today, now]);
   const progress = useMemo(() => dayProgress(tasks, today, (t) => !!t.completedAt && toKey(new Date(t.completedAt)) === today), [tasks, today]);
   const priorities = useMemo(
-    () => tasks.filter((t) => !t.done && ((t.due !== null && t.due <= today) || t.priority === 'high')).sort(compareTasks).slice(0, 3),
-    [tasks, today],
+    () => tasks.filter((t) => !t.done && ((t.due !== null && t.due <= today) || rankOf(t.priority, prefs.priorities) === 0)).sort((a, b) => compareTasks(a, b, 'smart', prefs.priorities)).slice(0, prefs.compact ? 2 : 4),
+    [tasks, today, prefs],
   );
   const overdue = tasks.filter((t) => isOverdue(t, today)).length;
-  const latest = sortNotes(notes).slice(0, 2);
-  const routineDone = routines.filter((r) => r.doneOn.includes(today)).length;
+  const latest = sortNotes(notes).slice(0, prefs.compact ? 1 : 2);
+  const todayRoutines = routines.filter((r) => isActive(r) && scheduledOn(r, today));
+  const week = weekSummary(tasks, routines, events, today);
+  const [invited, setInvited] = useState(false);
+  useEffect(() => watchMyInvites((i) => setInvited(i.length > 0)), []);
+  const unread = invited || notices.some((n) => !n.read);
   const first = profile?.name.split(' ')[0];
-
-  const toggle = useCallback((t: Task) => save('tasks', { ...t, done: !t.done, completedAt: t.done ? null : Date.now() }), [save]);
   const open = useCallback((t: Task) => router.push({ pathname: '/task', params: { id: t.id } }), []);
 
+  const assistantContext = useAssistantContext();
+
+  const widgets: Record<WidgetId, () => ReactNode> = {
+    progress: () => (
+      <View style={s.row}>
+        <Ring ratio={progress.ratio} />
+        <View style={{ flex: 1 }}>
+          <Text style={text.heading}>Your day</Text>
+          <Text style={text.label}>{progress.total ? `${progress.done} of ${progress.total} tasks done` : 'Nothing due today'}</Text>
+          <Text style={text.caption}>{todays.length} event{todays.length === 1 ? '' : 's'}{overdue ? ` · ${overdue} overdue` : ''}</Text>
+        </View>
+      </View>
+    ),
+    capture: () => <Button title="Quick Capture" icon="add" variant="glass" onPress={() => router.push('/capture')} />,
+    schedule: () => (
+      <>
+        <Section title="Up next" action="Calendar" onAction={() => router.push('/calendar')} />
+        {!eventsReady ? <Loading /> : next ? (
+          <EventRow event={next.event} when={formatRelative(next.date, today)} onPress={() => router.push({ pathname: '/event', params: { id: next.event.id, date: next.date } })} />
+        ) : <Empty icon="calendar-outline" title="No upcoming events" />}
+      </>
+    ),
+    reminders: () => {
+      // Today and tomorrow only; the rest lives in Notifications.
+      const soon = upcoming.filter((d) => toKey(new Date(d.at)) <= addDays(today, 1)).slice(0, 3);
+      return (
+        <>
+          <Section title="Reminders" action="All" onAction={() => router.push('/notifications')} />
+          {soon.length ? soon.map((d) => (
+            <Row key={d.id} icon="alarm-outline" title={d.title} subtitle={`${formatRelative(toKey(new Date(d.at)), today)}, ${formatTime(nowTime(new Date(d.at)))}`} onPress={() => openSource(d.kind, d.sourceId)} />
+          )) : <Text style={text.caption}>No reminders in the next day.</Text>}
+        </>
+      );
+    },
+    priorities: () => (
+      <>
+        <Section title="Priorities" action="All tasks" onAction={() => router.push('/tasks')} />
+        {!tasksReady ? <Loading /> : priorities.length
+          ? <View>{priorities.map((t) => <TaskRow key={t.id} task={t} today={today} onToggle={toggle} onOpen={open} />)}</View>
+          : <Empty icon="checkmark-circle-outline" title="You’re clear" hint="Tasks due today or top priority appear here." />}
+      </>
+    ),
+    routines: () => (
+      <>
+        <Section title="Routines" action="All" onAction={() => router.push('/routines')} />
+        {todayRoutines.length ? todayRoutines.slice(0, prefs.compact ? 2 : 3).map((r) => {
+          const done = doneSteps(r, today).length, total = stepsOf(r).length;
+          return (
+            <View key={r.id} style={{ gap: 6 }}>
+              <Row title={r.title} subtitle={`${done} of ${total}`} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: r.id } })} />
+              <Progress ratio={done / total} label={`${r.title} progress`} />
+            </View>
+          );
+        }) : <Text style={text.caption}>{routines.length ? 'Nothing scheduled today.' : 'Create a routine to see progress here.'}</Text>}
+      </>
+    ),
+    weather: () => <WeatherWidget />,
+    notes: () => (
+      <>
+        <Section title="Recent notes" action="All notes" onAction={() => router.push('/notes')} />
+        {latest.length ? latest.map((n) => (
+          <Row key={n.id} title={n.title || 'Untitled'} subtitle={n.body} onPress={() => router.push({ pathname: '/note/[id]', params: { id: n.id } })} />
+        )) : <Empty icon="document-text-outline" title="No notes yet" />}
+      </>
+    ),
+    week: () => (
+      <>
+        <Section title="Your week" action="Insights" onAction={() => router.push('/insights')} />
+        <Text style={text.label}>
+          {week.done} task{week.done === 1 ? '' : 's'} done · {week.events} event{week.events === 1 ? '' : 's'}
+          {week.routineScheduled ? ` · routines ${week.routineDone}/${week.routineScheduled}` : ''}
+        </Text>
+      </>
+    ),
+    briefing: () => (
+      <View style={[s.briefing, { borderLeftColor: accent.solid }]}>
+        <Text style={text.heading}>Daily briefing</Text>
+        <Text style={text.body}>{tasksReady && eventsReady ? briefing(assistantContext) : 'Loading your day…'}</Text>
+        <Text style={text.caption}>Built on your device from your tasks and calendar.</Text>
+      </View>
+    ),
+  };
+
   return (
-    <Screen>
+    <Screen style={{ gap: prefs.compact ? space.sm : space.lg, paddingBottom: 96 }}>
       <View style={s.top}>
         <Logo size={26} />
         <Text style={s.brand}>DAYFLOW</Text>
-        <IconButton icon="notifications-outline" label="Notifications" badge={overdue > 0} onPress={() => router.push('/notifications')} />
-        <Touch onPress={() => router.push('/profile')} accessibilityLabel="Profile and settings" style={[s.avatar, { backgroundColor: accent.soft, borderColor: accent.solid }]}>
+        <IconButton icon="search-outline" label="Search" onPress={() => router.push('/search')} />
+        <IconButton icon="notifications-outline" label="Notifications" badge={unread} onPress={() => router.push('/notifications')} />
+        <Touch onPress={() => router.push('/profile')} accessibilityLabel="Profile and settings" style={[s.avatar, { backgroundColor: accent.soft }]}>
           <Text style={[type.heading, { color: colors.text }]}>{(first?.[0] ?? profile?.email[0] ?? '?').toUpperCase()}</Text>
         </Touch>
       </View>
-
       <View>
         <Text style={text.caption}>{formatLong(today)}</Text>
-        <Text style={s.greeting} accessibilityRole="header">{greeting(now.getHours())}{first ? `,\n${first}.` : '.'}</Text>
+        <Text style={s.greeting} accessibilityRole="header">{greeting(now.getHours())}{first ? `, ${first}.` : '.'}</Text>
       </View>
-      {offline && (
-        <Text style={[text.caption, { color: colors.warning }]}>Offline · {pending ? `${pending} change${pending > 1 ? 's' : ''} will sync when you reconnect` : 'showing saved data'}</Text>
-      )}
 
-      <Card>
-        <View style={s.row}>
-          <Ring ratio={progress.ratio} />
-          <View style={{ flex: 1 }}>
-            <Text style={text.heading}>Your day</Text>
-            <Text style={text.label}>{progress.total ? `${progress.done} of ${progress.total} tasks done` : 'Nothing due today'}</Text>
-            <Text style={text.caption}>{todays.length} event{todays.length === 1 ? '' : 's'}{overdue ? ` · ${overdue} overdue` : ''}</Text>
-          </View>
-        </View>
-      </Card>
+      {prefs.widgets.filter((w) => w.visible && (w.id !== 'weather' || weatherEnabled)).map((w) => <View key={w.id} style={{ gap: space.sm }} testID={`widget-${w.id}`}>{widgets[w.id]()}</View>)}
 
-      <View style={s.actions}>
-        {ACTIONS.map((a) => (
-          <View key={a.label} style={{ flex: 1 }}>
-            <Touch onPress={a.go} accessibilityLabel={a.label} style={s.action}>
-              <Icon name={a.icon} size={22} color={accent.text} />
-              <Text style={[type.caption, { color: colors.textSoft }]} numberOfLines={1}>{a.label}</Text>
+      <Section title="Everything" action="Customize" onAction={() => router.push('/customize')} />
+      <View style={s.explore}>
+        {EXPLORE.filter(([label]) => label !== 'Weather' || weatherEnabled).map(([label, icon, go]) => (
+          <View key={label} style={{ width: '33.33%', padding: 4 }}>
+            <Touch onPress={go} accessibilityLabel={label} style={s.tile}>
+              <Icon name={icon} size={22} color={accent.text} />
+              <Text style={[type.caption, { color: colors.textSoft }]}>{label}</Text>
             </Touch>
           </View>
         ))}
       </View>
-
-      <View style={[s.briefing, { borderLeftColor: accent.solid }]}>
-        <View style={s.row}>
-          <Icon name="sparkles" size={16} color={accent.text} />
-          <Text style={[text.heading, { flex: 1 }]}>Daily briefing</Text>
-          <Text style={s.sample}>SAMPLE</Text>
-        </View>
-        <Text style={text.body}>“You have a focused morning ahead. Start with your most important task, then leave a buffer before the afternoon.”</Text>
-        <Text style={text.caption}>Example text, not generated by AI. Personal briefings arrive with the AI milestone.</Text>
-      </View>
-
-      <Section title="Priorities" action="All tasks" onAction={() => router.push('/tasks')} />
-      {!tasksReady ? <Loading /> : priorities.length ? (
-        <View>{priorities.map((t) => <TaskRow key={t.id} task={t} today={today} onToggle={toggle} onOpen={open} />)}</View>
-      ) : (
-        <Empty icon="checkmark-circle-outline" title="You’re clear" hint="Tasks due today or marked high priority appear here." />
-      )}
-
-      <Section title="Up next" action="Calendar" onAction={() => router.push('/calendar')} />
-      {!eventsReady ? <Loading /> : upcoming ? (
-        <EventRow event={upcoming.event} when={formatRelative(upcoming.date, today)} onPress={() => router.push({ pathname: '/event', params: { id: upcoming.event.id, date: upcoming.date } })} />
-      ) : (
-        <Empty icon="calendar-outline" title="No upcoming events" />
-      )}
-
-      <View style={s.pair}>
-        <Card style={s.half} onPress={() => router.push('/weather')} label="Weather preview">
-          <View style={s.row}><Icon name="sunny" size={22} color={colors.warning} /><Text style={s.temp}>72°</Text></View>
-          <Text style={text.label}>Sunny</Text>
-          <Text style={s.sample}>SAMPLE DATA</Text>
-        </Card>
-        <Card style={s.half} onPress={() => router.push('/routines')} label="Routines">
-          <Text style={text.heading}>Routines</Text>
-          <Text style={[s.temp, { color: accent.text }]}>{routines.length ? `${routineDone}/${routines.length}` : '—'}</Text>
-          <Text style={text.caption}>{routines.length ? 'done today' : 'Add your first habit'}</Text>
-        </Card>
-      </View>
-
-      <Section title="Quick notes" action="All notes" onAction={() => router.push('/notes')} />
-      {latest.length ? latest.map((n) => (
-        <Card key={n.id} onPress={() => router.push({ pathname: '/note/[id]', params: { id: n.id } })}>
-          <Text style={text.heading} numberOfLines={1}>{n.title || 'Untitled'}</Text>
-          {!!n.body && <Text style={text.caption} numberOfLines={2}>{n.body}</Text>}
-        </Card>
-      )) : <Empty icon="document-text-outline" title="No notes yet" />}
-
-      <Card onPress={() => router.push('/insights')} style={s.row} label="Insights">
-        <Icon name="stats-chart-outline" color={accent.text} />
-        <Text style={[text.heading, { flex: 1 }]}>Insights</Text>
-        <Icon name="chevron-forward" size={16} color={colors.textMuted} />
-      </Card>
     </Screen>
   );
 }
 
+function WeatherWidget() {
+  const { prefs } = usePrefs();
+  const { weather, error } = useWeather();
+  const go = () => router.push('/weather');
+  if (!prefs.place) return <Row icon="location-outline" title="Set up weather" subtitle="Choose a location" onPress={go} />;
+  if (!weather) return <Row icon="cloud-offline-outline" title="Weather unavailable" subtitle={error ?? 'Loading…'} onPress={go} />;
+  const c = condition(weather.current.code, weather.current.isDay);
+  return (
+    <Row
+      icon={c.icon as IconName}
+      label="Weather"
+      title={`${Math.round(weather.current.temp)}° ${c.label}`}
+      subtitle={`${weather.place} · updated ${ago(weather.fetchedAt, Date.now())}`}
+      onPress={go}
+    />
+  );
+}
+
 const s = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   brand: { ...type.brand, color: colors.text, flex: 1 },
-  avatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  greeting: { ...type.display, color: colors.text, marginTop: space.xs },
+  avatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  greeting: { ...type.title, color: colors.text, marginTop: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  actions: { flexDirection: 'row', gap: space.sm },
-  action: { alignItems: 'center', gap: 6, paddingVertical: space.md, borderRadius: radius.md, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border },
-  briefing: { borderLeftWidth: 3, paddingLeft: space.lg, paddingVertical: space.sm, gap: space.sm },
-  sample: { fontSize: 10, fontWeight: '700', letterSpacing: 1, color: colors.warning },
-  pair: { flexDirection: 'row', gap: space.md },
-  half: { flex: 1, minHeight: 112 },
-  temp: { fontSize: 26, fontWeight: '700', color: colors.text },
+  briefing: { borderLeftWidth: 2, paddingLeft: space.md, gap: space.xs },
+  explore: { flexDirection: 'row', flexWrap: 'wrap', margin: -4 },
+  tile: { alignItems: 'center', gap: 6, paddingVertical: space.md, borderRadius: radius.md, backgroundColor: colors.glass },
 });

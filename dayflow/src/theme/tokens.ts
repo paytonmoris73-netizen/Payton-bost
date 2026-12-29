@@ -1,24 +1,24 @@
-/** DAYFLOW design tokens: "smoked glass on near-black". */
+/** DAYFLOW design tokens: graphite on near-black, one restrained accent. */
 export const colors = {
-  bg: '#06070B',
-  bgRaised: '#0C0E15',
-  glass: 'rgba(132, 146, 186, 0.09)',
-  glassStrong: 'rgba(132, 146, 186, 0.15)',
-  glassSolid: '#11131C',
-  border: 'rgba(196, 208, 255, 0.11)',
-  borderStrong: 'rgba(196, 208, 255, 0.24)',
-  text: '#F4F6FF',
-  textSoft: '#C3C8DA',
-  textMuted: '#878DA3',
+  bg: '#08090B',
+  bgRaised: '#0F1013',
+  glass: '#131418',
+  glassStrong: '#1B1D22',
+  glassSolid: '#131418',
+  border: 'rgba(255, 255, 255, 0.075)',
+  borderStrong: 'rgba(255, 255, 255, 0.15)',
+  text: '#F3F4F7',
+  textSoft: '#C2C5CE',
+  textMuted: '#868A96',
   danger: '#FF6B72',
   success: '#5BD6A2',
   warning: '#FFC65C',
-  scrim: 'rgba(2, 3, 8, 0.72)',
+  scrim: 'rgba(0, 0, 0, 0.72)',
 } as const;
 
 export const accents = {
-  blue: { solid: '#5B7CFA', soft: 'rgba(91, 124, 250, 0.18)', text: '#9DB1FF' },
-  violet: { solid: '#8B6CF6', soft: 'rgba(139, 108, 246, 0.19)', text: '#BCA8FF' },
+  blue: { solid: '#4C6FE8', soft: 'rgba(76, 111, 232, 0.16)', text: '#8EA6FF' },
+  violet: { solid: '#7E62E0', soft: 'rgba(126, 98, 224, 0.18)', text: '#B4A1F5' },
 } as const;
 export type AccentName = keyof typeof accents;
 
@@ -39,8 +39,8 @@ export const type = {
 } as const;
 
 export const shadow = {
-  card: { boxShadow: '0px 10px 30px rgba(0, 0, 0, 0.35)' },
-  accent: (color: string) => ({ boxShadow: `0px 6px 22px ${color}55` }),
+  card: {},
+  accent: (_color: string) => ({}),
 } as const;
 
 export const motion = { fast: 140, base: 240, pressScale: 0.97 } as const;

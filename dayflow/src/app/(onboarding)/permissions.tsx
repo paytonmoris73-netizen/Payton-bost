@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Icon, Screen, text } from '@/components/ui';
 import { useToast } from '@/components/ui/Toast';
-import { notificationsSupported, requestPermission, setDailyReminder } from '@/services/notifications';
+import { notificationsSupported, requestPermission } from '@/services/notifications';
 import { useAccent, useSession } from '@/state/session';
 import { colors, space, type } from '@/theme/tokens';
 
@@ -19,8 +19,7 @@ export default function Permissions() {
     setBusy(true);
     try {
       const granted = await requestPermission();
-      if (granted) await setDailyReminder(true);
-      else toast('Notifications are off. You can enable them later in your device settings.');
+      if (!granted) toast('Notifications are off. You can enable them later in your device settings.');
       finish(granted);
     } catch {
       toast('Couldn’t set up notifications. Try again from Settings.');
@@ -35,7 +34,7 @@ export default function Permissions() {
         <Text style={s.title} accessibilityRole="header">A gentle nudge</Text>
         <Text style={[text.body, { textAlign: 'center' }]}>
           {notificationsSupported
-            ? 'Get one reminder at 8:00 AM to look over your day. Nothing else.'
+            ? 'Get the reminders you set, plus one at 8:00 AM to look over your day. Nothing else.'
             : 'Reminders are available in the iOS and Android apps.'}
         </Text>
       </View>

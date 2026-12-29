@@ -1,6 +1,7 @@
 # DAYFLOW
 
-*Make every day flow.* A calendar, tasks, notes and routines app for iOS and Android (Expo, React Native, TypeScript, Firebase).
+*Make every day flow.* Calendar, tasks, notes, routines, reminders, shared lists, search, insights and an on-device assistant for iOS and
+Android (Expo, React Native, TypeScript, Firebase). Designed to run at $0: see [docs/COSTS.md](docs/COSTS.md).
 
 ## Set up Firebase
 
@@ -8,7 +9,8 @@
 2. Authentication → Sign-in method: enable **Email/Password** and **Google**.
 3. Firestore Database → create a database.
 4. `cp .env.example .env` and paste the web app's values.
-5. Deploy the security rules (required; the app relies on them for privacy):
+5. Deploy the security rules (required; the app relies on them for privacy and sharing). No composite indexes
+   are needed. If you deployed an earlier version's rules, deploy again or the new features will be refused:
 
    ```bash
    npx firebase deploy --only firestore:rules --project YOUR_PROJECT_ID
@@ -75,21 +77,45 @@ npm run test:rules
 | `src/app` | Screens and navigation (Expo Router) |
 | `src/components` | Reusable UI, forms, rows |
 | `src/theme` | Design tokens |
-| `src/logic` | Pure business rules: dates, recurrence, filtering |
+| `src/logic` | Pure business rules: dates, recurrence, search, reminders, merging |
+| `src/assistant` | On-device assistant and the provider interface |
 | `src/services` | Firebase, auth, notifications, offline write queue |
 | `src/state` | Session and synced data |
 | `src/types` | Shared types |
 
 ## Data and offline behaviour
 
-Data lives under `users/{uid}/…`, readable only by its owner. Every write is queued on the device until the server
-confirms it, so offline changes survive a restart. Conflicting edits from two devices: the last write wins.
-Event dates and times are local wall-clock values and don't shift with time zones.
+Private data lives under `users/{uid}/…`, readable only by its owner. Lists live in `lists/{id}` with items inside the
+document (up to 300), and invitations in `invites/{listId}_{email}`.
 
-## Not built yet
+Every edit is queued on the device until the server confirms it, so offline work survives a restart. On reconnect it is
+merged with the server copy: changes to different parts combine; if both sides changed the same field, the version
+saved first is kept, you are told, and note text is also kept as a second copy.
 
-- AI assistant and daily briefing (the briefing shown is labelled sample text).
-- Weather (labelled sample data).
+Needs a connection: signing in, inviting, accepting, leaving or removing members, exporting, deleting the account,
+and weather. Event and reminder times are local wall-clock times and don't shift with time zones.
+
+## Sharing
+
+A list is private until its owner invites an email address. No email is sent: the invitation appears in that person's
+Notifications after they sign in with the address **and verify it**, so nobody can claim an invitation by signing up
+with someone else's email.
+
+## Reminders
+
+Local notifications, scheduled for the next 30 days (at most 60 pending, because iOS keeps 64). Opening the app tops
+them up. History is recorded when the app next runs. In a browser, alerts appear only while the app is open.
+
+## Weather (optional)
+
+Set `EXPO_PUBLIC_WEATHER_ENABLED=1`. It uses [Open-Meteo](https://open-meteo.com), which needs no key for
+non-commercial use. Commercial use needs their paid plan: set `EXPO_PUBLIC_WEATHER_API_KEY` and the customer API URLs.
+Location is requested only when you tap "Use my location".
+
+## Not built
+
+- AI language model (the assistant is rule-based).
+- Push notifications (needs a server; see docs/COSTS.md).
+- Native home-screen widgets (see docs/WIDGETS.md).
 - Subscriptions.
-- Sign in with Apple. **Apple's App Store review generally requires it when Google sign-in is offered**, so add it before submitting.
-- Per-event reminders; only the 8:00 AM daily reminder exists.
+- Sign in with Apple. **Apple's App Store review generally requires it when Google sign-in is offered.**

@@ -28,7 +28,15 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "DAYFLOW uses your location only to show the local weather.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ],
     "scheme": "dayflow",
     "backgroundColor": "#06070B"

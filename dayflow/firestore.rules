@@ -1,53 +1,62 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Everything is owner-only. Anything not matched below is denied.
-    function owns(uid) { return request.auth != null && request.auth.uid == uid; }
+    // Everything is private unless a rule below says otherwise.
+    function signedIn() { return request.auth != null; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
     function str(v, max) { return v is string && v.size() <= max; }
     function day(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
     function clock(v) { return v is string && v.matches('^[0-2][0-9]:[0-5][0-9]$'); }
-    function shape(d, keys) { return d.keys().hasOnly(keys) && d.keys().hasAll(keys); }
+    function repeats(v) { return v in ['none', 'daily', 'weekly', 'monthly', 'yearly']; }
+    function shape(d, required, optional) { return d.keys().hasOnly(required.concat(optional)) && d.keys().hasAll(required); }
+    function opt(d, key) { return d.get(key, null); }
+    // Accept sharing only from an address the person has proven is theirs.
+    function myEmail() { return signedIn() && request.auth.token.email_verified == true ? request.auth.token.email.lower() : ''; }
 
     match /users/{uid} {
       allow read, delete: if owns(uid);
       allow create, update: if owns(uid)
-        && shape(request.resource.data, ['name', 'email', 'focus', 'onboarded', 'accent', 'dailyReminder', 'createdAt'])
+        && shape(request.resource.data, ['name', 'email', 'focus', 'onboarded', 'accent', 'dailyReminder', 'createdAt'], ['prefs'])
         && str(request.resource.data.name, 100)
         && str(request.resource.data.email, 320)
         && request.resource.data.focus is list && request.resource.data.focus.size() <= 20
         && request.resource.data.onboarded is bool
         && request.resource.data.accent in ['blue', 'violet']
-        && request.resource.data.dailyReminder is bool;
+        && request.resource.data.dailyReminder is bool
+        && request.resource.data.get('prefs', {}) is map;
 
       match /events/{id} {
         allow read, delete: if owns(uid);
-        allow create, update: if owns(uid)
-          && shape(request.resource.data, ['title', 'description', 'date', 'start', 'end', 'repeat', 'until', 'skipped', 'color', 'createdAt'])
-          && str(request.resource.data.title, 200)
-          && str(request.resource.data.description, 2000)
-          && day(request.resource.data.date)
-          && clock(request.resource.data.start) && clock(request.resource.data.end)
-          && request.resource.data.repeat in ['none', 'daily', 'weekly', 'monthly', 'yearly']
-          && (request.resource.data.until == null || day(request.resource.data.until))
-          && request.resource.data.skipped is list && request.resource.data.skipped.size() <= 1000
-          && str(request.resource.data.color, 9);
+        allow create, update: if owns(uid) && validEvent(request.resource.data);
+        function validEvent(d) {
+          return shape(d, ['title', 'description', 'date', 'start', 'end', 'repeat', 'until', 'skipped', 'color', 'createdAt'], ['reminder'])
+            && str(d.title, 200) && str(d.description, 2000) && day(d.date) && clock(d.start) && clock(d.end)
+            && repeats(d.repeat) && (d.until == null || day(d.until))
+            && d.skipped is list && d.skipped.size() <= 1000 && str(d.color, 9)
+            && (opt(d, 'reminder') == null || (d.reminder is int && d.reminder >= 0 && d.reminder <= 1440));
+        }
       }
 
       match /tasks/{id} {
         allow read, delete: if owns(uid);
-        allow create, update: if owns(uid)
-          && shape(request.resource.data, ['title', 'priority', 'due', 'category', 'done', 'completedAt', 'createdAt'])
-          && str(request.resource.data.title, 200)
-          && request.resource.data.priority in ['low', 'medium', 'high']
-          && (request.resource.data.due == null || day(request.resource.data.due))
-          && str(request.resource.data.category, 40)
-          && request.resource.data.done is bool;
+        allow create, update: if owns(uid) && validTask(request.resource.data);
+        function validTask(d) {
+          return shape(d, ['title', 'priority', 'due', 'category', 'done', 'completedAt', 'createdAt'],
+              ['description', 'notes', 'projectId', 'subtasks', 'repeat', 'remindAt', 'seriesId'])
+            && str(d.title, 200) && str(d.priority, 40) && (d.due == null || day(d.due))
+            && str(d.category, 40) && d.done is bool
+            && str(d.get('description', ''), 2000) && str(d.get('notes', ''), 10000)
+            && d.get('subtasks', []) is list && d.get('subtasks', []).size() <= 100
+            && repeats(d.get('repeat', 'none'))
+            && (opt(d, 'remindAt') == null || clock(d.remindAt))
+            && (opt(d, 'projectId') == null || str(d.projectId, 60));
+        }
       }
 
       match /notes/{id} {
         allow read, delete: if owns(uid);
         allow create, update: if owns(uid)
-          && shape(request.resource.data, ['title', 'body', 'folder', 'pinned', 'updatedAt', 'createdAt'])
+          && shape(request.resource.data, ['title', 'body', 'folder', 'pinned', 'updatedAt', 'createdAt'], [])
           && str(request.resource.data.title, 200)
           && str(request.resource.data.body, 100000)
           && str(request.resource.data.folder, 40)
@@ -56,11 +65,107 @@ service cloud.firestore {
 
       match /routines/{id} {
         allow read, delete: if owns(uid);
-        allow create, update: if owns(uid)
-          && shape(request.resource.data, ['title', 'doneOn', 'createdAt'])
-          && str(request.resource.data.title, 100)
-          && request.resource.data.doneOn is list && request.resource.data.doneOn.size() <= 366;
+        allow create, update: if owns(uid) && validRoutine(request.resource.data);
+        function validRoutine(d) {
+          return shape(d, ['title', 'doneOn', 'createdAt'], ['steps', 'days', 'time', 'duration', 'remind', 'status', 'log'])
+            && str(d.title, 100) && d.doneOn is list && d.doneOn.size() <= 366
+            && d.get('steps', []) is list && d.get('steps', []).size() <= 50
+            && d.get('days', []) is list && d.get('days', []).size() <= 7
+            && (opt(d, 'time') == null || clock(d.time))
+            && d.get('remind', false) is bool
+            && d.get('status', 'active') in ['active', 'paused', 'archived']
+            && d.get('log', {}) is map && d.get('log', {}).size() <= 200;
+        }
       }
+
+      match /reminders/{id} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && shape(request.resource.data, ['title', 'date', 'time', 'repeat', 'done', 'createdAt'], [])
+          && str(request.resource.data.title, 200)
+          && day(request.resource.data.date) && clock(request.resource.data.time)
+          && repeats(request.resource.data.repeat) && request.resource.data.done is bool;
+      }
+
+      match /projects/{id} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && shape(request.resource.data, ['title', 'description', 'due', 'createdAt'], [])
+          && str(request.resource.data.title, 100) && str(request.resource.data.description, 2000)
+          && (request.resource.data.due == null || day(request.resource.data.due));
+      }
+
+      match /notifications/{id} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && shape(request.resource.data, ['kind', 'sourceId', 'title', 'body', 'at', 'read'], [])
+          && request.resource.data.kind in ['task', 'event', 'routine', 'reminder', 'sync']
+          && str(request.resource.data.title, 200) && str(request.resource.data.body, 300)
+          && request.resource.data.at is number && request.resource.data.read is bool;
+      }
+    }
+
+    match /lists/{listId} {
+      function validList(d) {
+        return shape(d, ['title', 'ownerId', 'members', 'roles', 'names', 'items', 'createdAt'], [])
+          && str(d.title, 100) && d.ownerId is string
+          && d.members is list && d.members.size() <= 30 && d.ownerId in d.members
+          && d.roles is map && d.names is map
+          && d.items is map && d.items.size() <= 300;
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function isOwner() { return signedIn() && resource.data.ownerId == request.auth.uid; }
+      function isEditor() { return signedIn() && request.auth.uid in resource.data.members && resource.data.roles.get(request.auth.uid, '') == 'editor'; }
+      function invite() { return get(/databases/$(database)/documents/invites/$(listId + '_' + myEmail())).data; }
+      // Nobody gets in by being written into the list: the invited person adds themselves.
+      function joining() {
+        return myEmail() != ''
+          && !(request.auth.uid in resource.data.members)
+          && exists(/databases/$(database)/documents/invites/$(listId + '_' + myEmail()))
+          && changed().hasOnly(['members', 'roles', 'names'])
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).hasOnly([request.auth.uid])
+          && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0
+          && request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.roles[request.auth.uid] == invite().role
+          && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
+      }
+      function leaving() {
+        return signedIn() && request.auth.uid in resource.data.members && !isOwner()
+          && changed().hasOnly(['members', 'roles', 'names'])
+          && resource.data.members.toSet().difference(request.resource.data.members.toSet()).hasOnly([request.auth.uid])
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0
+          && request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      // A missing document may be "got" so a queued create can check it first; it holds nothing.
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.members);
+      allow list: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && validList(request.resource.data)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.members == [request.auth.uid];
+      allow update: if validList(request.resource.data) && (
+        (isOwner() && changed().hasOnly(['title', 'items', 'members', 'roles', 'names'])
+          && request.resource.data.members.toSet().difference(resource.data.members.toSet()).size() == 0)
+        || (isEditor() && changed().hasOnly(['items']))
+        || joining()
+        || leaving());
+      allow delete: if isOwner();
+    }
+
+    match /invites/{inviteId} {
+      function mine() { return signedIn() && resource.data.fromId == request.auth.uid; }
+      function forMe() { return myEmail() != '' && resource.data.to == myEmail(); }
+      allow read: if mine() || forMe();
+      allow create, update: if signedIn()
+        && shape(request.resource.data, ['listId', 'listTitle', 'fromId', 'fromName', 'to', 'role', 'createdAt'], [])
+        && request.resource.data.fromId == request.auth.uid
+        && inviteId == request.resource.data.listId + '_' + request.resource.data.to
+        && request.resource.data.to == request.resource.data.to.lower()
+        && request.resource.data.role in ['editor', 'viewer']
+        && str(request.resource.data.listTitle, 100) && str(request.resource.data.fromName, 100) && str(request.resource.data.to, 320)
+        && get(/databases/$(database)/documents/lists/$(request.resource.data.listId)).data.ownerId == request.auth.uid;
+      allow delete: if mine() || forMe();
     }
   }
 }

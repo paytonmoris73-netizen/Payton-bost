@@ -37,7 +37,7 @@ export default function Calendar() {
   const open = (id: string, date: string) => router.push({ pathname: '/event', params: { id, date } });
 
   return (
-    <Screen>
+    <Screen style={{ paddingBottom: 96 }}>
       <Header title="Calendar" icon="calendar" right={<IconButton icon="add" label="Add event" onPress={() => router.push({ pathname: '/event', params: { date: selected } })} />} />
       <View style={s.modes}>
         {(['month', 'week', 'day'] as const).map((m) => <Chip key={m} label={m[0].toUpperCase() + m.slice(1)} active={mode === m} onPress={() => setMode(m)} />)}

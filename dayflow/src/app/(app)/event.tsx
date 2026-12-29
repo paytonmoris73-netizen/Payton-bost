@@ -2,9 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { DateField, TimeField } from '@/components/forms/pickers';
-import { Button, Chip, Field, Header, Screen, Touch, text } from '@/components/ui';
+import { Button, Chip, Field, Header, Screen, Touch, Wrap, text } from '@/components/ui';
 import { useConfirm } from '@/components/ui/Sheet';
 import { formatLong, toKey } from '@/logic/dates';
+import { requestPermission } from '@/services/notifications';
 import { useActions, useData } from '@/state/data';
 import { colors, eventColors, space } from '@/theme/tokens';
 import type { CalendarEvent, Repeat } from '@/types';
@@ -31,6 +32,7 @@ function Form({ existing, occurrence }: { existing?: CalendarEvent; occurrence?:
   const [repeat, setRepeat] = useState<Repeat>(existing?.repeat ?? 'none');
   const [until, setUntil] = useState<string | null>(existing?.until ?? null);
   const [color, setColor] = useState(existing?.color ?? eventColors[0]);
+  const [reminder, setReminder] = useState<number | null>(existing?.reminder ?? null);
   const submitted = useRef(false);
 
   const problem = end <= start ? 'End time must be after the start time.' : repeat !== 'none' && until && until < date ? '“Repeat until” is before the event date.' : null;
@@ -40,7 +42,7 @@ function Form({ existing, occurrence }: { existing?: CalendarEvent; occurrence?:
     submitted.current = true;
     save('events', {
       id: existing?.id ?? newId(), title: title.trim(), description: description.trim(), date, start, end, repeat,
-      until: repeat === 'none' ? null : until, skipped: existing?.skipped ?? [], color, createdAt: existing?.createdAt ?? Date.now(),
+      until: repeat === 'none' ? null : until, skipped: existing?.skipped ?? [], color, reminder, createdAt: existing?.createdAt ?? Date.now(),
     });
     close();
   };
@@ -68,6 +70,12 @@ function Form({ existing, occurrence }: { existing?: CalendarEvent; occurrence?:
         {(['none', 'daily', 'weekly', 'monthly', 'yearly'] as const).map((r) => <Chip key={r} label={r[0].toUpperCase() + r.slice(1)} active={repeat === r} onPress={() => setRepeat(r)} />)}
       </View>
       {repeat !== 'none' && <DateField label="Repeat until" value={until} onChange={setUntil} clearable />}
+      <Text style={text.caption}>Remind me</Text>
+      <Wrap>
+        {([[null, 'No reminder'], [0, 'At start'], [10, '10 min before'], [30, '30 min before'], [60, '1 hour before'], [1440, '1 day before']] as const).map(([m, label]) => (
+          <Chip key={label} label={label} active={reminder === m} onPress={() => { setReminder(m); if (m !== null) void requestPermission(); }} />
+        ))}
+      </Wrap>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         {eventColors.map((c, i) => (
           <Touch key={c} onPress={() => setColor(c)} accessibilityLabel={`Colour ${i + 1}`} accessibilityState={{ selected: color === c }} style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: color === c ? colors.text : 'transparent', alignItems: 'center', justifyContent: 'center' }}>

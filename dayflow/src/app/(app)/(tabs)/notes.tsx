@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { Card, Chip, ChipRow, Empty, Fab, Field, Header, Icon, Loading, Screen, text } from '@/components/ui';
+import { Card, Chip, ChipRow, Empty, Field, Header, Icon, IconButton, Loading, Screen, text } from '@/components/ui';
 import { filterNotes } from '@/logic/notes';
 import { useData } from '@/state/data';
 import { useAccent } from '@/state/session';
@@ -32,7 +32,7 @@ export default function Notes() {
 
   return (
     <Screen scroll={false}>
-      <Header title="Notes" icon="document-text" />
+      <Header title="Notes" icon="document-text" right={<IconButton icon="add" label="New Note" onPress={() => router.push('/note/new')} />} />
       <Field label="Search notes" icon="search-outline" value={query} onChangeText={setQuery} />
       {folders.length > 0 && (
         <ChipRow>
@@ -52,7 +52,6 @@ export default function Notes() {
           />
         )}
       </View>
-      <Fab label="New Note" onPress={() => router.push('/note/new')} />
     </Screen>
   );
 }

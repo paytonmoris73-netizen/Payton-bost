@@ -1,8 +1,10 @@
 /**
- * Durable write queue. The Firebase JS SDK only keeps unsent writes in memory on React Native,
- * so every write is recorded here first and dropped once the server acknowledges it.
- * Writes are whole-document, so replaying one is harmless.
+ * Durable write queue. Every change is recorded on the device before it is sent, so offline
+ * work survives restarts. Entries are sent one at a time, oldest first (a list must exist
+ * before anything refers to it), and merged with the server copy rather than overwriting it.
  */
+import type { Doc } from '../logic/merge';
+
 export interface KV {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
@@ -10,49 +12,103 @@ export interface KV {
 }
 
 export interface Entry {
-  path: string; // e.g. "tasks/abc"
-  data: object | null; // null = delete
+  path: string; // full path, e.g. "users/u/tasks/abc" or "lists/xyz"
+  data: Doc | null; // null = delete
+  base: Doc | null; // version the change was made from; null = new document
   seq: number;
 }
+
+export interface Sent {
+  data: Doc | null; // what the server holds now
+  conflicts: string[];
+}
+
+export interface Handlers {
+  send: (entry: Entry) => Promise<Sent>;
+  committed: (entry: Entry, result: Sent) => void;
+  rejected: (entry: Entry, error: unknown) => void;
+}
+
+const PERMANENT = ['permission-denied', 'invalid-argument', 'unauthenticated', 'resource-exhausted', 'not-found', 'already-exists'];
+export const isPermanent = (e: unknown) => PERMANENT.includes((e as { code?: string })?.code ?? '');
 
 export class Outbox {
   private entries = new Map<string, Entry>();
   private listeners = new Set<() => void>();
-  private seq = 0;
+  private seq = Date.now();
   private saving: Promise<void> = Promise.resolve();
   private loaded: Promise<void>;
+  private busy = false;
+  private stopped = false;
+  private retry: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(
-    private storage: KV,
-    private key: string,
-    private send: (entry: Entry) => Promise<void>,
-    private onRejected: (error: unknown) => void,
-  ) {
+  constructor(private storage: KV, private key: string, private handlers: Handlers, private upgradePath = (p: string) => p, private retryMs = 5000) {
     this.loaded = this.load();
   }
 
   private async load() {
     const raw = await this.storage.getItem(this.key).catch(() => null);
     if (!raw) return;
-    for (const entry of JSON.parse(raw) as Entry[]) {
-      this.seq = Math.max(this.seq, entry.seq);
+    for (const old of JSON.parse(raw) as Entry[]) {
+      const entry = { ...old, path: this.upgradePath(old.path), base: old.base ?? null };
       if (!this.entries.has(entry.path)) this.entries.set(entry.path, entry);
     }
     this.emit();
   }
 
-  /** Resend everything left over from a previous session. */
-  async replay() {
-    await this.loaded;
-    for (const entry of this.entries.values()) this.dispatch(entry);
+  write(path: string, data: Doc | null, base: Doc | null): Promise<void> {
+    const queued = this.entries.get(path);
+    // Keep the original starting point while edits stack up offline.
+    this.entries.set(path, { path, data, base: queued ? queued.base : base, seq: ++this.seq });
+    this.emit();
+    const saved = this.persist();
+    void this.flush();
+    return saved;
   }
 
-  write(path: string, data: object | null): Promise<void> {
-    const entry = { path, data, seq: ++this.seq + Date.now() };
-    this.entries.set(path, entry);
-    this.emit();
-    this.dispatch(entry);
-    return this.persist();
+  async flush(): Promise<void> {
+    if (this.busy || this.stopped) return;
+    this.busy = true;
+    clearTimeout(this.retry);
+    await this.loaded;
+    try {
+      while (!this.stopped) {
+        const entry = [...this.entries.values()].sort((a, b) => a.seq - b.seq)[0];
+        if (!entry) break;
+        let result: Sent | null = null;
+        try {
+          result = await this.handlers.send(entry);
+        } catch (error) {
+          if (!isPermanent(error)) {
+            this.retry = setTimeout(() => void this.flush(), this.retryMs);
+            break;
+          }
+          this.handlers.rejected(entry, error);
+        }
+        const current = this.entries.get(entry.path);
+        if (current && current.seq !== entry.seq) {
+          // Edited again while sending: the next change builds on what I just saved.
+          if (result) current.base = entry.data;
+        } else {
+          this.entries.delete(entry.path);
+        }
+        if (result) this.handlers.committed(entry, result);
+        this.emit();
+        await this.persist();
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  stop() {
+    this.stopped = true;
+    clearTimeout(this.retry);
+  }
+
+  start() {
+    this.stopped = false;
+    void this.flush();
   }
 
   pending = () => [...this.entries.values()];
@@ -62,28 +118,11 @@ export class Outbox {
     return () => void this.listeners.delete(listener);
   }
 
-  private dispatch(entry: Entry) {
-    const settle = () => {
-      // A newer write to the same document must stay queued.
-      if (this.entries.get(entry.path)?.seq !== entry.seq) return;
-      this.entries.delete(entry.path);
-      this.emit();
-      void this.persist();
-    };
-    // Never awaited by callers: offline, this promise stays pending until reconnect.
-    this.send(entry).then(settle, (error) => {
-      settle();
-      this.onRejected(error);
-    });
-  }
-
   private persist() {
     this.saving = this.saving
       .then(() => this.loaded)
-      .then(() =>
-        this.entries.size ? this.storage.setItem(this.key, JSON.stringify(this.pending())) : this.storage.removeItem(this.key),
-      )
-      .catch(this.onRejected);
+      .then(() => (this.entries.size ? this.storage.setItem(this.key, JSON.stringify(this.pending())) : this.storage.removeItem(this.key)))
+      .catch(() => {});
     return this.saving;
   }
 
@@ -92,14 +131,14 @@ export class Outbox {
   }
 }
 
-/** Server snapshot + unsent writes = what the user should see. */
-export function overlay<T extends { id: string }>(base: T[], pending: Entry[], collection: string): T[] {
-  const mine = pending.filter((e) => e.path.startsWith(collection + '/'));
+/** Server copy + unsent changes = what the user should see. */
+export function overlay<T extends { id: string }>(base: T[], pending: Entry[], prefix: string): T[] {
+  const mine = pending.filter((e) => e.path.startsWith(prefix));
   if (!mine.length) return base;
   const byId = new Map(base.map((item) => [item.id, item]));
   for (const e of mine) {
-    const id = e.path.slice(collection.length + 1);
-    if (e.data) byId.set(id, { ...(e.data as T), id });
+    const id = e.path.slice(prefix.length);
+    if (e.data) byId.set(id, { ...(e.data as unknown as T), id });
     else byId.delete(id);
   }
   return [...byId.values()];

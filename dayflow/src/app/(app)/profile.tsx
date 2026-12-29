@@ -5,7 +5,7 @@ import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/logic/validation';
 import { logOut } from '@/services/auth';
-import { setDailyReminder } from '@/services/notifications';
+import { clearSchedule } from '@/services/notifications';
 import { clearLocalCache, useSync } from '@/state/data';
 import { useAccent, useSession } from '@/state/session';
 import { colors, space, type } from '@/theme/tokens';
@@ -33,7 +33,7 @@ export default function ProfileScreen() {
       choices: [{
         label: 'Sign out', danger: true, run: async () => {
           try {
-            await setDailyReminder(false);
+            await clearSchedule();
             await logOut();
             await clearLocalCache(user!.uid);
           } catch (e) {
