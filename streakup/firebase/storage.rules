@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  // Nothing is uploaded yet (avatars are generated from initials), so everything is closed.
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

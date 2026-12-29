@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMe(uid) { return signedIn() && request.auth.uid == uid; }
+    // Age is self-declared at onboarding and write-once below.
+    function social() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.ageBand in ['teen', 'adult'];
+    }
+    function isMember(circleId) {
+      return signedIn() && exists(/databases/$(database)/documents/circle_members/$(circleId + '_' + request.auth.uid));
+    }
+    function shortText(value, max) { return value is string && value.size() <= max; }
+    function categories() { return ['learn', 'create', 'focus', 'organization', 'movement', 'kindness', 'everyday']; }
+
+    match /users/{uid} {
+      allow read: if isMe(uid);
+      allow create: if isMe(uid) && validUser();
+      allow update: if isMe(uid) && validUser() && request.resource.data.ageBand == resource.data.ageBand;
+      function validUser() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['ageBand', 'displayName', 'username', 'bio', 'updatedAt'])
+          && d.ageBand in ['teen', 'adult']
+          && shortText(d.displayName, 30) && shortText(d.username, 20) && shortText(d.bio, 160);
+      }
+      match /private/{doc} {
+        allow read, write: if isMe(uid);
+      }
+    }
+
+    match /public_profiles/{uid} {
+      allow read: if social();
+      allow create, update: if isMe(uid) && social()
+        && request.resource.data.keys().hasOnly(['displayName', 'username', 'bio', 'streak', 'achievements'])
+        && shortText(request.resource.data.displayName, 30) && shortText(request.resource.data.username, 20);
+      allow delete: if isMe(uid);
+    }
+
+    // Completions are append-only. Achievements are derived from them server-side.
+    match /completions/{docId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && validCompletion();
+      function validCompletion() {
+        let d = request.resource.data;
+        let now = request.time.toMillis();
+        return d.keys().hasOnly(['uid', 'id', 'challengeId', 'title', 'category', 'level', 'minutes', 'dateKey', 'at', 'circleIds', 'createdAt'])
+          && d.uid == request.auth.uid
+          && d.id == d.challengeId + '_' + d.dateKey
+          && docId == d.uid + '_' + d.id
+          && d.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && shortText(d.title, 60)
+          && d.category in categories()
+          && d.level in ['quick', 'standard', 'stretch']
+          && d.minutes is int && d.minutes >= 1 && d.minutes <= 180
+          && d.at is number && d.at > now - 14 * 86400000 && d.at < now + 3600000
+          && d.circleIds is list && d.circleIds.size() <= 20
+          && d.createdAt == request.time;
+      }
+    }
+
+    match /circles/{circleId} {
+      allow read: if isMember(circleId);
+      allow create: if social()
+        && request.resource.data.keys().hasOnly(['name', 'appearance', 'code', 'ownerId', 'createdAt'])
+        && request.resource.data.ownerId == request.auth.uid
+        && shortText(request.resource.data.name, 32) && request.resource.data.name.size() >= 2
+        && request.resource.data.appearance is int
+        && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.circleId == circleId;
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['weekly', 'name', 'appearance'])
+        && shortText(request.resource.data.name, 32);
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      // One predefined reaction per sender and recipient; no free text anywhere.
+      match /reactions/{reactionId} {
+        allow read: if isMember(circleId);
+        allow create, update: if social() && isMember(circleId)
+          && request.resource.data.keys().hasOnly(['from', 'to', 'kind', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && reactionId == request.resource.data.from + '_' + request.resource.data.to
+          && request.resource.data.kind in ['cheer', 'spark', 'bravo']
+          && exists(/databases/$(database)/documents/circle_members/$(circleId + '_' + request.resource.data.to));
+      }
+    }
+
+    // A code can be looked up if you know it; codes can't be listed.
+    match /invites/{code} {
+      allow get: if social();
+      allow create: if social() && code.size() == 6
+        && request.resource.data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/circles/$(request.resource.data.circleId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/circles/$(request.resource.data.circleId)).data.code == code;
+    }
+
+    match /circle_members/{memberId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isMember(resource.data.circleId));
+      allow create: if social() && validJoin();
+      // Weekly counts are written only by Cloud Functions.
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'color'])
+        && shortText(request.resource.data.name, 30);
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid
+        || get(/databases/$(database)/documents/circles/$(resource.data.circleId)).data.ownerId == request.auth.uid);
+      function validJoin() {
+        let d = request.resource.data;
+        let circle = getAfter(/databases/$(database)/documents/circles/$(d.circleId)).data;
+        return d.keys().hasOnly(['circleId', 'uid', 'name', 'color', 'code', 'weekKey', 'weekCount'])
+          && d.uid == request.auth.uid
+          && memberId == d.circleId + '_' + d.uid
+          && d.code == circle.code
+          && d.weekCount == 0
+          && shortText(d.name, 30)
+          && !exists(/databases/$(database)/documents/blocked_users/$(circle.ownerId + '_' + d.uid));
+      }
+    }
+
+    match /blocked_users/{docId} {
+      allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      allow create, update: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && docId == request.auth.uid + '_' + request.resource.data.targetUid
+        && shortText(request.resource.data.name, 30);
+      allow delete: if signedIn() && docId.split('_')[0] == request.auth.uid;
+    }
+
+    // Write-only from the app; reviewed with admin tooling.
+    match /reports/{reportId} {
+      allow create: if signedIn() && isMember(request.resource.data.circleId)
+        && request.resource.data.keys().hasOnly(['circleId', 'targetUid', 'reason', 'reporterId', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && shortText(request.resource.data.reason, 80);
+    }
+
+    // Public challenge submissions (no UI yet). Nobody but moderators can approve.
+    match /challenges/{challengeId} {
+      allow read: if signedIn() && (resource.data.status == 'approved' || resource.data.authorId == request.auth.uid);
+      allow create: if social() && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && shortText(request.resource.data.title, 60) && shortText(request.resource.data.description, 280);
+    }
+
+    match /weekly_challenges/{id} { allow read: if signedIn(); }
+    match /achievements/{id} { allow read: if signedIn(); }
+
+    // Written only by Cloud Functions.
+    match /user_achievements/{docId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

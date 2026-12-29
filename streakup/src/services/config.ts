@@ -1,0 +1,16 @@
+// Public client configuration. Firebase web config values are identifiers, not secrets;
+// access is enforced by firestore.rules. Never put server keys in EXPO_PUBLIC_ variables.
+const env = {
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+};
+
+export const firebaseConfig =
+  env.apiKey && env.projectId && env.appId ? { ...env, apiKey: env.apiKey, projectId: env.projectId, appId: env.appId } : null;
+
+export const emulatorHost = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST;
+export const linkBaseUrl = process.env.EXPO_PUBLIC_LINK_BASE_URL;
