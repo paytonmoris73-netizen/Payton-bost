@@ -24,7 +24,7 @@ export const PLUS_FEATURES = {
   themes: { title: 'More themes', pitch: 'Emerald, Rose and Amber accents across the whole app.' },
   templates: { title: 'Premium routine templates', pitch: 'Ready-made Deep work, Exam prep and Weekly reset routines, steps included.' },
   sharing: { title: 'Unlimited shared lists', pitch: `Free shares up to ${FREE_SHARED_LISTS} lists at a time. Plus has no limit.` },
-  noAds: { title: 'No ads', pitch: 'Removes the promotion card from your dashboard.' },
+  noAds: { title: 'No ads', pitch: 'Removes the ad from your dashboard.' },
 } as const;
 export type PlusFeature = keyof typeof PLUS_FEATURES;
 

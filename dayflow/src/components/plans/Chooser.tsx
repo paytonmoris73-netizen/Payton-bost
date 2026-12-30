@@ -127,7 +127,7 @@ export function PlanChooser({ freeAction, intro }: { freeAction: { title: string
       <View style={s.card}>
         <Text style={[type.title, { color: colors.text }]}>Free</Text>
         <Text style={[type.title, { color: colors.textSoft }]}>$0<Text style={text.label}> forever</Text></Text>
-        <Text style={text.label}>A complete everyday organizer: tasks, calendar, notes, routines, reminders, sync and the on-device assistant. Includes a small promotion on the dashboard.</Text>
+        <Text style={text.label}>A complete everyday organizer: tasks, calendar, notes, routines, reminders, sync and the on-device assistant. Includes one small ad on the dashboard.</Text>
         <Button title={freeAction.title} variant="glass" onPress={freeAction.onPress} />
       </View>
 

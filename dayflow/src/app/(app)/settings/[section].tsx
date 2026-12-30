@@ -14,6 +14,7 @@ import { canAlert, clearSchedule, notificationsSupported, permissionGranted, req
 import { useActions } from '@/state/data';
 import { FREE_ACCENTS, usePlan, usePrefs, useSession } from '@/state/session';
 import { sendRating } from '@/services/usage';
+import { useAdPrivacyOptions } from '@/services/ads';
 import { colors, space, type AccentName } from '@/theme/tokens';
 import type { AssistantPrefs, BriefingKind, BriefingSection } from '@/types';
 
@@ -86,6 +87,7 @@ function Appearance() {
 }
 
 function Privacy() {
+  const adChoices = useAdPrivacyOptions();
   const { prefs, savePrefs } = usePrefs();
   const { eraseAll, exportAll } = useActions();
   const confirm = useConfirm();
@@ -125,8 +127,9 @@ function Privacy() {
     <>
       <Card>
         <Text style={text.heading}>Your data is private</Text>
-        <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. The assistant runs on your device and sends nothing to an AI service unless you switch on an external provider. Weather lookups send the chosen location, not your identity, to Open-Meteo. A copy is kept on this device for offline use and removed when you sign out.</Text>
+        <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. The assistant runs on your device and sends nothing to an AI service unless you switch on an external provider. Weather lookups send the chosen location, not your identity, to Open-Meteo. On phones, Free accounts may see a Google AdMob banner: it is not personalised, and Google receives technical details about the device to deliver it. Plus loads no ads. A copy is kept on this device for offline use and removed when you sign out.</Text>
       </Card>
+      {adChoices && <Button title="Ad privacy choices" variant="glass" onPress={adChoices} />}
       <Toggle label="Share usage counts" hint="Off by default. Counts how often upgrade screens, Plus features and ads are opened. No content, no ad targeting." value={prefs.analytics} onChange={(analytics) => savePrefs({ analytics })} />
       <Button title="Export my data" variant="glass" icon="download-outline" busy={busy} onPress={() => run(async () => { await Share.share({ message: await exportAll() }); })} />
       <Text style={[text.heading, { color: colors.danger, marginTop: space.lg }]}>Delete account</Text>

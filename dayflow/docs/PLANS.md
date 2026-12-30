@@ -8,7 +8,7 @@
 | Accent themes | Blue, Violet | Also Emerald, Rose, Amber |
 | Routine templates | Basic names | Also Deep work, Exam prep, Weekly reset with steps |
 | Shared lists | 3 at a time | Unlimited |
-| Dashboard promotion | One labelled card | None |
+| Ads | One labelled space on the dashboard | None |
 
 Prices, limits and sales copy are all in `src/config/plans.ts`. Add to it only what really exists.
 
@@ -20,7 +20,7 @@ entitlement record, the access gates and the billing interface are ready.
 **The gates are in the app.** They control what the screens offer. A modified app could bypass them; they protect no
 one else's data. Security rules do stop anyone from writing their own subscription record.
 
-**Not built:** home screen widgets, cloud AI, an ad network.
+**Not built:** home screen widgets, cloud AI.
 
 ## Turning on real subscriptions (costs money; not done)
 
@@ -55,8 +55,7 @@ States: `active`, `cancelled`, `grace`, `expired`, `free`. It only talks to the 
 
 ## Ads and analytics
 
-The one ad is DAYFLOW's own promotion, shown on the dashboard. No ad network, no tracking. Connecting a network
-needs a consent prompt first, plus the store privacy disclosures (and Apple's tracking prompt if it tracks).
+Free accounts have one ad space on the dashboard. See [ADS.md](ADS.md).
 
 Usage counts are **off unless switched on** (Settings → Privacy): how often upgrade screens, Plus features and ads
 are opened, plus an optional 1–5 rating, at `users/{uid}/metrics/usage`. Account numbers come from Firebase

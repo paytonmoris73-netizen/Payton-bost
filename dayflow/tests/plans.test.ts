@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { annualPerMonth, annualSaving, COMPARISON, PRICES } from '../src/config/plans';
+import { bannerUnit } from '../src/config/ads';
 import { planOf } from '../src/logic/entitlement';
 import { attempt, noStore, type PurchaseResult } from '../src/services/billing';
 
@@ -40,4 +41,12 @@ test('the advertised prices and essentials are right', () => {
   assert.equal(annualPerMonth(), '$3.33');
   assert.equal(annualSaving(), 44);
   for (const [, free] of COMPARISON[0].rows) assert.equal(free, true);
+});
+
+test('ads use test ids while developing, your own in release, and nothing if unset', () => {
+  const ids = { android: 'ca-app-pub-1/2', ios: '' };
+  assert.equal(bannerUnit('android', ids, true, 'TEST'), 'TEST');
+  assert.equal(bannerUnit('android', ids, false, 'TEST'), 'ca-app-pub-1/2');
+  assert.equal(bannerUnit('ios', ids, false, 'TEST'), null);
+  assert.equal(bannerUnit('web', ids, true, 'TEST'), null);
 });
