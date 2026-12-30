@@ -252,13 +252,10 @@ namespace ProjectWild.Creatures
             skull.Paint(v => Color.Lerp(shade, primary, Mathf.Clamp01(v.y * 1.6f + 0.7f)));
             head.Add(skull, Vector3.zero, new Vector3(hr * 2.24f, hr * 1.95f, hr * 2f), Color.white);
             Color mask = string.IsNullOrEmpty(d.belly) ? Color.Lerp(Color.white, primary, 0.15f) : Shape.Hex(d.belly);
-            head.Add(Shape.Ball(16, 10), new Vector3(0f, -hr * 0.06f, hr * 0.68f),
-                new Vector3(hr * 1.55f, hr * 1.4f, hr * 0.72f), mask);
-            head.Add(Shape.Ball(12, 8), new Vector3(0f, -hr * 0.34f, hr * 0.95f),
-                new Vector3(hr * 0.95f, hr * 0.72f, hr * 0.55f), mask);
-            for (int side = -1; side <= 1; side += 2)
-                head.Add(Shape.Ball(6, 4), new Vector3(side * hr * 0.08f, -hr * 0.44f, hr * 1.18f),
-                    new Vector3(0.012f, 0.016f, 0.01f), dark);
+            head.Add(Shape.Ball(18, 12), new Vector3(0f, -hr * 0.1f, hr * 0.62f),
+                new Vector3(hr * 1.75f, hr * 1.6f, hr * 0.85f), mask);
+            head.Add(Shape.Ball(14, 10), new Vector3(0f, -hr * 0.38f, hr * 0.88f),
+                new Vector3(hr * 1.1f, hr * 0.85f, hr * 0.65f), mask);
         }
 
         Transform Eye(Shape head, float side)
@@ -280,8 +277,8 @@ namespace ProjectWild.Creatures
         // Unit limb from y -0.5 to 0.5; scaled by thickness and length when posed.
         void Arm(Shape arm, float start, float end)
         {
-            var limb = Shape.Lathe(new[] { start * 0.3f, start * 0.56f, Mathf.Lerp(start, end, 0.6f) * 0.55f, end * 0.5f, end * 0.28f },
-                new[] { -0.55f, -0.42f, 0.1f, 0.34f, 0.55f }, 14);
+            var limb = Shape.Lathe(new[] { start * 0.32f, start * 0.6f, Mathf.Lerp(start, end, 0.5f) * 0.58f, end * 0.54f, end * 0.3f },
+                new[] { -0.55f, -0.4f, 0.1f, 0.36f, 0.55f }, 16);
             limb.Paint(v => Color.Lerp(shade, primary, Mathf.Clamp01(v.y + 0.7f)));
             arm.Add(limb, Vector3.zero, Vector3.one, Color.white);
         }
@@ -298,7 +295,7 @@ namespace ProjectWild.Creatures
         Transform Hand(float side)
         {
             var hand = Node(side < 0f ? "LeftHand" : "RightHand", root,
-                new Vector3(side * d.armLength, 0.02f, d.lean + 0.06f));
+                new Vector3(side * d.armLength * 0.85f, -0.02f, d.lean + 0.08f));
             BuildPaw(hand, d);
             return hand;
         }

@@ -15,37 +15,37 @@ namespace ProjectWild.EditorTools
             {
                 d.primary = "#4F8F27"; d.secondary = "#9BCB3C"; d.accent = "#8A5B2E"; d.glow = "#F2FFD9";
                 d.belly = "#D0E4B8";
-                d.bodyProfile = new[] { 0.15f, 0.24f, 0.29f, 0.30f, 0.26f, 0.12f };
-                d.bodyHeight = 0.44f; d.headRadius = 0.24f; d.eyeSize = 0.068f;
-                d.armThickness = 0.11f; d.armLength = 0.36f; d.lean = 0.03f; d.crestSize = 0.17f;
-                d.handSize = 0.14f;
+                d.bodyProfile = new[] { 0.17f, 0.27f, 0.32f, 0.33f, 0.29f, 0.14f };
+                d.bodyHeight = 0.48f; d.headRadius = 0.26f; d.eyeSize = 0.074f;
+                d.armThickness = 0.12f; d.armLength = 0.68f; d.lean = 0.03f; d.crestSize = 0.17f;
+                d.handSize = 0.16f;
             });
             var ember = Define("Ember", "Never stops moving.", CreatureKind.Ember, 0.12f, d =>
             {
                 d.primary = "#3B2521"; d.secondary = "#5C352A"; d.accent = "#FF7A14"; d.glow = "#FFA51F";
                 d.belly = "#7A6058";
-                d.bodyProfile = new[] { 0.15f, 0.24f, 0.29f, 0.30f, 0.26f, 0.12f };
-                d.bodyHeight = 0.44f; d.headRadius = 0.24f; d.eyeSize = 0.068f;
-                d.armThickness = 0.11f; d.armLength = 0.36f; d.lean = 0.03f; d.crestSize = 0.16f;
-                d.handSize = 0.14f;
+                d.bodyProfile = new[] { 0.17f, 0.27f, 0.32f, 0.33f, 0.29f, 0.14f };
+                d.bodyHeight = 0.48f; d.headRadius = 0.26f; d.eyeSize = 0.074f;
+                d.armThickness = 0.12f; d.armLength = 0.68f; d.lean = 0.03f; d.crestSize = 0.16f;
+                d.handSize = 0.16f;
             });
             var bubble = Define("Bubble", "Playful splash chaser.", CreatureKind.Bubble, 0.75f, d =>
             {
                 d.primary = "#1F7FE8"; d.secondary = "#63CFFF"; d.accent = "#A6ECFF"; d.glow = "#FFFFFF";
                 d.belly = "#C0DEF0";
-                d.bodyProfile = new[] { 0.15f, 0.24f, 0.29f, 0.30f, 0.26f, 0.12f };
-                d.bodyHeight = 0.44f; d.headRadius = 0.24f; d.eyeSize = 0.068f;
-                d.armThickness = 0.11f; d.armLength = 0.36f; d.lean = 0.03f; d.crestSize = 0.16f;
-                d.handSize = 0.14f;
+                d.bodyProfile = new[] { 0.17f, 0.27f, 0.32f, 0.33f, 0.29f, 0.14f };
+                d.bodyHeight = 0.48f; d.headRadius = 0.26f; d.eyeSize = 0.074f;
+                d.armThickness = 0.12f; d.armLength = 0.68f; d.lean = 0.03f; d.crestSize = 0.16f;
+                d.handSize = 0.16f;
             });
             var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
             {
                 d.primary = "#6632B6"; d.secondary = "#9A54E0"; d.accent = "#A869EC"; d.glow = "#F6DDFF";
                 d.belly = "#CFC9DA";
-                d.bodyProfile = new[] { 0.15f, 0.24f, 0.29f, 0.30f, 0.26f, 0.12f };
-                d.bodyHeight = 0.44f; d.headRadius = 0.24f; d.eyeSize = 0.068f;
-                d.armThickness = 0.11f; d.armLength = 0.36f; d.lean = 0.03f; d.crestSize = 0.15f;
-                d.handSize = 0.14f;
+                d.bodyProfile = new[] { 0.17f, 0.27f, 0.32f, 0.33f, 0.29f, 0.14f };
+                d.bodyHeight = 0.48f; d.headRadius = 0.26f; d.eyeSize = 0.074f;
+                d.armThickness = 0.12f; d.armLength = 0.68f; d.lean = 0.03f; d.crestSize = 0.15f;
+                d.handSize = 0.16f;
             });
 
             var all = new[] { moss, ember, bubble, zip };
