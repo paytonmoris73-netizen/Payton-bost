@@ -30,6 +30,8 @@ namespace ProjectWild.Creatures
         public string secondary = "#8FC43F";
         public string accent = "#8A6235";
         public string glow = "#F4FFE8";
+        [Tooltip("Soft belly patch colour. Empty uses the secondary colour.")]
+        public string belly = "";
 
         [Header("Materials")]
         public Material surface;   // white tint: colour comes from the vertices

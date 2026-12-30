@@ -245,13 +245,14 @@ namespace ProjectWild.Creatures
                 float t = Mathf.Clamp01(v.y / d.bodyHeight);
                 torso.V[i] = new Vector3(v.x, v.y, v.z * 0.85f + d.lean * t);
             }
-            // The belly is painted on, so it can never sink inside the body.
+            // The belly is painted on, so it can never sink inside the body. A big soft oval, GT style.
+            Color bellyColor = string.IsNullOrEmpty(d.belly) ? secondary : Shape.Hex(d.belly);
             torso.Paint(v =>
             {
                 float t = Mathf.Clamp01(v.y / d.bodyHeight);
                 float front = (v.z - d.lean * t) / Mathf.Max(Radius(t) * 0.85f, 0.01f);
-                float belly = Mathf.Clamp01((front - 0.45f) * 3f) * Mathf.Clamp01((0.8f - t) * 5f);
-                return Color.Lerp(Color.Lerp(shade, primary, t * 1.4f), secondary, belly);
+                float belly = Mathf.Clamp01((front - 0.3f) * 2.6f) * Mathf.Clamp01((0.86f - t) * 4.5f);
+                return Color.Lerp(Color.Lerp(shade, primary, t * 1.4f), bellyColor, belly);
             });
             body.Add(torso, Vector3.zero, Vector3.one, Color.white);
         }
@@ -278,9 +279,12 @@ namespace ProjectWild.Creatures
             var eye = Node("Eye", Head, Scalp(side * 25f, 1f, 0.004f));
             eye.localRotation = rotation;
             var glowShape = new Shape();
-            glowShape.Add(Shape.Ball(10, 6), Vector3.zero, new Vector3(size * 2f, size * 2.1f, hr * 0.16f), glow);
-            glowShape.Add(Shape.Ball(6, 4), new Vector3(-side * size * 0.25f, size * 0.35f, hr * 0.085f),
-                new Vector3(size * 0.45f, size * 0.45f, 0.006f), Color.white);
+            glowShape.Add(Shape.Ball(10, 6), Vector3.zero, new Vector3(size * 2f, size * 2.1f, hr * 0.16f), glow);  // bright eye
+            // A big dark pupil, looking a touch down and in, so the eye reads as an eye, not a blank light.
+            glowShape.Add(Shape.Ball(9, 6), new Vector3(side * size * 0.06f, -size * 0.2f, hr * 0.085f),
+                new Vector3(size * 1.15f, size * 1.3f, 0.012f), dark);
+            glowShape.Add(Shape.Ball(6, 4), new Vector3(-side * size * 0.28f, size * 0.25f, hr * 0.11f),
+                new Vector3(size * 0.42f, size * 0.42f, 0.006f), Color.white);                                      // catchlight
             Render(eye, glowShape, d.emissive);
             return eye;
         }
@@ -506,35 +510,20 @@ namespace ProjectWild.Creatures
             }
         }
 
-        /// <summary>Huge ears, cheek ruff, back spines, striped tail.</summary>
+        /// <summary>A round, soft critter: small rounded ears, grey belly, nothing spiky. The cuddly one.</summary>
         void Zip(Shape body, Shape head)
         {
-            var tuft = Shape.Lathe(new[] { 0.5f, 0.3f, 0.01f }, new[] { 0f, 0.45f, 1f }, 6);
-            for (int side = -1; side <= 1; side += 2)
-                for (int i = 0; i < 4; i++)
-                {
-                    Vector3 at = Scalp(side * (70f + i * 6f), -12f - i * 11f, -0.025f);
-                    head.Add(tuft, at, Quaternion.FromToRotation(Vector3.up, new Vector3(side, -0.25f - i * 0.2f, -0.2f).normalized),
-                        new Vector3(0.05f, 0.11f - i * 0.012f, 0.03f), i % 2 == 0 ? primary : secondary);
-                }
-            for (int i = 0; i < 7; i++)
-                body.Add(tuft, Skin(270f, 0.95f - i * 0.11f, -0.02f), Quaternion.Euler(-70f - i * 6f, 0f, 0f),
-                    new Vector3(0.035f, 0.14f - i * 0.009f, 0.05f), accent);
-            for (int i = -3; i <= 3; i++)
-                body.Add(tuft, Skin(90f + i * 17f, 0.82f - Mathf.Abs(i) * 0.012f, -0.025f), Quaternion.Euler(160f, i * -12f, 0f),
-                    new Vector3(0.07f, 0.11f, 0.035f), secondary);
-            var tail = Shape.Tube(new[] { Skin(270f, 0.2f, -0.02f), new Vector3(0f, 0.05f, -0.36f), new Vector3(0.14f, 0.24f, -0.5f),
-                new Vector3(0.2f, 0.48f, -0.43f), new Vector3(0.18f, 0.6f, -0.3f) }, new[] { 0.055f, 0.045f, 0.06f, 0.065f, 0.004f }, 10);
-            tail.Paint(v => (int)((v.y - v.z) * 14f) % 2 == 0 && v.y > 0.12f ? accent : primary);
-            body.Add(tail, Vector3.zero, Vector3.one, Color.white);
-            var ear = Shape.Lathe(new[] { 0.22f, 0.5f, 0.4f, 0.2f, 0.005f }, new[] { 0f, 0.22f, 0.5f, 0.77f, 1f }, 12);
+            // Small rounded ears that sit on top of the head, dark outside with a soft inner.
+            var ear = Shape.Lathe(new[] { 0.5f, 0.46f, 0.3f, 0.09f }, new[] { 0f, 0.4f, 0.75f, 1f }, 12);
+            Color innerEar = Color.Lerp(primary, Shape.Hex("#F0C7E8"), 0.5f);
             for (int i = 0; i < 2; i++)
             {
                 float side = i * 2 - 1, s = d.crestSize;
                 var shape = new Shape();
-                var tilt = Quaternion.Euler(-8f, 0f, -side * 34f);
-                shape.Add(ear, Vector3.zero, tilt, new Vector3(s * 1.05f, s * 2.6f, s * 0.35f), primary);
-                shape.Add(ear, tilt * new Vector3(0f, s * 0.25f, s * 0.11f), tilt, new Vector3(s * 0.65f, s * 1.9f, s * 0.16f), accent);
+                var tilt = Quaternion.Euler(-14f, side * 6f, -side * 20f);
+                shape.Add(ear, Vector3.zero, tilt, new Vector3(s * 1.05f, s * 1.5f, s * 0.68f), primary);
+                shape.Add(ear, tilt * new Vector3(0f, s * 0.12f, s * 0.26f), tilt,
+                    new Vector3(s * 0.56f, s * 0.9f, s * 0.3f), innerEar);
                 Render(Crest[i], shape, d.surface);
             }
         }

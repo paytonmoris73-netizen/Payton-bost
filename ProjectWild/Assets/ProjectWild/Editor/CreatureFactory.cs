@@ -30,9 +30,11 @@ namespace ProjectWild.EditorTools
             });
             var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
             {
-                d.primary = "#5A2AA8"; d.secondary = "#8B48D8"; d.accent = "#CE6BFF"; d.glow = "#F6DDFF";
-                d.bodyProfile = new[] { 0.07f, 0.13f, 0.15f, 0.19f, 0.21f, 0.11f };
-                d.headRadius = 0.195f; d.armThickness = 0.08f; d.armLength = 0.4f; d.lean = 0.11f; d.crestSize = 0.16f;
+                d.primary = "#5A2AA8"; d.secondary = "#8B48D8"; d.accent = "#9A5BE0"; d.glow = "#F6DDFF";
+                d.belly = "#CFC9DA";   // soft grey belly, like the reference
+                d.bodyProfile = new[] { 0.11f, 0.2f, 0.26f, 0.29f, 0.28f, 0.14f };   // round and chunky
+                d.bodyHeight = 0.48f; d.headRadius = 0.225f; d.eyeSize = 0.062f;
+                d.armThickness = 0.09f; d.armLength = 0.4f; d.lean = 0.08f; d.crestSize = 0.15f;
             });
 
             var all = new[] { moss, ember, bubble, zip };
