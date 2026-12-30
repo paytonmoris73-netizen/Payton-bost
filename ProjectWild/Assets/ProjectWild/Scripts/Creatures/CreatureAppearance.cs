@@ -513,17 +513,18 @@ namespace ProjectWild.Creatures
         /// <summary>A round, soft critter: small rounded ears, grey belly, nothing spiky. The cuddly one.</summary>
         void Zip(Shape body, Shape head)
         {
-            // Small rounded ears that sit on top of the head, dark outside with a soft inner.
-            var ear = Shape.Lathe(new[] { 0.5f, 0.46f, 0.3f, 0.09f }, new[] { 0f, 0.4f, 0.75f, 1f }, 12);
+            // Small, upright, rounded ears sitting close on top of the head: dark outside, soft inner.
+            var ear = Shape.Lathe(new[] { 0.42f, 0.5f, 0.44f, 0.2f }, new[] { 0f, 0.35f, 0.72f, 1f }, 12);
             Color innerEar = Color.Lerp(primary, Shape.Hex("#F0C7E8"), 0.5f);
             for (int i = 0; i < 2; i++)
             {
                 float side = i * 2 - 1, s = d.crestSize;
                 var shape = new Shape();
-                var tilt = Quaternion.Euler(-14f, side * 6f, -side * 20f);
-                shape.Add(ear, Vector3.zero, tilt, new Vector3(s * 1.05f, s * 1.5f, s * 0.68f), primary);
-                shape.Add(ear, tilt * new Vector3(0f, s * 0.12f, s * 0.26f), tilt,
-                    new Vector3(s * 0.56f, s * 0.9f, s * 0.3f), innerEar);
+                var tilt = Quaternion.Euler(-9f, side * 4f, -side * 12f);
+                Vector3 at = new Vector3(-side * s * 0.1f, 0f, s * 0.14f);   // a touch inward and forward
+                shape.Add(ear, at, tilt, new Vector3(s * 1.0f, s * 1.62f, s * 0.6f), primary);
+                shape.Add(ear, at + tilt * new Vector3(0f, s * 0.1f, s * 0.24f), tilt,
+                    new Vector3(s * 0.54f, s * 1.0f, s * 0.28f), innerEar);
                 Render(Crest[i], shape, d.surface);
             }
         }
