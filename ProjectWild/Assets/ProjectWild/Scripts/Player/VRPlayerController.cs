@@ -99,7 +99,9 @@ namespace ProjectWild.Player
             Vector3 headMove = transform.rotation * (headLocal - lastHeadLocal);
             lastHeadLocal = headLocal;
             // A tracking jump (headset removed, recentre) must not move the body.
-            if (headMove.sqrMagnitude > 0.25f) { headMove = Vector3.zero; Simulator.ReleaseContacts(); }
+            // Threshold scales with dt so a fast but legitimate head turn at low FPS isn't rejected.
+            float maxHeadMove = Mathf.Max(0.5f, dt * 8f);
+            if (headMove.sqrMagnitude > maxHeadMove * maxHeadMove) { headMove = Vector3.zero; Simulator.ReleaseContacts(); }
 
             Simulator.Step(dt, headMove, Input(leftHand), Input(rightHand));
             climbing.Observe(Simulator, leftHand, rightHand);

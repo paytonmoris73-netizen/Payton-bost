@@ -65,10 +65,17 @@ class BoxWorld : ICollisionWorld
     public bool Depenetrate(Vector3 a, Vector3 b, float radius, out Vector3 push)
     {
         push = Vector3.zero;
-        foreach (var box in boxes)
+        // Multiple passes so pushing out of one box doesn't leave us inside another.
+        for (int pass = 0; pass < 3; pass++)
         {
-            float d = Distance(box, a + push, b + push, out _, out var normal);
-            if (d > 1e-5f && d < radius) push += normal * (radius - d);
+            Vector3 passPush = Vector3.zero;
+            foreach (var box in boxes)
+            {
+                float d = Distance(box, a + push + passPush, b + push + passPush, out _, out var normal);
+                if (d > 1e-5f && d < radius) passPush += normal * (radius - d + 0.0005f);
+            }
+            if (passPush == Vector3.zero) break;
+            push += passPush;
         }
         return push != Vector3.zero;
     }

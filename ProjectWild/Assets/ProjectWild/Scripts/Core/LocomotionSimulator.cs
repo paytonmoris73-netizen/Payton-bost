@@ -32,6 +32,11 @@ namespace ProjectWild.Core
         public const float MaxStep = 1f / 90f;
         const float Skin = 0.005f;
         const int HistorySize = 64;
+        const int MaxSlideIterations = 6;
+        const int MaxDepenetrationPasses = 4;
+        const float MaxDepenetrationPush = 0.25f;
+        const float GroundSnapDistance = 0.12f;
+        const float WallFriction = 0.85f;
 
         public readonly LocomotionSettings settings;
         readonly ICollisionWorld world;
@@ -122,7 +127,7 @@ namespace ProjectWild.Core
 
         void SubStep(float dt, Vector3 headMove, HandInput left, HandInput right)
         {
-            stepDt = frameDt;
+            stepDt = dt;
             Head = MoveBody(Head, headMove, out _);
 
             bool wasSupported = Supported;
@@ -184,7 +189,8 @@ namespace ProjectWild.Core
         {
             HandState hand = hands[i];
             // Tracking glitches and reacquisition must not drag the body: drop the hand and start again.
-            bool jumped = hand.initialised && (input.offset - lastOffset[i]).magnitude > settings.maxHandSpeed * stepDt + 0.15f;
+            // Use frameDt here because the hand input is the same across all sub-steps within one frame.
+            bool jumped = hand.initialised && (input.offset - lastOffset[i]).magnitude > settings.maxHandSpeed * frameDt + 0.15f;
             lastOffset[i] = input.offset;
             if (jumped)
             {
@@ -335,13 +341,38 @@ namespace ProjectWild.Core
             {
                 float into = -Vector3.Dot(v, blocked);
                 if (into > 0f) v += blocked * into;
+                // Friction along walls (not floors) so the player doesn't ride them at full speed.
+                if (!IsWalkable(blocked))
+                    v = Vector3.Lerp(v, Vector3.ProjectOnPlane(v, blocked), 1f - WallFriction);
             }
-            // Never gain speed from collision resolution.
-            Vector3 actual = (Head - before) / dt;
-            if (actual.magnitude > settings.terminalSpeed) Head = before;
+            // Clamp velocity to what actually happened, preventing explosion from collision resolution.
+            Vector3 actualMove = Head - before;
+            float actualSpeed = actualMove.magnitude / dt;
+            if (actualSpeed > settings.terminalSpeed)
+            {
+                Head = before + actualMove.normalized * (settings.terminalSpeed * dt);
+                v = Vector3.ClampMagnitude(v, settings.terminalSpeed);
+            }
             Velocity = v;
+
+            // Ground snapping: if we were grounded and moving downhill, snap to the floor
+            // so the player doesn't bounce off every small bump.
+            bool wasGrounded = Grounded;
             Grounded = v.y <= 0.5f && ProbeGround();
-            // A hand that only brushes a surface then averages in the flight speed instead of erasing it.
+            if (!Grounded && wasGrounded && v.y <= 0f && v.y > -2f)
+            {
+                Vector3 drop = Vector3.down * settings.bodyDrop;
+                if (world.Cast(Head, Head + drop, settings.bodyRadius * 0.95f, Vector3.down,
+                        GroundSnapDistance, out CastHit snapHit) && IsWalkable(snapHit.normal))
+                {
+                    Head += Vector3.down * Mathf.Max(0f, snapHit.distance - Skin);
+                    Grounded = true;
+                    groundSurface = snapHit.surface;
+                    groundNormal = snapHit.normal;
+                    if (v.y < 0f) v.y = 0f;
+                    Velocity = v;
+                }
+            }
             Record(Head - before, dt);
         }
 
@@ -360,7 +391,10 @@ namespace ProjectWild.Core
             Head = MoveBody(Head, wantedHead - Head, out Vector3 blocked);
             if (blocked != Vector3.zero)
             {
-                swingVelocity = Vector3.zero;
+                // Damp rather than zero so small collisions don't freeze the swing.
+                float into = -Vector3.Dot(swingVelocity, blocked);
+                if (into > 0f) swingVelocity += blocked * into;
+                swingVelocity *= 0.5f;
                 next = Head + Clamp(input.offset);
                 next = swing.pivot + (next - swing.pivot).normalized * swing.length;
             }
@@ -417,7 +451,8 @@ namespace ProjectWild.Core
         {
             touched = false;
             hit = default;
-            if (world.Depenetrate(from, from, settings.handRadius, out Vector3 push)) from += push;
+            if (world.Depenetrate(from, from, settings.handRadius, out Vector3 push))
+                from += push;
             Vector3 delta = to - from;
             float distance = delta.magnitude;
             if (distance < 1e-6f) return from;
@@ -427,13 +462,14 @@ namespace ProjectWild.Core
             return from + dir * Mathf.Max(0f, hit.distance - Skin);
         }
 
-        /// <summary>Collide and slide for the body capsule.</summary>
+        /// <summary>Collide and slide for the body capsule. Iterates enough to handle corners and thin walls.</summary>
         Vector3 MoveBody(Vector3 head, Vector3 delta, out Vector3 blockedNormal)
         {
             blockedNormal = Vector3.zero;
             Vector3 drop = Vector3.down * settings.bodyDrop;
             float radius = settings.bodyRadius;
-            for (int i = 0; i < 4; i++)
+            Vector3 firstNormal = Vector3.zero;
+            for (int i = 0; i < MaxSlideIterations; i++)
             {
                 float distance = delta.magnitude;
                 if (distance < 1e-6f) break;
@@ -445,18 +481,43 @@ namespace ProjectWild.Core
                 }
                 float travel = Mathf.Max(0f, hit.distance - Skin);
                 head += dir * Mathf.Min(travel, distance);
-                delta = Vector3.ProjectOnPlane(dir * Mathf.Max(0f, distance - travel), hit.normal);
+                Vector3 remainder = dir * Mathf.Max(0f, distance - travel);
+                // On the second blocked normal, crease: project onto the line where the two planes meet
+                // so the player slides along inside corners instead of getting stuck.
+                if (i > 0 && firstNormal != Vector3.zero)
+                {
+                    Vector3 crease = Vector3.Cross(firstNormal, hit.normal);
+                    if (crease.sqrMagnitude > 1e-6f)
+                    {
+                        crease.Normalize();
+                        delta = crease * Vector3.Dot(remainder, crease);
+                    }
+                    else delta = Vector3.zero; // two opposing walls: stop
+                }
+                else
+                {
+                    delta = Vector3.ProjectOnPlane(remainder, hit.normal);
+                    firstNormal = hit.normal;
+                }
                 blockedNormal = hit.normal;
             }
-            if (world.Depenetrate(head, head + drop, radius, out Vector3 push))
-                head += Vector3.ClampMagnitude(push, 0.1f);
+            // Iterative depenetration: multiple passes to handle overlapping with several colliders at once.
+            for (int p = 0; p < MaxDepenetrationPasses; p++)
+            {
+                if (!world.Depenetrate(head, head + drop, radius, out Vector3 push)) break;
+                push = Vector3.ClampMagnitude(push, MaxDepenetrationPush);
+                head += push;
+                if (push.sqrMagnitude < 1e-8f) break;
+            }
             return head;
         }
 
         bool ProbeGround()
         {
             Vector3 drop = Vector3.down * settings.bodyDrop;
-            if (world.Cast(Head, Head + drop, settings.bodyRadius * 0.95f, Vector3.down, 0.06f, out CastHit hit)
+            // Slightly inset radius so edges don't falsely detect ground on walls.
+            // Probe distance covers skin + small steps so grounded state is stable.
+            if (world.Cast(Head, Head + drop, settings.bodyRadius * 0.9f, Vector3.down, 0.08f, out CastHit hit)
                 && IsWalkable(hit.normal))
             {
                 groundSurface = hit.surface;

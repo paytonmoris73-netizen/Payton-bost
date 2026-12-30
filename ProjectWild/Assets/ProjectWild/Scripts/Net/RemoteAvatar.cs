@@ -14,6 +14,7 @@ namespace ProjectWild.Net
         int count, newest = -1;
         float playback;
         WildCreature creature;
+        bool placed;
 
         void Awake() => creature = GetComponent<WildCreature>();
 
@@ -47,8 +48,20 @@ namespace ProjectWild.Net
             if (look == null || look.Head == null) return;
             Vector3 head = Vector3.Lerp(from.head, to.head, t);
             Quaternion headRotation = Quaternion.Slerp(from.headRotation, to.headRotation, t);
+            // On the very first placement, teleport directly; afterwards, the buffer handles smoothing.
+            if (!placed)
+            {
+                transform.position = head - look.Head.localPosition;
+                placed = true;
+            }
+            else
+            {
+                Vector3 offset = head - look.Head.position;
+                // Clamp so a late/stale snapshot can't fling the avatar across the map.
+                if (offset.sqrMagnitude > 25f) offset = offset.normalized * 5f;
+                transform.position += offset;
+            }
             transform.rotation = Quaternion.Euler(0f, headRotation.eulerAngles.y, 0f);
-            transform.position += head - look.Head.position;
             look.Head.rotation = headRotation;
             look.LeftHand.SetPositionAndRotation(Vector3.Lerp(from.leftHand, to.leftHand, t),
                 Quaternion.Slerp(from.leftRotation, to.leftRotation, t));

@@ -57,18 +57,29 @@ namespace ProjectWild.Player
         public bool Depenetrate(Vector3 a, Vector3 b, float radius, out Vector3 push)
         {
             push = Vector3.zero;
-            int n = Physics.OverlapCapsuleNonAlloc(a, b, radius, overlaps, solidLayers, QueryTriggerInteraction.Ignore);
-            if (n == 0) return false;
+            Vector3 diff = a - b;
+            float height = diff.magnitude + radius * 2f;
+            Quaternion rotation = diff.sqrMagnitude < 1e-8f ? Quaternion.identity : Quaternion.FromToRotation(Vector3.up, diff);
             probe.radius = radius;
-            probe.height = (a - b).magnitude + radius * 2f;
-            Quaternion rotation = a == b ? Quaternion.identity : Quaternion.FromToRotation(Vector3.up, a - b);
-            Vector3 centre = (a + b) * 0.5f;
-            for (int i = 0; i < n; i++)
+            probe.height = height;
+            probe.direction = 1; // Y axis
+            // Multiple passes: pushing out of one collider can push into another.
+            for (int pass = 0; pass < 3; pass++)
             {
-                Collider other = overlaps[i];
-                if (Physics.ComputePenetration(probe, centre + push, rotation, other, other.transform.position,
-                        other.transform.rotation, out Vector3 direction, out float distance))
-                    push += direction * distance;
+                int n = Physics.OverlapCapsuleNonAlloc(a + push, b + push, radius, overlaps, solidLayers, QueryTriggerInteraction.Ignore);
+                if (n == 0) break;
+                Vector3 centre = (a + b) * 0.5f + push;
+                Vector3 passPush = Vector3.zero;
+                for (int i = 0; i < n; i++)
+                {
+                    Collider other = overlaps[i];
+                    if (other == probe) continue;
+                    if (Physics.ComputePenetration(probe, centre + passPush, rotation, other, other.transform.position,
+                            other.transform.rotation, out Vector3 direction, out float distance))
+                        passPush += direction * (distance + 0.001f);
+                }
+                if (passPush.sqrMagnitude < 1e-10f) break;
+                push += passPush;
             }
             return push.sqrMagnitude > 1e-10f;
         }
