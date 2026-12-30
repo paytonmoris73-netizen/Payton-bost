@@ -431,7 +431,7 @@ namespace ProjectWild.Creatures
             into.Add(flame, Vector3.zero, Vector3.one, Color.white);
         }
 
-        /// <summary>Smooth and glossy, with bulb antennae, side fins, freckles and drifting bubbles.</summary>
+        /// <summary>Smooth and glossy, with bulb antennae, freckles and drifting bubbles.</summary>
         void Bubble(Shape body, Shape bodyGlow, Shape head)
         {
             float hr = d.headRadius;
@@ -453,8 +453,6 @@ namespace ProjectWild.Creatures
             for (int i = 0; i < 7; i++)
                 bodyGlow.Add(Shape.Ball(10, 6), new Vector3((i % 2 == 0 ? 1f : -1f) * Next(0.3f, 0.45f), d.bodyHeight * Next(0.7f, 1.7f), Next(-0.2f, 0.05f)),
                     Vector3.one * Next(0.025f, 0.065f), accent);
-            body.Add(Shape.Tube(new[] { Skin(270f, 0.2f, -0.02f), Skin(270f, 0.15f, 0.14f), Skin(270f, 0.45f, 0.24f) },
-                new[] { 0.07f, 0.045f, 0.004f }, 10), Vector3.zero, Vector3.one, primary);
             for (int i = 0; i < 2; i++)
             {
                 float side = i * 2 - 1, s = d.crestSize;
