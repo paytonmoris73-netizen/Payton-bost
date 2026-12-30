@@ -45,35 +45,27 @@ namespace ProjectWild.Creatures
             var body = new Shape();
             var bodyGlow = new Shape();
             Torso(body);
-            Legs(body);
 
             float hr = d.headRadius;
-            Head = Node("Head", root, new Vector3(0f, d.bodyHeight + hr * 0.55f, d.lean + 0.04f));
+            Head = Node("Head", root, new Vector3(0f, d.bodyHeight + hr * 0.48f, d.lean + 0.02f));
             var head = new Shape();
             var headGlow = new Shape();
             Skull(head);
             LeftEye = Eye(head, -1f);
             RightEye = Eye(head, 1f);
-            Mouth = Node("Mouth", Head, new Vector3(0f, -hr * 0.42f, hr * 0.98f));
+            Mouth = Node("Mouth", Head, new Vector3(0f, -hr * 0.52f, hr * 1.08f));
             var smile = new Shape();
-            smile.Add(Shape.Tube(new[] { new Vector3(-hr * 0.2f, hr * 0.03f, -hr * 0.04f), new Vector3(0f, -hr * 0.03f, 0f),
-                new Vector3(hr * 0.2f, hr * 0.03f, -hr * 0.04f) }, new[] { 0.002f, hr * 0.035f, 0.002f }),
+            smile.Add(Shape.Tube(new[] { new Vector3(-hr * 0.14f, hr * 0.02f, -hr * 0.03f), new Vector3(0f, -hr * 0.02f, 0f),
+                new Vector3(hr * 0.14f, hr * 0.02f, -hr * 0.03f) }, new[] { 0.002f, hr * 0.03f, 0.002f }),
                 Vector3.zero, Vector3.one, dark);
             Render(Mouth, smile, d.surface);
 
-            // Rosy cheeks: the warm, friendly look the whole family shares.
-            Color blush = Color.Lerp(primary, Shape.Hex("#FF8CA6"), 0.72f);
-            LeftCheek = Cheek(-1f, blush);
-            RightCheek = Cheek(1f, blush);
-
-            // The open mouth and tongue, built full then closed to nothing. The voice opens them
-            // by growing the geometry back, so the mouth never fades: at silence it is simply not there.
-            Tongue = Node("MouthOpen", Head, new Vector3(0f, -hr * 0.46f, hr * 0.9f));
+            Tongue = Node("MouthOpen", Head, new Vector3(0f, -hr * 0.56f, hr * 1.02f));
             var open = new Shape();
-            open.Add(Shape.Ball(10, 6), new Vector3(0f, 0f, -hr * 0.12f),
-                new Vector3(hr * 0.5f, hr * 0.44f, hr * 0.5f), Shape.Hex("#37121F"));          // dark cavity
-            open.Add(Shape.Ball(8, 5), new Vector3(0f, -hr * 0.13f, hr * 0.06f),
-                new Vector3(hr * 0.34f, hr * 0.15f, hr * 0.42f), Shape.Hex("#E8738A"));         // tongue
+            open.Add(Shape.Ball(10, 6), new Vector3(0f, 0f, -hr * 0.1f),
+                new Vector3(hr * 0.42f, hr * 0.38f, hr * 0.42f), Shape.Hex("#37121F"));
+            open.Add(Shape.Ball(8, 5), new Vector3(0f, -hr * 0.12f, hr * 0.06f),
+                new Vector3(hr * 0.3f, hr * 0.13f, hr * 0.38f), Shape.Hex("#E8738A"));
             Render(Tongue, open, d.surface);
 
             Crest = new[] { Node("Crest", Head, new Vector3(-hr * 0.55f, hr * 0.72f, -hr * 0.05f)),
@@ -82,8 +74,8 @@ namespace ProjectWild.Creatures
             var upperArm = new Shape();
             var foreArm = new Shape();
             var armGlow = new Shape();
-            Arm(upperArm, 0.55f, 0.85f);
-            Arm(foreArm, 0.62f, 1.25f);
+            Arm(upperArm, 0.65f, 0.9f);
+            Arm(foreArm, 0.7f, 1.1f);
 
             switch (d.kind)
             {
@@ -98,10 +90,10 @@ namespace ProjectWild.Creatures
             Render(Node("Skull", Head, Vector3.zero), head, d.surface);
             Render(Node("HeadGlow", Head, Vector3.zero), headGlow, d.emissive);
 
-            float shoulderY = d.bodyHeight * 0.8f;
-            float shoulderX = Radius(0.8f) * 0.95f;
-            leftShoulder = new Vector3(-shoulderX, shoulderY, d.lean * 0.8f);
-            rightShoulder = new Vector3(shoulderX, shoulderY, d.lean * 0.8f);
+            float shoulderY = d.bodyHeight * 0.58f;
+            float shoulderX = Radius(0.58f) * 0.95f;
+            leftShoulder = new Vector3(-shoulderX, shoulderY, d.lean * 0.5f);
+            rightShoulder = new Vector3(shoulderX, shoulderY, d.lean * 0.5f);
             LeftHand = Hand(-1f);
             RightHand = Hand(1f);
             var upperMesh = upperArm.ToMesh("UpperArm");
@@ -118,9 +110,9 @@ namespace ProjectWild.Creatures
             }
             faceEyeRest = LeftEye.localScale;
             faceMouthRest = Mouth.localScale;
-            faceCheekRest = LeftCheek.localScale;
+            faceCheekRest = Vector3.one;
             faceHeadRest = Head.localRotation;
-            Tongue.localScale = Vector3.zero;   // closed until the voice opens it
+            Tongue.localScale = Vector3.zero;
 
             StretchArms();
         }
@@ -143,15 +135,11 @@ namespace ProjectWild.Creatures
             if (RightEye != null) RightEye.localScale = eye;
 
             if (Mouth != null)
-                Mouth.localScale = new Vector3(faceMouthRest.x * (1f + 0.35f * l),
-                                               faceMouthRest.y * (1f + 2.2f * open), faceMouthRest.z);
+                Mouth.localScale = new Vector3(faceMouthRest.x * (1f + 0.4f * l),
+                                               faceMouthRest.y * (1f + 2.5f * open), faceMouthRest.z);
             if (Tongue != null) Tongue.localScale = faceTongueRest * open;
 
-            var cheek = faceCheekRest * (1f + 0.55f * l);
-            if (LeftCheek != null) LeftCheek.localScale = cheek;
-            if (RightCheek != null) RightCheek.localScale = cheek;
-
-            Head.localRotation = faceHeadRest * Quaternion.Euler(-13f * l, 0f, 0f);
+            Head.localRotation = faceHeadRest * Quaternion.Euler(-10f * l, 0f, 0f);
         }
 
         /// <summary>A soft rosy disc on one cheek.</summary>
@@ -262,29 +250,24 @@ namespace ProjectWild.Creatures
             float hr = d.headRadius;
             var skull = Shape.Ball(22, 14);
             skull.Paint(v => Color.Lerp(shade, primary, Mathf.Clamp01(v.y * 1.6f + 0.7f)));
-            head.Add(skull, Vector3.zero, new Vector3(hr * 2.24f, hr * 1.9f, hr * 2f), Color.white);
-            // Brow ridge gives the face its determined look.
-            for (int side = -1; side <= 1; side += 2)
-                head.Add(Shape.Tube(new[] { Scalp(side * 6f, 16f, 0f), Scalp(side * 26f, 25f, 0.012f), Scalp(side * 52f, 24f, 0f) },
-                    new[] { 0.004f, hr * 0.1f, 0.004f }, 8), Vector3.zero, Vector3.one, shade);
+            head.Add(skull, Vector3.zero, new Vector3(hr * 2.24f, hr * 1.95f, hr * 2f), Color.white);
+            Color mask = string.IsNullOrEmpty(d.belly) ? Color.Lerp(Color.white, primary, 0.15f) : Shape.Hex(d.belly);
+            head.Add(Shape.Ball(20, 14), new Vector3(0f, -hr * 0.15f, hr * 0.65f),
+                new Vector3(hr * 1.8f, hr * 1.7f, hr * 0.9f), mask);
         }
 
-        /// <summary>Large glowing eyes in dark sockets are the family trait shared by every WILD.</summary>
         Transform Eye(Shape head, float side)
         {
             float hr = d.headRadius, size = d.eyeSize;
-            var rotation = Quaternion.Euler(-3f, side * 24f, side * 14f);
-            Vector3 centre = Scalp(side * 25f, 1f, -0.012f);
-            head.Add(Shape.Ball(10, 6), centre, rotation, new Vector3(size * 2.5f, size * 2.6f, hr * 0.16f), dark);
-            var eye = Node("Eye", Head, Scalp(side * 25f, 1f, 0.004f));
+            var rotation = Quaternion.Euler(-2f, side * 16f, side * 6f);
+            Vector3 centre = Scalp(side * 19f, 8f, -0.006f);
+            head.Add(Shape.Ball(10, 6), centre, rotation, new Vector3(size * 2.6f, size * 2.7f, hr * 0.14f), dark);
+            var eye = Node("Eye", Head, Scalp(side * 19f, 8f, 0.008f));
             eye.localRotation = rotation;
             var glowShape = new Shape();
-            glowShape.Add(Shape.Ball(10, 6), Vector3.zero, new Vector3(size * 2f, size * 2.1f, hr * 0.16f), glow);  // bright eye
-            // A big dark pupil, looking a touch down and in, so the eye reads as an eye, not a blank light.
-            glowShape.Add(Shape.Ball(9, 6), new Vector3(side * size * 0.06f, -size * 0.2f, hr * 0.085f),
+            glowShape.Add(Shape.Ball(10, 6), Vector3.zero, new Vector3(size * 2.15f, size * 2.25f, hr * 0.14f), Color.white);
+            glowShape.Add(Shape.Ball(9, 6), new Vector3(side * size * 0.04f, -size * 0.12f, hr * 0.078f),
                 new Vector3(size * 1.15f, size * 1.3f, 0.012f), dark);
-            glowShape.Add(Shape.Ball(6, 4), new Vector3(-side * size * 0.28f, size * 0.25f, hr * 0.11f),
-                new Vector3(size * 0.42f, size * 0.42f, 0.006f), Color.white);                                      // catchlight
             Render(eye, glowShape, d.emissive);
             return eye;
         }
@@ -292,8 +275,8 @@ namespace ProjectWild.Creatures
         // Unit limb from y -0.5 to 0.5; scaled by thickness and length when posed.
         void Arm(Shape arm, float start, float end)
         {
-            var limb = Shape.Lathe(new[] { start * 0.3f, start * 0.56f, Mathf.Lerp(start, end, 0.6f) * 0.55f, end * 0.5f, end * 0.28f },
-                new[] { -0.55f, -0.42f, 0.1f, 0.34f, 0.55f }, 14);
+            var limb = Shape.Lathe(new[] { start * 0.32f, start * 0.6f, Mathf.Lerp(start, end, 0.5f) * 0.58f, end * 0.54f, end * 0.3f },
+                new[] { -0.55f, -0.4f, 0.1f, 0.36f, 0.55f }, 16);
             limb.Paint(v => Color.Lerp(shade, primary, Mathf.Clamp01(v.y + 0.7f)));
             arm.Add(limb, Vector3.zero, Vector3.one, Color.white);
         }
@@ -305,49 +288,22 @@ namespace ProjectWild.Creatures
             return limb;
         }
 
-        void Legs(Shape body)
-        {
-            float w = d.armThickness;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float r = Radius(0.1f);
-                Vector3 hip = new Vector3(side * r * 0.55f, d.bodyHeight * 0.1f, 0.04f);
-                Vector3 foot = new Vector3(side * (r + 0.02f), -0.02f, 0.06f);
-                body.Add(Shape.Tube(new[] { hip, foot }, new[] { w * 0.7f, w * 0.35f }, 10),
-                    Vector3.zero, Vector3.one, primary);
-                body.Add(Shape.Ball(10, 6), foot + new Vector3(0f, -0.008f, 0.04f),
-                    new Vector3(d.handSize * 0.85f, d.handSize * 0.4f, d.handSize * 1.2f), shade);
-                for (int toe = -1; toe <= 1; toe++)
-                    body.Add(Shape.Ball(6, 4), foot + new Vector3(toe * d.handSize * 0.25f, -0.018f, 0.04f + d.handSize * 0.55f),
-                        new Vector3(d.handSize * 0.24f, d.handSize * 0.2f, d.handSize * 0.38f), accent);
-            }
-        }
+        void Legs(Shape body) { }
 
         Transform Hand(float side)
         {
             var hand = Node(side < 0f ? "LeftHand" : "RightHand", root,
-                new Vector3(side * d.armLength, d.bodyHeight * 0.16f, d.lean + 0.14f));
+                new Vector3(side * d.armLength * 0.85f, -0.02f, d.lean + 0.08f));
             BuildPaw(hand, d);
             return hand;
         }
 
-        /// <summary>Three thick clawed fingers and a thumb. Also used for the player's own hands.</summary>
         public static void BuildPaw(Transform parent, CreatureDefinition d)
         {
             float s = d.handSize;
-            Color palm = Shape.Hex(d.primary), tip = Shape.Hex(d.accent);
+            Color palm = Shape.Hex(d.primary);
             var paw = new Shape();
-            paw.Add(Shape.Ball(10, 6), Vector3.zero, new Vector3(s * 1.35f, s * 0.8f, s * 1.3f), palm);
-            for (int i = -1; i <= 2; i++)
-            {
-                bool thumb = i == 2;
-                Vector3 a = thumb ? new Vector3(-s * 0.55f, -s * 0.05f, s * 0.05f) : new Vector3(i * s * 0.42f, 0f, s * 0.4f);
-                Vector3 b = thumb ? new Vector3(-s * 0.95f, -s * 0.12f, s * 0.45f) : new Vector3(i * s * 0.52f, -s * 0.02f, s * 0.95f);
-                Vector3 c = b + new Vector3(thumb ? 0f : i * s * 0.05f, -s * 0.28f, s * 0.22f);
-                paw.Add(Shape.Tube(new[] { a, b }, new[] { s * 0.23f, s * 0.2f }, 8), Vector3.zero, Vector3.one, palm);
-                paw.Add(Shape.Ball(8, 5), b, Vector3.one * s * 0.42f, palm);
-                paw.Add(Shape.Tube(new[] { b, c }, new[] { s * 0.19f, 0.002f }, 8), Vector3.zero, Vector3.one, tip);
-            }
+            paw.Add(Shape.Ball(12, 8), Vector3.zero, new Vector3(s * 1.6f, s * 0.9f, s * 1.4f), palm);
             Render(parent, paw, d.surface);
         }
 

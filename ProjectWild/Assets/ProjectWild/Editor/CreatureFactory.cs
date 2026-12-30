@@ -9,44 +9,43 @@ namespace ProjectWild.EditorTools
     {
         public static CreatureDefinition[] Build()
         {
-            // All four WILDS share the same round, squat body matching the reference model:
-            // big head, huge eyes, stubby arms, grey belly, minimal legs.
-            // Each gets its own colours and unique accessories built by its creature method.
+            // All four WILDS share the same round, squat, legless body matching the reference:
+            // face mask/muzzle, big eyes, thick arms, round hands, no legs, grey belly.
             var moss = Define("Moss", "Curious forest wanderer.", CreatureKind.Moss, 0.2f, d =>
             {
                 d.primary = "#4F8F27"; d.secondary = "#9BCB3C"; d.accent = "#8A5B2E"; d.glow = "#F2FFD9";
                 d.belly = "#D0E4B8";
-                d.bodyProfile = new[] { 0.11f, 0.2f, 0.26f, 0.29f, 0.28f, 0.14f };
-                d.bodyHeight = 0.48f; d.headRadius = 0.225f; d.eyeSize = 0.062f;
-                d.armThickness = 0.09f; d.armLength = 0.4f; d.lean = 0.08f; d.crestSize = 0.17f;
-                d.handSize = 0.12f;
+                d.bodyProfile = new[] { 0.22f, 0.34f, 0.40f, 0.42f, 0.36f, 0.18f };
+                d.bodyHeight = 0.65f; d.headRadius = 0.32f; d.eyeSize = 0.09f;
+                d.armThickness = 0.14f; d.armLength = 0.85f; d.lean = 0.03f; d.crestSize = 0.20f;
+                d.handSize = 0.19f;
             });
             var ember = Define("Ember", "Never stops moving.", CreatureKind.Ember, 0.12f, d =>
             {
                 d.primary = "#3B2521"; d.secondary = "#5C352A"; d.accent = "#FF7A14"; d.glow = "#FFA51F";
                 d.belly = "#7A6058";
-                d.bodyProfile = new[] { 0.11f, 0.2f, 0.26f, 0.29f, 0.28f, 0.14f };
-                d.bodyHeight = 0.48f; d.headRadius = 0.225f; d.eyeSize = 0.062f;
-                d.armThickness = 0.09f; d.armLength = 0.4f; d.lean = 0.08f; d.crestSize = 0.16f;
-                d.handSize = 0.12f;
+                d.bodyProfile = new[] { 0.22f, 0.34f, 0.40f, 0.42f, 0.36f, 0.18f };
+                d.bodyHeight = 0.65f; d.headRadius = 0.32f; d.eyeSize = 0.09f;
+                d.armThickness = 0.14f; d.armLength = 0.85f; d.lean = 0.03f; d.crestSize = 0.19f;
+                d.handSize = 0.19f;
             });
             var bubble = Define("Bubble", "Playful splash chaser.", CreatureKind.Bubble, 0.75f, d =>
             {
                 d.primary = "#1F7FE8"; d.secondary = "#63CFFF"; d.accent = "#A6ECFF"; d.glow = "#FFFFFF";
                 d.belly = "#C0DEF0";
-                d.bodyProfile = new[] { 0.11f, 0.2f, 0.26f, 0.29f, 0.28f, 0.14f };
-                d.bodyHeight = 0.48f; d.headRadius = 0.225f; d.eyeSize = 0.062f;
-                d.armThickness = 0.09f; d.armLength = 0.4f; d.lean = 0.08f; d.crestSize = 0.16f;
-                d.handSize = 0.12f;
+                d.bodyProfile = new[] { 0.22f, 0.34f, 0.40f, 0.42f, 0.36f, 0.18f };
+                d.bodyHeight = 0.65f; d.headRadius = 0.32f; d.eyeSize = 0.09f;
+                d.armThickness = 0.14f; d.armLength = 0.85f; d.lean = 0.03f; d.crestSize = 0.19f;
+                d.handSize = 0.19f;
             });
             var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
             {
                 d.primary = "#6632B6"; d.secondary = "#9A54E0"; d.accent = "#A869EC"; d.glow = "#F6DDFF";
                 d.belly = "#CFC9DA";
-                d.bodyProfile = new[] { 0.11f, 0.2f, 0.26f, 0.29f, 0.28f, 0.14f };
-                d.bodyHeight = 0.48f; d.headRadius = 0.225f; d.eyeSize = 0.062f;
-                d.armThickness = 0.09f; d.armLength = 0.4f; d.lean = 0.08f; d.crestSize = 0.15f;
-                d.handSize = 0.12f;
+                d.bodyProfile = new[] { 0.22f, 0.34f, 0.40f, 0.42f, 0.36f, 0.18f };
+                d.bodyHeight = 0.65f; d.headRadius = 0.32f; d.eyeSize = 0.09f;
+                d.armThickness = 0.14f; d.armLength = 0.85f; d.lean = 0.03f; d.crestSize = 0.18f;
+                d.handSize = 0.19f;
             });
 
             var all = new[] { moss, ember, bubble, zip };
