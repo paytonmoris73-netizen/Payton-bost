@@ -17,7 +17,7 @@ namespace ProjectWild.EditorTools
                 d.belly = "#D0E4B8";
                 d.bodyProfile = new[] { 0.20f, 0.33f, 0.40f, 0.42f, 0.38f, 0.20f };
                 d.bodyHeight = 0.62f; d.headRadius = 0.30f; d.eyeSize = 0.085f;
-                d.armThickness = 0.13f; d.armLength = 0.48f; d.lean = 0.02f; d.crestSize = 0.20f;
+                d.armThickness = 0.13f; d.armLength = 0.68f; d.lean = 0.02f; d.crestSize = 0.18f;
                 d.handSize = 0.14f;
             });
             var ember = Define("Ember", "Never stops moving.", CreatureKind.Ember, 0.12f, d =>
@@ -26,7 +26,7 @@ namespace ProjectWild.EditorTools
                 d.belly = "#7A6058";
                 d.bodyProfile = new[] { 0.20f, 0.33f, 0.40f, 0.42f, 0.38f, 0.20f };
                 d.bodyHeight = 0.62f; d.headRadius = 0.30f; d.eyeSize = 0.085f;
-                d.armThickness = 0.13f; d.armLength = 0.48f; d.lean = 0.02f; d.crestSize = 0.19f;
+                d.armThickness = 0.13f; d.armLength = 0.68f; d.lean = 0.02f; d.crestSize = 0.18f;
                 d.handSize = 0.14f;
             });
             var bubble = Define("Bubble", "Playful splash chaser.", CreatureKind.Bubble, 0.75f, d =>
@@ -35,7 +35,7 @@ namespace ProjectWild.EditorTools
                 d.belly = "#C0DEF0";
                 d.bodyProfile = new[] { 0.20f, 0.33f, 0.40f, 0.42f, 0.38f, 0.20f };
                 d.bodyHeight = 0.62f; d.headRadius = 0.30f; d.eyeSize = 0.085f;
-                d.armThickness = 0.13f; d.armLength = 0.48f; d.lean = 0.02f; d.crestSize = 0.19f;
+                d.armThickness = 0.13f; d.armLength = 0.68f; d.lean = 0.02f; d.crestSize = 0.18f;
                 d.handSize = 0.14f;
             });
             var zip = Define("Zip", "First to every hidden corner.", CreatureKind.Zip, 0.35f, d =>
@@ -44,7 +44,7 @@ namespace ProjectWild.EditorTools
                 d.belly = "#CFC9DA";
                 d.bodyProfile = new[] { 0.20f, 0.33f, 0.40f, 0.42f, 0.38f, 0.20f };
                 d.bodyHeight = 0.62f; d.headRadius = 0.30f; d.eyeSize = 0.085f;
-                d.armThickness = 0.13f; d.armLength = 0.48f; d.lean = 0.02f; d.crestSize = 0.18f;
+                d.armThickness = 0.13f; d.armLength = 0.68f; d.lean = 0.02f; d.crestSize = 0.18f;
                 d.handSize = 0.14f;
             });
 

@@ -16,8 +16,8 @@ namespace ProjectWild.Core
         public float bodyRadius = 0.22f;
         public float bodyDrop = 0.55f;        // head centre down to the lower sphere of the body capsule
         public float handRadius = 0.06f;
-        public float maxArmLength = 1.1f;     // tracked hands further than this from the head are clamped
-        public float unstickDistance = 0.7f;  // a hand this far from where it is planted lets go
+        public float maxArmLength = 1.5f;     // tracked hands further than this from the head are clamped
+        public float unstickDistance = 0.95f;  // a hand this far from where it is planted lets go
         public float maxHandSpeed = 14f;      // faster than this between frames is a tracking glitch
         public float gravity = 9.81f;
         public float airDrag = 0.08f;
