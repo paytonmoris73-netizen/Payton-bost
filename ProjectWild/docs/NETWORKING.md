@@ -16,7 +16,7 @@ nothing here has connected two headsets.
 | `MatchRules` + `TagDetection` - authoritative tag / infection, run on the host | **Built, tested** |
 | `INetworkSession` - the seam a networking library plugs into | **Interface only** |
 | `LoopbackSession` - a do-nothing transport for offline testing | **Built** |
-| **A real transport** (carries snapshots between headsets over the internet) | **Not built** |
+| `PhotonPunSession` + `PhotonConnector` - a real transport on Photon PUN2 | **Written, guarded, not yet compiled/run** |
 | Two headsets actually connected and tested | **Not done** |
 
 ## "Just 1 server"
@@ -29,29 +29,42 @@ until the game is popular enough to outgrow the free tier.
 
 ## What's left, and who does it
 
-The only missing piece is a class that implements `INetworkSession` on top of a
-networking SDK, and a few lines to wire it in. That work happens in Unity on your
-machine (the SDK has to be imported into the project), and testing it needs two
-headsets - neither of which this cloud setup can do.
+The only missing piece is a transport, and for the simplest route **it is already
+written** - `PhotonPunSession` and `PhotonConnector` in `Scripts/Net/`. They are
+guarded by `#if PHOTON_PUN2`, so they compile to nothing (and never break the
+build) until you import Photon and switch them on. The remaining work is importing
+the package and testing on two headsets, which must happen in Unity, not here.
 
-### Recommended: Photon Fusion 2 (what most games like this use)
+> The Photon files were written against the PUN2 API but have **not** been
+> compiled or run from this container. Treat the first two-headset session as a
+> shakedown; small API fixes are expected.
 
-1. Make a free Photon account at dashboard.photonengine.com, create a **Fusion**
-   app, copy its **App Id** (the free tier covers 20 players at once).
-2. In Unity: import the Photon Fusion 2 package.
-3. Write `PhotonSession : INetworkSession`: on `Join`, start a Fusion runner in
-   **Shared** mode with the App Id and room name; map Fusion's player ids to
-   `LocalPlayerId`; on `Publish`, write the snapshot's 47 bytes to a networked
-   property or RPC; raise `SnapshotReceived` / `PlayerLeft` from Fusion callbacks.
-4. In the scene, add a `NetworkRoom`, assign the local player, the mic and the
-   four `creatures`, set `hostAuthority` on the host, and call
-   `room.Bind(new PhotonSession(...))` once you have joined.
-5. Relay role changes reliably: on the host, send each `NetworkRoom.RoleChanged`
-   to the affected client as a Fusion RPC; on the client, call
-   `room.SetLocalRole(...)`.
+### Turn on multiplayer with Photon PUN2 (simplest, free)
 
-Unity Netcode for GameObjects + Unity Relay works the same way (implement
-`INetworkSession`, host is the authority) if you'd rather stay first-party.
+1. **Account + App Id.** Make a free account at dashboard.photonengine.com, create
+   an application of type **Photon PUN**, and copy its **App Id**. The free tier
+   covers 20 players at once - far more than this game needs.
+2. **Import PUN2.** In Unity, open the Asset Store, add **"PUN 2 - FREE"**, and
+   import it. Its setup window will ask for the App Id - paste it there.
+3. **Switch the code on.** Player Settings > Other Settings > **Scripting Define
+   Symbols**, add `PHOTON_PUN2`, and apply. Now `PhotonPunSession` and
+   `PhotonConnector` compile.
+4. **Wire the scene.** On the object that has `NetworkRoom`:
+   - assign `localPlayer` (the `VRPlayerController`), `voice` (the `VoiceLevel`),
+     and the four `creatures`;
+   - add a **`PhotonConnector`** component next to it and set its `roomName` (any
+     shared string) and, if you didn't paste it in step 2, the `appId`.
+5. **That's it.** `PhotonConnector` connects, joins the room and binds the session;
+   whoever joins first is the host and runs the tag/infection rules; role changes
+   are relayed reliably. Build the APK (`Project Wild > Build APK > Game`), install
+   on both headsets, launch, and you're in the same room.
+
+### If the game grows: Photon Fusion 2 or Unity Relay
+
+PUN is older; for a bigger game move the transport to **Photon Fusion 2** or
+**Unity Netcode + Relay**. Both plug into the same `INetworkSession` seam (host is
+the authority), so nothing above `NetworkRoom` changes - you only write a new
+adapter.
 
 ### The contract an adapter must honour
 
