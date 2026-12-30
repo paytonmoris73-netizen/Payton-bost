@@ -27,7 +27,8 @@ namespace ProjectWild.World
             var sim = player.Simulator;
             Vector3 foot = sim.Head + Vector3.down * (sim.settings.bodyDrop + sim.settings.bodyRadius);
             Vector3 offset = foot - transform.position;
-            if (Mathf.Abs(offset.y) > 0.45f || offset.x * offset.x + offset.z * offset.z > radius * radius) return;
+            // Generous vertical tolerance so players on slight slopes still trigger the pad.
+            if (Mathf.Abs(offset.y) > 0.6f || offset.x * offset.x + offset.z * offset.z > radius * radius) return;
             readyAt = Time.time + cooldown;
             sim.Launch(Ballistics.Solve(foot, target.position, arcHeight, sim.settings.gravity, sim.settings.airDrag));
             player.leftHand.Vibrate(0.7f, 0.1f);
