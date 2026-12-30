@@ -27,6 +27,7 @@ namespace ProjectWild.Game
             index = Mathf.Clamp(index, 0, creatures.Length - 1);
             Local.creature = index;
             PlayerPrefs.SetInt(CreatureKey, index);
+            player.CreatureId = (byte)index;   // so other players (and the mirror) see the WILD you picked
             Dress(player.leftHand, creatures[index]);
             Dress(player.rightHand, creatures[index]);
         }

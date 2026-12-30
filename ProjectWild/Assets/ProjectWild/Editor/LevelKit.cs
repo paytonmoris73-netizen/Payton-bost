@@ -325,6 +325,17 @@ namespace ProjectWild.EditorTools
                 voiceFace.target = display.GetComponent<WildCreature>();
             }
 
+            // A mirror by the board: your own WILD copies you, so you can see yourself and your faces.
+            var mirrorSurface = new GameObject("MirrorSurface").transform;
+            mirrorSurface.position = new Vector3(board.x + 2.6f, 0f, board.z - 0.1f);
+            mirrorSurface.rotation = Quaternion.identity;   // forward (+z) is the reflecting normal, facing the player
+            var mirror = new GameObject("Mirror").AddComponent<MirrorStand>();
+            mirror.player = player;
+            mirror.voice = player.GetComponent<VoiceLevel>();
+            mirror.session = game;
+            mirror.creatures = creatures;
+            mirror.surface = mirrorSurface;
+
             foreach (var (route, points) in routes)
             {
                 var r = new GameObject("Route " + route).AddComponent<ChallengeRoute>();
