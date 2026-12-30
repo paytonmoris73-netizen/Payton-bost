@@ -252,10 +252,8 @@ namespace ProjectWild.Creatures
             skull.Paint(v => Color.Lerp(shade, primary, Mathf.Clamp01(v.y * 1.6f + 0.7f)));
             head.Add(skull, Vector3.zero, new Vector3(hr * 2.24f, hr * 1.95f, hr * 2f), Color.white);
             Color mask = string.IsNullOrEmpty(d.belly) ? Color.Lerp(Color.white, primary, 0.15f) : Shape.Hex(d.belly);
-            head.Add(Shape.Ball(18, 12), new Vector3(0f, -hr * 0.1f, hr * 0.62f),
-                new Vector3(hr * 1.75f, hr * 1.6f, hr * 0.85f), mask);
-            head.Add(Shape.Ball(14, 10), new Vector3(0f, -hr * 0.38f, hr * 0.88f),
-                new Vector3(hr * 1.1f, hr * 0.85f, hr * 0.65f), mask);
+            head.Add(Shape.Ball(20, 14), new Vector3(0f, -hr * 0.15f, hr * 0.65f),
+                new Vector3(hr * 1.8f, hr * 1.7f, hr * 0.9f), mask);
         }
 
         Transform Eye(Shape head, float side)
