@@ -310,17 +310,16 @@ namespace ProjectWild.Creatures
             float w = d.armThickness;
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 hip = new Vector3(side * Radius(0.15f) * 0.6f, d.bodyHeight * 0.18f, 0f);
-                Vector3 knee = new Vector3(side * (Radius(0.15f) + 0.07f), d.bodyHeight * 0.12f, 0.11f);
-                Vector3 ankle = new Vector3(side * (Radius(0.15f) + 0.03f), -0.03f, 0.02f);
-                body.Add(Shape.Tube(new[] { hip, knee, ankle }, new[] { w * 0.85f, w * 0.7f, w * 0.45f }, 10),
+                float r = Radius(0.1f);
+                Vector3 hip = new Vector3(side * r * 0.55f, d.bodyHeight * 0.1f, 0.04f);
+                Vector3 foot = new Vector3(side * (r + 0.02f), -0.02f, 0.06f);
+                body.Add(Shape.Tube(new[] { hip, foot }, new[] { w * 0.7f, w * 0.35f }, 10),
                     Vector3.zero, Vector3.one, primary);
-                body.Add(Shape.Ball(10, 6), knee, Vector3.one * w * 1.35f, primary);
-                body.Add(Shape.Ball(10, 6), ankle + new Vector3(0f, -0.012f, 0.05f),
-                    new Vector3(d.handSize * 0.9f, d.handSize * 0.5f, d.handSize * 1.4f), shade);
+                body.Add(Shape.Ball(10, 6), foot + new Vector3(0f, -0.008f, 0.04f),
+                    new Vector3(d.handSize * 0.85f, d.handSize * 0.4f, d.handSize * 1.2f), shade);
                 for (int toe = -1; toe <= 1; toe++)
-                    body.Add(Shape.Ball(6, 4), ankle + new Vector3(toe * d.handSize * 0.3f, -0.025f, 0.05f + d.handSize * 0.65f),
-                        new Vector3(d.handSize * 0.28f, d.handSize * 0.25f, d.handSize * 0.45f), accent);
+                    body.Add(Shape.Ball(6, 4), foot + new Vector3(toe * d.handSize * 0.25f, -0.018f, 0.04f + d.handSize * 0.55f),
+                        new Vector3(d.handSize * 0.24f, d.handSize * 0.2f, d.handSize * 0.38f), accent);
             }
         }
 
