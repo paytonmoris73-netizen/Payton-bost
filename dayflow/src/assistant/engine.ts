@@ -240,6 +240,9 @@ function planReply(text: string, c: Context, ids: Ids): Reply {
 
   let dates = [w.date ?? c.today];
   const wholeWeek = /\bweek\b/.test(text);
+  if (!c.plus && (wholeWeek || /\bweekend\b/.test(text))) {
+    return say(`Planning a whole ${wholeWeek ? 'week' : 'weekend'} at once is part of DAYFLOW Plus. I can still plan it one day at a time: try “Plan my day” or “Help me plan tomorrow”.`, { type: 'upgrade', feature: 'scheduling' });
+  }
   if (wholeWeek) dates = Array.from({ length: 7 }, (_, i) => addDays(c.today, /next week/.test(text) ? i + 7 : i));
   if (/\bweekend\b/.test(text)) {
     const day = fromKey(c.today).getDay();

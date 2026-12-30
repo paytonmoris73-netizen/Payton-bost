@@ -44,7 +44,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/unit.test.ts tests/assistant.test.ts",
+    "test": "node --import tsx --test tests/unit.test.ts tests/assistant.test.ts tests/plans.test.ts",
     "test:rules": "firebase emulators:exec --only firestore --project demo-dayflow \"node --import tsx --test tests/rules.test.ts\"",
     "emulators": "firebase emulators:start --only auth,firestore --project demo-dayflow"
   },

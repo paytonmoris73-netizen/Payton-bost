@@ -4,7 +4,8 @@ import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { firebase } from '@/services/firebase';
-import { accents } from '@/theme/tokens';
+import { accents, type AccentName } from '@/theme/tokens';
+import { usePlanState } from './usePlanState';
 import type { Prefs, Profile } from '@/types';
 import { prefsOf } from '@/logic/prefs';
 import { errorMessage } from '@/logic/validation';
@@ -18,11 +19,19 @@ interface Session {
   profile: Profile | null;
   loading: boolean;
   saveProfile: (patch: Partial<Profile>) => void;
+  plan: ReturnType<typeof usePlanState>;
 }
 
 const Ctx = createContext<Session | null>(null);
 export const useSession = () => useContext(Ctx)!;
-export const useAccent = () => accents[useContext(Ctx)?.profile?.accent ?? 'blue'];
+export const FREE_ACCENTS: AccentName[] = ['blue', 'violet'];
+/** A Plus theme falls back to blue when Plus ends; the choice is kept for if it returns. */
+export function useAccent() {
+  const session = useContext(Ctx);
+  const chosen = session?.profile?.accent ?? 'blue';
+  return accents[session?.plan.plus || FREE_ACCENTS.includes(chosen) ? chosen : 'blue'];
+}
+export const usePlan = () => useSession().plan;
 
 export function usePrefs() {
   const { profile, saveProfile } = useSession();
@@ -130,7 +139,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const plan = usePlanState(user?.uid);
   const loading = !authReady || (!!user && !profile);
-  const value = useMemo(() => ({ user, profile, loading, saveProfile }), [user, profile, loading, saveProfile]);
+  const value = useMemo(() => ({ user, profile, loading, saveProfile, plan }), [user, profile, loading, saveProfile, plan.plus, plan.state, plan.until, plan.known]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

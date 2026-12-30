@@ -10,6 +10,7 @@ import { Outbox, overlay, type Entry } from '@/services/outbox';
 import { send } from '@/services/sync';
 import type { Chat, CollectionName, Collections, Notice, SharedList } from '@/types';
 import { profileKey, useSession } from './session';
+import { planKey } from './usePlanState';
 
 const NAMES: Exclude<CollectionName, 'chats'>[] = ['events', 'tasks', 'notes', 'routines', 'reminders', 'projects', 'notifications'];
 type SliceName = CollectionName | 'lists';
@@ -242,6 +243,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           const got = await getDocsFromServer(query(collection(db(), 'invites'), where('to', '==', me.email!.toLowerCase())));
           await Promise.all(got.docs.map((d) => deleteDoc(d.ref)));
         }
+        await deleteDoc(doc(db(), 'users', uid, 'metrics', 'usage'));
+        await deleteDoc(doc(db(), 'entitlements', uid));
         await deleteDoc(doc(db(), 'users', uid));
         await clearLocalCache(uid);
         await AsyncStorage.removeItem(outboxKey(uid));
@@ -353,5 +356,5 @@ export const recentSearches = {
 
 /** Removes readable copies of the user's data from the device; unsent changes are kept. */
 export async function clearLocalCache(uid: string) {
-  await Promise.all([profileKey(uid), searchKey(uid), `dayflow:weather:${uid}`, cacheKey(uid, 'chats'), ...SLICES.map((n) => cacheKey(uid, n))].map((k) => AsyncStorage.removeItem(k)));
+  await Promise.all([profileKey(uid), planKey(uid), searchKey(uid), `dayflow:weather:${uid}`, cacheKey(uid, 'chats'), ...SLICES.map((n) => cacheKey(uid, n))].map((k) => AsyncStorage.removeItem(k)));
 }

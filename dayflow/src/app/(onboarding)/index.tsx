@@ -21,8 +21,8 @@ export default function Personalize() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {FOCUS.map((f) => <Chip key={f} label={f} active={focus.includes(f)} onPress={() => toggle(f)} />)}
       </View>
-      <Button title="Continue" onPress={() => { saveProfile({ name: name.trim(), focus }); router.push('/permissions'); }} />
-      <Button title="Skip" variant="text" onPress={() => router.push('/permissions')} />
+      <Button title="Continue" onPress={() => { saveProfile({ name: name.trim(), focus }); router.push('/choose-plan'); }} />
+      <Button title="Skip" variant="text" onPress={() => router.push('/choose-plan')} />
     </Screen>
   );
 }

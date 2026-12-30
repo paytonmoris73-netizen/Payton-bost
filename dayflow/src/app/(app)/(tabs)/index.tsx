@@ -14,6 +14,7 @@ import { ago, condition } from '@/logic/weather';
 import { watchMyInvites } from '@/services/lists';
 import { briefing } from '@/assistant/briefing';
 import { weatherEnabled } from '@/services/weather';
+import { AdSlot } from '@/components/plans/AdSlot';
 import { useAssistantContext } from '@/state/useAssistantContext';
 import { useData } from '@/state/data';
 import { openSource, useUpcoming } from '@/state/reminders';
@@ -164,6 +165,8 @@ export default function Home() {
       </View>
 
       {prefs.widgets.filter((w) => w.visible && (w.id !== 'weather' || weatherEnabled)).map((w) => <View key={w.id} style={{ gap: space.sm }} testID={`widget-${w.id}`}>{widgets[w.id]()}</View>)}
+
+      <AdSlot />
 
       <Section title="Everything" action="Customize" onAction={() => router.push('/customize')} />
       <View style={s.explore}>

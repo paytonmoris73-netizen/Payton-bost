@@ -133,6 +133,8 @@ export interface Prefs {
   widgets: { id: WidgetId; visible: boolean }[];
   compact: boolean;
   haptics: boolean;
+  /** Opt-in usage counts. Off unless the person turns it on. */
+  analytics: boolean;
   notify: { tasks: boolean; events: boolean; routines: boolean; reminders: boolean };
   place: WeatherPlace | null;
   unit: 'celsius' | 'fahrenheit';

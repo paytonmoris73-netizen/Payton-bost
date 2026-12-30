@@ -4,8 +4,9 @@ import { Chip, Empty, Header, Progress, Row, Screen, Section, Wrap, text } from 
 import { formatLong, fromKey, MONTHS, toKey, WEEKDAYS } from '@/logic/dates';
 import { bestWeekday, byCategory, completedByDay, weeklyTrend, weekSummary } from '@/logic/insights';
 import { consistency, isActive } from '@/logic/routines';
+import { UpgradeCard, useUpgrade } from '@/components/plans/Upgrade';
 import { useData } from '@/state/data';
-import { useAccent } from '@/state/session';
+import { useAccent, usePlan } from '@/state/session';
 import { useNow } from '@/state/useNow';
 import { colors, space, type } from '@/theme/tokens';
 
@@ -36,17 +37,20 @@ function Bars({ data, label }: { data: { key: string; axis: string; name: string
 export default function Insights() {
   const today = toKey(useNow());
   const [range, setRange] = useState<Range>('week');
+  const { plus } = usePlan();
+  const open = useUpgrade();
   const tasks = useData('tasks').items, routines = useData('routines').items, events = useData('events').items, notes = useData('notes').items;
   const summary = weekSummary(tasks, routines, events, today);
   const best = bestWeekday(tasks);
   const categories = byCategory(tasks);
   const active = routines.filter(isActive);
 
-  const bars = range === 'trend'
+  const shown: Range = plus ? range : 'week';
+  const bars = shown === 'trend'
     ? weeklyTrend(tasks, today).map((w) => ({ key: w.day, axis: formatLong(w.day).split(', ')[1], name: `Week from ${formatLong(w.day)}`, value: w.count }))
-    : completedByDay(tasks, today, range === 'week' ? 7 : 30).map((d, i) => ({
+    : completedByDay(tasks, today, shown === 'week' ? 7 : 30).map((d, i) => ({
         key: d.day,
-        axis: range === 'week' ? WEEKDAYS[fromKey(d.day).getDay()] : i % 5 === 4 ? String(fromKey(d.day).getDate()) : ' ',
+        axis: shown === 'week' ? WEEKDAYS[fromKey(d.day).getDay()] : i % 5 === 4 ? String(fromKey(d.day).getDate()) : ' ',
         name: formatLong(d.day),
         value: d.count,
       }));
@@ -76,33 +80,48 @@ export default function Insights() {
 
       <Section title="Completed tasks" />
       <Wrap>
-        <Chip label="Daily" active={range === 'week'} onPress={() => setRange('week')} />
-        <Chip label="Monthly" active={range === 'month'} onPress={() => setRange('month')} />
-        <Chip label="Weekly trend" active={range === 'trend'} onPress={() => setRange('trend')} />
+        <Chip label="Daily" active={shown === 'week'} onPress={() => setRange('week')} />
+        <Chip label={plus ? 'Monthly' : 'Monthly · Plus'} active={shown === 'month'} onPress={() => (plus ? setRange('month') : open('analytics'))} />
+        <Chip label={plus ? 'Weekly trend' : 'Weekly trend · Plus'} active={shown === 'trend'} onPress={() => (plus ? setRange('trend') : open('analytics'))} />
       </Wrap>
-      {total ? <Bars key={range} data={bars} label={`Completed tasks chart, ${total} in total`} /> : <Empty icon="stats-chart-outline" title="No completed tasks in this period" />}
-      {range === 'month' && <Text style={text.caption}>Last 30 days, ending {MONTHS[fromKey(today).getMonth()]} {fromKey(today).getDate()}: {total} completed.</Text>}
+      {total ? <Bars key={shown} data={bars} label={`Completed tasks chart, ${total} in total`} /> : <Empty icon="stats-chart-outline" title="No completed tasks in this period" />}
+      {shown === 'month' && <Text style={text.caption}>Last 30 days, ending {MONTHS[fromKey(today).getMonth()]} {fromKey(today).getDate()}: {total} completed.</Text>}
 
-      <Section title="By category" />
-      {!categories.length && <Empty icon="pricetag-outline" title="No tasks yet" />}
-      {categories.map((c) => (
-        <View key={c.name} style={{ gap: 6 }}>
-          <Row title={c.name} subtitle={`${c.done} done · ${c.open} open`} />
-          <Progress ratio={c.done / (c.done + c.open)} label={`${c.name}: share completed`} />
-        </View>
-      ))}
-
-      <Section title="Routine consistency, 30 days" />
-      {!active.length && <Empty icon="repeat-outline" title="No active routines" />}
-      {active.map((r) => {
-        const c = consistency(r, today, 30, toKey(new Date(r.createdAt)));
-        return (
-          <View key={r.id} style={{ gap: 6 }}>
-            <Row title={r.title} subtitle={c.scheduled ? `${c.done} of ${c.scheduled} scheduled days` : 'Nothing scheduled yet'} />
-            <Progress ratio={c.scheduled ? c.done / c.scheduled : 0} label={`${r.title} consistency`} />
+      {!plus ? (
+        <>
+          <UpgradeCard feature="analytics" />
+          <View style={{ gap: 6, opacity: 0.55 }} accessibilityLabel="Example of the category breakdown in Plus">
+            <Text style={text.caption}>Example, not your data</Text>
+            <Text style={text.label}>School · 8 done, 2 open</Text>
+            <Progress ratio={0.8} label="Example bar" />
+            <Text style={text.label}>Personal · 3 done, 3 open</Text>
+            <Progress ratio={0.5} label="Example bar" />
           </View>
-        );
-      })}
+        </>
+      ) : (
+        <>
+          <Section title="By category" />
+          {!categories.length && <Empty icon="pricetag-outline" title="No tasks yet" />}
+          {categories.map((c) => (
+            <View key={c.name} style={{ gap: 6 }}>
+              <Row title={c.name} subtitle={`${c.done} done · ${c.open} open`} />
+              <Progress ratio={c.done / (c.done + c.open)} label={`${c.name}: share completed`} />
+            </View>
+          ))}
+
+          <Section title="Routine consistency, 30 days" />
+          {!active.length && <Empty icon="repeat-outline" title="No active routines" />}
+          {active.map((r) => {
+            const c = consistency(r, today, 30, toKey(new Date(r.createdAt)));
+            return (
+              <View key={r.id} style={{ gap: 6 }}>
+                <Row title={r.title} subtitle={c.scheduled ? `${c.done} of ${c.scheduled} scheduled days` : 'Nothing scheduled yet'} />
+                <Progress ratio={c.scheduled ? c.done / c.scheduled : 0} label={`${r.title} consistency`} />
+              </View>
+            );
+          })}
+        </>
+      )}
     </Screen>
   );
 }

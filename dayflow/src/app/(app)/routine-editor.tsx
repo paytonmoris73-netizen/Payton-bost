@@ -5,11 +5,18 @@ import { TimeField } from '@/components/forms/pickers';
 import { Button, Chip, Field, Header, IconButton, Screen, Wrap, text } from '@/components/ui';
 import { WEEKDAYS } from '@/logic/dates';
 import { requestPermission } from '@/services/notifications';
+import { useUpgrade } from '@/components/plans/Upgrade';
 import { useActions, useData } from '@/state/data';
+import { usePlan } from '@/state/session';
 import { space } from '@/theme/tokens';
 import type { Routine, Step } from '@/types';
 
 const TEMPLATES = ['Morning', 'Evening', 'School', 'Work', 'Fitness', 'Weekend'];
+const PREMIUM: Record<string, { steps: string[]; duration: string }> = {
+  'Deep work': { steps: ['Silence notifications', 'Write one clear goal', 'Focus for 45 minutes', 'Stretch and drink water', 'Note where to restart'], duration: '60' },
+  'Exam prep': { steps: ['List what’s on the exam', 'Pick the weakest topic', 'Test yourself without notes', 'Check the answers', 'Plan the next session'], duration: '45' },
+  'Weekly reset': { steps: ['Clear your inbox', 'Review unfinished tasks', 'Check next week’s calendar', 'Choose three priorities', 'Tidy your space'], duration: '30' },
+};
 
 export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -29,6 +36,8 @@ function Form({ existing }: { existing?: Routine }) {
   const [duration, setDuration] = useState(existing?.duration ? String(existing.duration) : '');
   const [remind, setRemind] = useState(existing?.remind ?? false);
   const submitted = useRef(false);
+  const { plus } = usePlan();
+  const upgrade = useUpgrade();
 
   const made = () => ({ id: newId(), title: step.trim().slice(0, 100) });
   const addStep = () => {
@@ -61,6 +70,23 @@ function Form({ existing }: { existing?: Routine }) {
       <Header title={existing ? 'Edit routine' : 'New routine'} back />
       <Field label="Routine name" value={title} onChangeText={setTitle} maxLength={100} />
       {!existing && <Wrap>{TEMPLATES.map((t) => <Chip key={t} label={t} active={title === `${t} routine`} onPress={() => setTitle(`${t} routine`)} />)}</Wrap>}
+      {!existing && (
+        <Wrap>
+          {Object.entries(PREMIUM).map(([name, t]) => (
+            <Chip
+              key={name}
+              label={plus ? name : `${name} · Plus`}
+              active={title === `${name} routine`}
+              onPress={() => {
+                if (!plus) return upgrade('templates');
+                setTitle(`${name} routine`);
+                setSteps(t.steps.map((s) => ({ id: newId(), title: s })));
+                setDuration(t.duration);
+              }}
+            />
+          ))}
+        </Wrap>
+      )}
       <Text style={text.caption}>Steps, in order</Text>
       {steps.map((s, i) => (
         <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>

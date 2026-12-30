@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { describe } from '@/assistant/engine';
 import type { Action, Block, Context, RefKind } from '@/assistant/types';
+import { UpgradeCard } from '@/components/plans/Upgrade';
 import { TaskRow } from '@/components/rows';
 import { Chip, IconButton, Row, Wrap, text, type IconName } from '@/components/ui';
 import { formatRelative, formatTime } from '@/logic/dates';
@@ -108,6 +109,8 @@ export function BlockView({ block, context, onChange, onSay, onChoose }: {
           {block.options.map((o, i) => <Chip key={i} label={o.label} onPress={() => (o.say ? onSay(o.say) : o.action && onChoose(o.action, o.action.type === 'create' ? describe(o.action.draft, context) : `${o.action.type === 'delete' ? 'Delete ' : ''}${o.label}`))} />)}
         </Wrap>
       );
+    case 'upgrade':
+      return <UpgradeCard feature={block.feature} />;
     case 'checklist':
       return <Checklist block={block} context={context} onChange={onChange} />;
     case 'action':

@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Card, Header, Icon, Screen, Touch, text, type IconName } from '@/components/ui';
+import { PlusBadge } from '@/components/plans/Upgrade';
 import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/logic/validation';
 import { logOut } from '@/services/auth';
 import { clearSchedule } from '@/services/notifications';
 import { clearLocalCache, useSync } from '@/state/data';
-import { useAccent, useSession } from '@/state/session';
+import { useAccent, usePlan, useSession } from '@/state/session';
 import { colors, space, type } from '@/theme/tokens';
 
 const ROWS: [string, IconName, string][] = [
@@ -26,6 +27,7 @@ export default function ProfileScreen() {
   const confirm = useConfirm();
   const toast = useToast();
   const { pending } = useSync();
+  const plan = usePlan();
 
   const signOut = () =>
     confirm({
@@ -59,7 +61,7 @@ export default function ProfileScreen() {
           <Touch key={key} style={s.row} accessibilityLabel={label} onPress={() => router.push({ pathname: '/settings/[section]', params: { section: key } })}>
             <Icon name={icon} />
             <Text style={[text.heading, { flex: 1 }]}>{label}</Text>
-            {key === 'subscription' && <Text style={text.caption}>Free</Text>}
+            {key === 'subscription' && (plan.plus ? <PlusBadge /> : <Text style={text.caption}>Free</Text>)}
             <Icon name="chevron-forward" size={16} color={colors.textMuted} />
           </Touch>
         ))}

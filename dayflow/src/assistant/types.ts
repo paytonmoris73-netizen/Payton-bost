@@ -6,6 +6,8 @@ export interface Context {
   today: DateKey;
   time: TimeKey;
   uid: string;
+  /** Whether this account has DAYFLOW Plus. */
+  plus: boolean;
   userName: string;
   tasks: Task[];
   events: CalendarEvent[];
@@ -61,6 +63,7 @@ export type Block =
   | { type: 'checklist'; id: string; title: string; items: { id: string; title: string; done: boolean }[]; saved?: ActionState }
   | { type: 'action'; action: Action; label: string; state: ActionState }
   | { type: 'plan'; id: string; date: DateKey; from: TimeKey; to: TimeKey; slots: Slot[]; skipped: string[]; variant: number; focus: string | null; state: ActionState }
+  | { type: 'upgrade'; feature: 'scheduling' }
   | { type: 'choices'; options: { label: string; say?: string; action?: Action }[] };
 
 /** A follow-up the assistant needs before it can act. */

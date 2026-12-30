@@ -2,6 +2,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Chip, Field, Header, Icon, IconButton, Row, Screen, Section, Touch, Wrap, Empty, text } from '@/components/ui';
+import { UpgradeCard } from '@/components/plans/Upgrade';
+import { FREE_SHARED_LISTS } from '@/config/plans';
 import { SwipeRow } from '@/components/ui/SwipeRow';
 import { tick } from '@/services/haptics';
 import { useConfirm } from '@/components/ui/Sheet';
@@ -10,7 +12,7 @@ import { addItem, roleOf, sortedItems } from '@/logic/lists';
 import { errorMessage } from '@/logic/validation';
 import { cancelInvite, cancelInvitesFor, invite, removeMember, watchSentInvites } from '@/services/lists';
 import { useActions, useData } from '@/state/data';
-import { useSession } from '@/state/session';
+import { usePlan, useSession } from '@/state/session';
 import { colors, space, radius } from '@/theme/tokens';
 import type { Invite, Role, SharedList } from '@/types';
 
@@ -97,6 +99,12 @@ function Sharing({ list }: { list: SharedList }) {
   const [role, setRole] = useState<Role>('editor');
   const [sent, setSent] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
+  const { plus } = usePlan();
+  const uid = useSession().user!.uid;
+  const lists = useData('lists').items;
+  // Lists already shared, or with an invitation out, can always be managed.
+  const alreadyShared = list.members.length > 1 || sent.length > 0;
+  const atLimit = !plus && !alreadyShared && lists.filter((l) => l.ownerId === uid && l.members.length > 1).length >= FREE_SHARED_LISTS;
 
   useEffect(() => watchSentInvites(list.id, setSent), [list.id]);
 
@@ -123,13 +131,17 @@ function Sharing({ list }: { list: SharedList }) {
         />
       ))}
       {sent.map((i) => <Row key={i.id} icon="mail-outline" title={i.to} subtitle="Invitation pending" right={<IconButton icon="close" label={`Cancel invitation to ${i.to}`} onPress={() => void run(() => cancelInvite(i.id))} />} />)}
-      <Field label="Invite by email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={320} />
-      <Wrap>
-        <Chip label="Can edit" active={role === 'editor'} onPress={() => setRole('editor')} />
-        <Chip label="View only" active={role === 'viewer'} onPress={() => setRole('viewer')} />
-      </Wrap>
-      <Button title="Send invitation" busy={busy} disabled={!email.trim()} onPress={() => run(async () => { await invite(list, email, role); setEmail(''); }, 'Invitation saved. They’ll see it in DAYFLOW.')} />
-      <Text style={text.caption}>No email is sent. The invitation appears in their Notifications once they sign in with that address and verify it.</Text>
+      {atLimit ? <UpgradeCard feature="sharing" /> : (
+        <>
+          <Field label="Invite by email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" maxLength={320} />
+          <Wrap>
+            <Chip label="Can edit" active={role === 'editor'} onPress={() => setRole('editor')} />
+            <Chip label="View only" active={role === 'viewer'} onPress={() => setRole('viewer')} />
+          </Wrap>
+          <Button title="Send invitation" busy={busy} disabled={!email.trim()} onPress={() => run(async () => { await invite(list, email, role); setEmail(''); }, 'Invitation saved. They’ll see it in DAYFLOW.')} />
+          <Text style={text.caption}>No email is sent. The invitation appears in their Notifications once they sign in with that address and verify it.</Text>
+        </>
+      )}
     </>
   );
 }

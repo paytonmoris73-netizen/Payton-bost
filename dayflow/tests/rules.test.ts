@@ -121,5 +121,25 @@ test('firestore rules', async (t) => {
     await assertFails(getDoc(doc(bob, 'lists/L')));
     await assertFails(updateDoc(doc(bob, 'lists/L'), { 'items.i1.done': true }));
   });
+  await t.test('nobody can grant themselves Plus', async () => {
+    const record = { plan: 'plus', period: 'annual', store: 'manual', expiresAt: 4102444800000, willRenew: true };
+    const me = env.authenticatedContext('alice').firestore();
+    await assertFails(setDoc(doc(me, 'entitlements/alice'), record));
+    await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'entitlements/alice'), record); });
+    await assertSucceeds(getDoc(doc(me, 'entitlements/alice')));
+    await assertFails(updateDoc(doc(me, 'entitlements/alice'), { expiresAt: 5000000000000 }));
+    await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'entitlements/alice')));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'entitlements/alice')));
+    await assertSucceeds(deleteDoc(doc(me, 'entitlements/alice')));
+  });
+  await t.test('usage counts are private numbers under fixed names', async () => {
+    const me = env.authenticatedContext('alice').firestore();
+    await assertSucceeds(setDoc(doc(me, 'users/alice/metrics/usage'), { upgradeViewed: 1, lastAt: 1 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(me, 'users/alice/metrics/usage'), { rating: 4, lastAt: 2 }, { merge: true }));
+    await assertFails(setDoc(doc(me, 'users/alice/metrics/usage'), { note: 'private text' }, { merge: true }));
+    await assertFails(setDoc(doc(me, 'users/alice/metrics/usage'), { rating: 9 }, { merge: true }));
+    await assertFails(setDoc(doc(me, 'users/alice/metrics/other'), { rating: 4 }));
+    await assertFails(getDoc(doc(env.authenticatedContext('bob').firestore(), 'users/alice/metrics/usage')));
+  });
   await env.cleanup();
 });

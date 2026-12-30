@@ -15,12 +15,19 @@ export const colors = {
   warning: '#FFC65C',
   /** Tint laid over a blur so text on it stays readable. */
   frost: 'rgba(20, 22, 32, 0.55)',
+  /** Reserved for DAYFLOW Plus. */
+  plus: '#E8C36A',
+  plusSoft: 'rgba(232, 195, 106, 0.13)',
+  plusBorder: 'rgba(232, 195, 106, 0.45)',
   scrim: 'rgba(0, 0, 0, 0.5)',
 } as const;
 
 export const accents = {
   blue: { solid: '#4C6FE8', soft: 'rgba(76, 111, 232, 0.16)', text: '#8EA6FF' },
   violet: { solid: '#7E62E0', soft: 'rgba(126, 98, 224, 0.18)', text: '#B4A1F5' },
+  emerald: { solid: '#1F9D72', soft: 'rgba(31, 157, 114, 0.18)', text: '#6FDCB4' },
+  rose: { solid: '#D0527A', soft: 'rgba(208, 82, 122, 0.18)', text: '#F59AB6' },
+  amber: { solid: '#B9761F', soft: 'rgba(185, 118, 31, 0.2)', text: '#F1BB6B' },
 } as const;
 export type AccentName = keyof typeof accents;
 

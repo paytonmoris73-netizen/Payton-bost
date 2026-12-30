@@ -16,7 +16,7 @@ const task = (p: Partial<Task>): Task => ({ id: p.title ?? 't', title: 't', prio
 const event = (p: Partial<CalendarEvent>): CalendarEvent => ({ id: p.title ?? 'e', title: 'e', description: '', date: TODAY, start: '12:00', end: '13:00', repeat: 'none', until: null, skipped: [], color: '#000000', createdAt: 1, ...p });
 const list = (p: Partial<SharedList>): SharedList => ({ id: 'l', title: 'Shopping', ownerId: 'me', members: ['me'], roles: {}, names: {}, items: {}, createdAt: 1, ...p });
 const ctx = (p: Partial<Context> = {}): Context => ({
-  today: TODAY, time: '09:00', uid: 'me', userName: 'Me', tasks: [], events: [], routines: [], notes: [], reminders: [], projects: [], lists: [],
+  today: TODAY, time: '09:00', plus: true, uid: 'me', userName: 'Me', tasks: [], events: [], routines: [], notes: [], reminders: [], projects: [], lists: [],
   priorities: DEFAULT_PRIORITIES, categories: ['School', 'Work'], settings: DEFAULT_PREFS.assistant, weather: null, ...p,
 });
 
@@ -208,4 +208,15 @@ test('every example phrase in the brief is understood', () => {
   assert.equal(answer('Show my weekly schedule', busy).blocks[0].type, 'events');
   const booked = ctx({ tasks: [task({ title: 'Essay' })], events: [event({ title: 'Essay' })] });
   assert.equal(planDay(booked, TODAY).slots.length, 0);
+});
+
+test('a free account plans a day, and is told plainly that weekends and weeks are Plus', () => {
+  const free = ctx({ plus: false, tasks: [task({ title: 'Essay' })] });
+  for (const q of ['Help me plan my weekend.', 'Plan my week']) {
+    const r = answer(q, free);
+    assert.match(r.text, /DAYFLOW Plus/);
+    assert.deepEqual(r.blocks.map((b) => b.type), ['upgrade']);
+  }
+  assert.equal(answer('Plan my day', free).blocks[0].type, 'plan');
+  assert.equal(answer('Show my weekly schedule', free).unsupported, undefined);
 });

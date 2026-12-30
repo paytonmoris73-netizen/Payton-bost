@@ -25,6 +25,7 @@ export const DEFAULT_PREFS: Prefs = {
   widgets: (Object.keys(WIDGETS) as WidgetId[]).map((id) => ({ id, visible: true })),
   compact: false,
   haptics: true,
+  analytics: false,
   notify: { tasks: true, events: true, routines: true, reminders: true },
   place: null,
   unit: 'celsius',

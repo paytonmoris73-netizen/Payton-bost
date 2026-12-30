@@ -23,3 +23,7 @@
   to send the message. On Firebase that is Cloud Functions, which requires Blaze. Invitations therefore appear inside the app.
 - **An external AI provider.** See docs/ASSISTANT.md. Keys must stay on a server you run,
   never in the app, and both the server and the model usage may cost money.
+
+## Subscriptions
+
+Building and testing Free and Plus costs nothing. Actually selling Plus does not: see [PLANS.md](PLANS.md).

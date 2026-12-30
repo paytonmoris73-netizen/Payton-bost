@@ -3,6 +3,10 @@
 *Make every day flow.* Calendar, tasks, notes, routines, reminders, shared lists, search, insights and an on-device assistant for iOS and
 Android (Expo, React Native, TypeScript, Firebase). Designed to run at $0: see [docs/COSTS.md](docs/COSTS.md).
 
+## Plans
+
+DAYFLOW has a Free plan and a Plus plan. Purchases are a development preview and nothing can be charged; see [docs/PLANS.md](docs/PLANS.md). Redeploy the Firestore rules after updating.
+
 ## Set up Firebase
 
 1. Create a project in the [Firebase console](https://console.firebase.google.com) and add a **Web app**.

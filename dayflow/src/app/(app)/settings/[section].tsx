@@ -1,16 +1,19 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
 import { externalConfigured } from '@/assistant';
 import { TimeField } from '@/components/forms/pickers';
-import { Button, Card, Chip, Field, Header, Screen, Section, Toggle, text } from '@/components/ui';
+import { planSummary } from '@/components/plans/Chooser';
+import { useUpgrade } from '@/components/plans/Upgrade';
+import { Button, Card, Chip, Field, Header, Screen, Section, Toggle, Wrap, text } from '@/components/ui';
 import { useConfirm } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/logic/validation';
 import { deleteCurrentUser, reauthenticate, resetPassword, usesPassword } from '@/services/auth';
 import { canAlert, clearSchedule, notificationsSupported, permissionGranted, requestPermission } from '@/services/notifications';
 import { useActions } from '@/state/data';
-import { usePrefs, useSession } from '@/state/session';
+import { FREE_ACCENTS, usePlan, usePrefs, useSession } from '@/state/session';
+import { sendRating } from '@/services/usage';
 import { colors, space, type AccentName } from '@/theme/tokens';
 import type { AssistantPrefs, BriefingKind, BriefingSection } from '@/types';
 
@@ -63,19 +66,27 @@ function NotificationSettings() {
   );
 }
 
+const ACCENTS: [AccentName, string][] = [['blue', 'Blue'], ['violet', 'Violet'], ['emerald', 'Emerald'], ['rose', 'Rose'], ['amber', 'Amber']];
+
 function Appearance() {
   const { profile, saveProfile } = useSession();
+  const { plus } = usePlan();
+  const upgrade = useUpgrade();
   return (
     <>
       <Text style={text.body}>DAYFLOW is designed dark-first. Pick the accent light.</Text>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        {(['blue', 'violet'] as AccentName[]).map((a) => <Chip key={a} label={a === 'blue' ? 'Blue' : 'Violet'} active={profile?.accent === a} onPress={() => saveProfile({ accent: a })} />)}
-      </View>
+      <Wrap>
+        {ACCENTS.map(([a, name]) => {
+          const locked = !plus && !FREE_ACCENTS.includes(a);
+          return <Chip key={a} label={locked ? `${name} · Plus` : name} active={!locked && (profile?.accent ?? 'blue') === a} onPress={() => (locked ? upgrade('themes') : saveProfile({ accent: a }))} />;
+        })}
+      </Wrap>
     </>
   );
 }
 
 function Privacy() {
+  const { prefs, savePrefs } = usePrefs();
   const { eraseAll, exportAll } = useActions();
   const confirm = useConfirm();
   const toast = useToast();
@@ -98,7 +109,7 @@ function Privacy() {
   const remove = () =>
     confirm({
       title: 'Delete your account?',
-      message: 'This permanently removes your tasks, events, notes, routines, reminders, projects, conversations, lists you own and sign-in. It can’t be undone.',
+      message: 'This permanently removes your tasks, events, notes, routines, reminders, projects, conversations, lists you own and sign-in. It can’t be undone. It doesn’t cancel a store subscription: cancel that in your store account.',
       choices: [{
         label: 'Delete everything', danger: true, run: () => run(async () => {
           // Confirm identity first, so a wrong password can't leave a half-deleted account.
@@ -116,6 +127,7 @@ function Privacy() {
         <Text style={text.heading}>Your data is private</Text>
         <Text style={text.label}>Only your account can read your data. A list is visible to others only after you invite them and they accept. The assistant runs on your device and sends nothing to an AI service unless you switch on an external provider. Weather lookups send the chosen location, not your identity, to Open-Meteo. A copy is kept on this device for offline use and removed when you sign out.</Text>
       </Card>
+      <Toggle label="Share usage counts" hint="Off by default. Counts how often upgrade screens, Plus features and ads are opened. No content, no ad targeting." value={prefs.analytics} onChange={(analytics) => savePrefs({ analytics })} />
       <Button title="Export my data" variant="glass" icon="download-outline" busy={busy} onPress={() => run(async () => { await Share.share({ message: await exportAll() }); })} />
       <Text style={[text.heading, { color: colors.danger, marginTop: space.lg }]}>Delete account</Text>
       {needsPassword && <Field label="Confirm your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />}
@@ -124,12 +136,33 @@ function Privacy() {
   );
 }
 
-const Subscription = () => (
-  <Card>
-    <Text style={text.heading}>Free plan</Text>
-    <Text style={text.body}>Paid plans aren’t available yet. There is nothing to buy and you will not be charged.</Text>
-  </Card>
-);
+function Subscription() {
+  const plan = usePlan();
+  return (
+    <>
+      <Card>
+        <Text style={text.heading}>{plan.plus ? 'DAYFLOW Plus' : 'Free plan'}</Text>
+        <Text style={text.body}>{planSummary(plan)}</Text>
+      </Card>
+      <Button title="Compare plans" variant="glass" onPress={() => router.push('/plans')} />
+    </>
+  );
+}
+
+function Rating() {
+  const uid = useSession().user!.uid;
+  const toast = useToast();
+  const [sent, setSent] = useState(0);
+  return (
+    <Card>
+      <Text style={text.heading}>How is DAYFLOW working for you?</Text>
+      <Text style={text.caption}>Optional. Only the number is saved, under your account.</Text>
+      <Wrap>
+        {[1, 2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} of 5`} active={sent === n} onPress={() => { setSent(n); sendRating(uid, n).then(() => toast('Thank you.'), (e) => toast(errorMessage(e))); }} />)}
+      </Wrap>
+    </Card>
+  );
+}
 
 function Help() {
   const toast = useToast();
@@ -137,11 +170,13 @@ function Help() {
   const faq: [string, string][] = [
   
     ['How do I delete one repeat of an event?', 'Open the event from that day, then choose Delete and “Delete only” that date.'],
+    ['What happens if Plus ends?', 'Nothing is deleted. Your tasks, notes, events, routines and lists stay, and shared lists keep working. Plus-only tools are marked, and a Plus theme goes back to blue until you return.'],
     ['Is the assistant AI?', 'No. The assistant and daily briefing follow rules on your device. Voice input uses your device or browser, which may send audio to its maker.'],
   ];
   return (
     <>
       {faq.map(([q, a]) => <Card key={q}><Text style={text.heading}>{q}</Text><Text style={text.label}>{a}</Text></Card>)}
+      <Rating />
       {email
         ? <Button title="Contact support" variant="glass" onPress={() => Linking.openURL(`mailto:${email}`).catch(() => toast(`Email us at ${email}`))} />
         : <Text style={text.caption}>No support contact is configured for this build.</Text>}
